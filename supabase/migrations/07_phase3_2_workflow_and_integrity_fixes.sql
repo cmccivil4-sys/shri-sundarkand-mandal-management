@@ -874,20 +874,172 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.invite_member_to_mandal(uuid, citext, text, text, timestamptz) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.invite_member_to_mandal(uuid, citext, text, text, timestamptz) TO authenticated;
 
+-- Safe preflight & database-level uniqueness enforcement for mandal_invitations.token_hash
+-- (Migrations 01, 02, and 05 did not define a unique constraint or unique index on token_hash).
+-- Never deletes or modifies historical invitation records automatically.
+DO $$
+DECLARE
+  v_dup_token_groups integer := 0;
+  v_dup_token_sample text := '';
+  v_has_valid_token_unique boolean := false;
+  v_named_con_oid oid;
+  v_named_con_type "char";
+  v_named_con_cols name[];
+  v_named_idx_oid oid;
+  v_named_idx_tbl oid;
+  v_named_idx_unique boolean;
+  v_named_idx_cols name[];
+  v_named_idx_pred text;
+BEGIN
+  SELECT c.oid, c.contype,
+         (SELECT array_agg(a.attname ORDER BY u.ord)
+          FROM unnest(c.conkey) WITH ORDINALITY AS u(attnum, ord)
+          JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = u.attnum)
+  INTO v_named_con_oid, v_named_con_type, v_named_con_cols
+  FROM pg_constraint c
+  WHERE c.conrelid = to_regclass('public.mandal_invitations')
+    AND c.conname = 'uq_mandal_invitations_token_hash';
+
+  IF v_named_con_oid IS NOT NULL AND (
+    v_named_con_type <> 'u'
+    OR v_named_con_cols IS DISTINCT FROM ARRAY['token_hash']::name[]
+  ) THEN
+    RAISE EXCEPTION 'Existing constraint uq_mandal_invitations_token_hash on public.mandal_invitations has unexpected definition (type=%).', v_named_con_type;
+  END IF;
+
+  SELECT i.indexrelid, i.indrelid, i.indisunique,
+         (SELECT array_agg(a.attname ORDER BY u.ord)
+          FROM unnest(i.indkey::smallint[]) WITH ORDINALITY AS u(attnum, ord)
+          JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = u.attnum),
+         pg_get_expr(i.indpred, i.indrelid)
+  INTO v_named_idx_oid, v_named_idx_tbl, v_named_idx_unique, v_named_idx_cols, v_named_idx_pred
+  FROM pg_index i
+  JOIN pg_class idx_cls ON idx_cls.oid = i.indexrelid
+  JOIN pg_namespace ns ON ns.oid = idx_cls.relnamespace
+  WHERE ns.nspname = 'public'
+    AND idx_cls.relname = 'uq_mandal_invitations_token_hash';
+
+  IF v_named_idx_oid IS NOT NULL AND (
+    v_named_idx_tbl IS DISTINCT FROM to_regclass('public.mandal_invitations')
+    OR v_named_idx_unique IS DISTINCT FROM true
+    OR v_named_idx_cols IS DISTINCT FROM ARRAY['token_hash']::name[]
+    OR v_named_idx_pred IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'Existing index uq_mandal_invitations_token_hash has unexpected definition: %', pg_get_indexdef(v_named_idx_oid);
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM pg_index i
+    JOIN pg_class tbl ON tbl.oid = i.indrelid
+    JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
+    WHERE ns.nspname = 'public'
+      AND tbl.relname = 'mandal_invitations'
+      AND i.indisunique = true
+      AND i.indpred IS NULL
+      AND i.indisvalid = true
+      AND (
+        SELECT array_agg(a.attname ORDER BY u.ord)
+        FROM unnest(i.indkey::smallint[]) WITH ORDINALITY AS u(attnum, ord)
+        JOIN pg_attribute a ON a.attrelid = tbl.oid AND a.attnum = u.attnum
+      ) = ARRAY['token_hash']::name[]
+  ) INTO v_has_valid_token_unique;
+
+  IF NOT v_has_valid_token_unique THEN
+    SELECT count(*),
+           COALESCE((
+             SELECT string_agg(format('(token_hash_prefix=%s..., count=%s)', left(d.token_hash, 12), d.cnt), '; ')
+             FROM (
+               SELECT token_hash, count(*) AS cnt
+               FROM public.mandal_invitations
+               GROUP BY token_hash
+               HAVING count(*) > 1
+               ORDER BY count(*) DESC, token_hash ASC
+               LIMIT 5
+             ) d
+           ), '')
+    INTO v_dup_token_groups, v_dup_token_sample
+    FROM (
+      SELECT token_hash
+      FROM public.mandal_invitations
+      GROUP BY token_hash
+      HAVING count(*) > 1
+    ) all_dups;
+
+    IF v_dup_token_groups > 0 THEN
+      RAISE EXCEPTION 'Preflight failed: % duplicate token_hash group(s) detected in public.mandal_invitations before enforcing uniqueness. Reconcile duplicates manually without auto-deleting historical invitations. Sample: %',
+        v_dup_token_groups, v_dup_token_sample;
+    END IF;
+
+    IF v_named_idx_oid IS NOT NULL AND v_named_con_oid IS NULL THEN
+      RAISE EXCEPTION 'Index uq_mandal_invitations_token_hash already exists in an invalid state; inspect manually before migrating.';
+    END IF;
+
+    ALTER TABLE public.mandal_invitations
+      ADD CONSTRAINT uq_mandal_invitations_token_hash UNIQUE (token_hash);
+  END IF;
+END $$;
+
 -- ============================================================================
 -- 4. L4: REQUESTER-ONLY WITHDRAWAL OF PENDING DUAL-ADMIN APPROVALS
 -- ============================================================================
 
--- Strictly target the single-column `status` CHECK constraint on public.admin_approvals
--- (created inline in 02_security_hardening.sql) while preserving `action_type` CHECK and
--- `chk_diff_approver`. Fails safely if the status constraint is missing, ambiguous, or invalid.
+-- Strictly target and semantically verify the single-column `status` CHECK constraint
+-- on public.admin_approvals (created inline in 02_security_hardening.sql) while preserving
+-- `admin_approvals_action_type_check` and `chk_diff_approver`. Fails closed on any mismatch.
 DO $$
 DECLARE
+  v_status_notnull boolean := false;
   v_match_count integer := 0;
   v_matched_names text := '';
   v_conname name;
+  v_convalidated boolean := false;
   v_condef text;
+  v_check_expr text;
+  v_skeleton text;
+  v_literals text[];
+  v_probe_pending boolean;
+  v_probe_approved boolean;
+  v_probe_rejected boolean;
+  v_probe_withdrawn boolean;
+  v_probe_unknown boolean;
+  v_probe_empty boolean;
+  v_probe_lowercase boolean;
+  v_has_action_type_check boolean := false;
+  v_has_diff_approver boolean := false;
 BEGIN
+  SELECT a.attnotnull
+  INTO v_status_notnull
+  FROM pg_attribute a
+  WHERE a.attrelid = to_regclass('public.admin_approvals')
+    AND a.attname = 'status'
+    AND NOT a.attisdropped;
+
+  IF v_status_notnull IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Column public.admin_approvals.status must be NOT NULL before altering its CHECK constraint.';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    WHERE c.conrelid = to_regclass('public.admin_approvals')
+      AND c.conname = 'admin_approvals_action_type_check'
+      AND c.contype = 'c'
+      AND c.convalidated = true
+  ),
+  EXISTS (
+    SELECT 1 FROM pg_constraint c
+    WHERE c.conrelid = to_regclass('public.admin_approvals')
+      AND c.conname = 'chk_diff_approver'
+      AND c.contype = 'c'
+      AND c.convalidated = true
+  )
+  INTO v_has_action_type_check, v_has_diff_approver;
+
+  IF NOT v_has_action_type_check OR NOT v_has_diff_approver THEN
+    RAISE EXCEPTION 'Expected unrelated constraints on public.admin_approvals (admin_approvals_action_type_check=%, chk_diff_approver=%) are missing or unvalidated.',
+      v_has_action_type_check, v_has_diff_approver;
+  END IF;
+
   SELECT count(*),
          COALESCE(string_agg(c.conname::text, ', ' ORDER BY c.conname), '')
   INTO v_match_count, v_matched_names
@@ -906,16 +1058,16 @@ BEGIN
     ) = 'status';
 
   IF v_match_count = 0 THEN
-    RAISE EXCEPTION 'Expected single-column status CHECK constraint on public.admin_approvals was not found; aborting instead of silently skipping.';
+    RAISE EXCEPTION 'Expected single-column status CHECK constraint on public.admin_approvals was not found; failing closed.';
   END IF;
 
   IF v_match_count > 1 THEN
-    RAISE EXCEPTION 'Ambiguous single-column status CHECK constraints (%) found on public.admin_approvals (%). Resolve manually before running migration 07.',
+    RAISE EXCEPTION 'Ambiguous single-column status CHECK constraints (%) found on public.admin_approvals (%); failing closed.',
       v_match_count, v_matched_names;
   END IF;
 
-  SELECT c.conname, pg_get_constraintdef(c.oid)
-  INTO v_conname, v_condef
+  SELECT c.conname, c.convalidated, pg_get_constraintdef(c.oid)
+  INTO v_conname, v_convalidated, v_condef
   FROM pg_constraint c
   JOIN pg_class tbl ON tbl.oid = c.conrelid
   JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
@@ -930,19 +1082,78 @@ BEGIN
         AND a.attnum = c.conkey[1]
     ) = 'status';
 
+  IF v_convalidated IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Target status CHECK constraint % on public.admin_approvals is not validated; failing closed.', v_conname;
+  END IF;
+
+  -- Extract CHECK body and verify syntactic structure via strict allowlist
+  v_check_expr := substring(v_condef FROM '^CHECK \((.*)\)$');
+  IF v_check_expr IS NULL OR v_check_expr ~ '(--|/\*|;)' THEN
+    RAISE EXCEPTION 'Unexpected syntax in status CHECK constraint % on public.admin_approvals: %', v_conname, v_condef;
+  END IF;
+
+  v_skeleton := regexp_replace(v_check_expr, '''[^'']*''', '''''', 'g');
+  v_skeleton := regexp_replace(v_skeleton, '::(?:text|character varying|varchar|bpchar)', '', 'gi');
+  v_skeleton := regexp_replace(v_skeleton, '\s+', ' ', 'g');
+  IF v_skeleton !~ '^[\s()\[\],=''A-Za-z]+$'
+     OR v_skeleton ~* '\m(NOT|IS|NULL|LIKE|ILIKE|SIMILAR|AND|CASE|SELECT|EXISTS)\M' THEN
+    RAISE EXCEPTION 'Status CHECK constraint % contains unsupported or unsafe operators: %', v_conname, v_condef;
+  END IF;
+
+  SELECT array_agg(DISTINCT m[1] ORDER BY m[1])
+  INTO v_literals
+  FROM regexp_matches(v_check_expr, '''([^'']*)''', 'g') AS m;
+
+  EXECUTE format('SELECT (%s) FROM (VALUES ($1::text)) AS _probe(status)', v_check_expr) INTO v_probe_pending USING 'PENDING';
+  EXECUTE format('SELECT (%s) FROM (VALUES ($1::text)) AS _probe(status)', v_check_expr) INTO v_probe_approved USING 'APPROVED';
+  EXECUTE format('SELECT (%s) FROM (VALUES ($1::text)) AS _probe(status)', v_check_expr) INTO v_probe_rejected USING 'REJECTED';
+  EXECUTE format('SELECT (%s) FROM (VALUES ($1::text)) AS _probe(status)', v_check_expr) INTO v_probe_withdrawn USING 'WITHDRAWN';
+  EXECUTE format('SELECT (%s) FROM (VALUES ($1::text)) AS _probe(status)', v_check_expr) INTO v_probe_unknown USING 'INVALID_STATUS_PROBE';
+  EXECUTE format('SELECT (%s) FROM (VALUES ($1::text)) AS _probe(status)', v_check_expr) INTO v_probe_empty USING '';
+  EXECUTE format('SELECT (%s) FROM (VALUES ($1::text)) AS _probe(status)', v_check_expr) INTO v_probe_lowercase USING 'pending';
+
   IF v_conname = 'chk_admin_approvals_status' THEN
-    IF v_condef !~* 'PENDING' OR v_condef !~* 'APPROVED' OR v_condef !~* 'REJECTED' OR v_condef !~* 'WITHDRAWN' THEN
-      RAISE EXCEPTION 'Existing constraint chk_admin_approvals_status on public.admin_approvals has unexpected definition: %', v_condef;
+    IF v_literals IS DISTINCT FROM ARRAY['APPROVED', 'PENDING', 'REJECTED', 'WITHDRAWN']::text[]
+       OR v_probe_pending IS DISTINCT FROM true
+       OR v_probe_approved IS DISTINCT FROM true
+       OR v_probe_rejected IS DISTINCT FROM true
+       OR v_probe_withdrawn IS DISTINCT FROM true
+       OR v_probe_unknown IS DISTINCT FROM false
+       OR v_probe_empty IS DISTINCT FROM false
+       OR v_probe_lowercase IS DISTINCT FROM false THEN
+      RAISE EXCEPTION 'Existing constraint chk_admin_approvals_status failed semantic verification: %', v_condef;
     END IF;
   ELSE
-    IF v_condef !~* 'PENDING' OR v_condef !~* 'APPROVED' OR v_condef !~* 'REJECTED' THEN
-      RAISE EXCEPTION 'Target status CHECK constraint % on public.admin_approvals has unexpected definition: %', v_conname, v_condef;
+    IF v_literals IS DISTINCT FROM ARRAY['APPROVED', 'PENDING', 'REJECTED']::text[]
+       OR v_probe_pending IS DISTINCT FROM true
+       OR v_probe_approved IS DISTINCT FROM true
+       OR v_probe_rejected IS DISTINCT FROM true
+       OR v_probe_withdrawn IS DISTINCT FROM false
+       OR v_probe_unknown IS DISTINCT FROM false
+       OR v_probe_empty IS DISTINCT FROM false
+       OR v_probe_lowercase IS DISTINCT FROM false THEN
+      RAISE EXCEPTION 'Target status CHECK constraint % failed semantic verification (expected exact domain PENDING/APPROVED/REJECTED): %', v_conname, v_condef;
     END IF;
 
     EXECUTE format('ALTER TABLE public.admin_approvals DROP CONSTRAINT %I', v_conname);
     ALTER TABLE public.admin_approvals
       ADD CONSTRAINT chk_admin_approvals_status
       CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN'));
+  END IF;
+
+  -- Post-check: confirm unrelated constraints remained intact
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    WHERE c.conrelid = to_regclass('public.admin_approvals')
+      AND c.conname = 'admin_approvals_action_type_check'
+      AND c.contype = 'c'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    WHERE c.conrelid = to_regclass('public.admin_approvals')
+      AND c.conname = 'chk_diff_approver'
+      AND c.contype = 'c'
+  ) THEN
+    RAISE EXCEPTION 'Post-check failed: unrelated constraint on public.admin_approvals was unexpectedly affected.';
   END IF;
 END $$;
 
@@ -1019,29 +1230,40 @@ GRANT EXECUTE ON FUNCTION public.withdraw_admin_approval(uuid, text) TO authenti
 -- 5. L5: AUTOMATIC ACTOR ATTRIBUTION ON PROGRAMS & DIRECTORY MEMBERS
 -- ============================================================================
 
--- Trigger behavior by execution context:
---   1. Authenticated callers (auth.uid() IS NOT NULL):
---        * INSERT: created_by and updated_by are always overwritten with auth.uid()
---          (ignores any client-supplied attribution), and updated_at is set to now().
---        * UPDATE: mandal_id cannot change; created_by cannot change under ANY
---          circumstance (including NULL -> non-NULL); updated_by is overwritten with
---          auth.uid() and updated_at is refreshed to now().
---   2. Unauthenticated / missing-sub PostgREST roles (auth.uid() IS NULL and
---      current_user IN ('anon', 'authenticated')):
---        * Rejected unconditionally on INSERT and UPDATE.
---   3. Trusted service-role / DBA maintenance (auth.uid() IS NULL and
---      current_user NOT IN ('anon', 'authenticated'), e.g. service_role, postgres):
---        * INSERT: honors trusted service/migration created_by (including NULL for
---          system-seeded records) and sets updated_by = COALESCE(NEW.updated_by, NEW.created_by).
---        * UPDATE: still enforces mandal_id immutability and preserves any existing
---          non-NULL OLD.created_by, while permitting controlled administrative
---          backfill of OLD.created_by IS NULL and refreshing updated_at to now().
+-- Execution-context behavior (SECURITY INVOKER with SET search_path = ''):
+--   Because this trigger function is SECURITY INVOKER, `current_user` inside the trigger
+--   evaluates to the actual active PostgreSQL role executing the INSERT/UPDATE (unlike
+--   SECURITY DEFINER, where `current_user` always becomes the function owner such as `postgres`).
+--   1. Authenticated callers (`auth.uid() IS NOT NULL`):
+--        * Covers direct PostgREST table DML (`current_user = 'authenticated'`) as well as
+--          authenticated calls routed through `SECURITY DEFINER` RPCs.
+--        * INSERT: `created_by` and `updated_by` are unconditionally overwritten with `auth.uid()`
+--          (ignoring any client-supplied attribution), and `updated_at` is set to `now()`.
+--        * UPDATE: `mandal_id` cannot change; `created_by` cannot change under ANY circumstance
+--          (including `NULL -> non-NULL`); `updated_by` is overwritten with `auth.uid()` and
+--          `updated_at` is refreshed to `now()`.
+--   2. Missing-sub / unauthenticated PostgREST & client roles (`auth.uid() IS NULL`):
+--        * Rejected if `current_user IN ('anon', 'authenticated', 'authenticator')`.
+--        * Also inspects `request.jwt.claim.role` / `request.jwt.claims ->> 'role'` and rejects
+--          any non-`service_role` JWT role (or malformed `request.jwt.claims`), ensuring even a
+--          `SECURITY DEFINER` wrapper called during a missing-sub PostgREST request fails closed.
+--   3. Trusted `service_role` / DBA maintenance (`auth.uid() IS NULL`, privileged `current_user`
+--      such as `'service_role'`, `'postgres'`, `'supabase_admin'`, and JWT role either
+--      `'service_role'` or unset in direct SQL/migration sessions):
+--        * INSERT: honors service/migration `created_by` (including `NULL` for system-seeded
+--          rows) and sets `updated_by = COALESCE(NEW.updated_by, NEW.created_by)`.
+--        * UPDATE: still enforces `mandal_id` immutability and preserves any existing non-NULL
+--          `OLD.created_by`, while permitting controlled backfill of `OLD.created_by IS NULL`
+--          and refreshing `updated_at` to `now()`.
 CREATE OR REPLACE FUNCTION public.enforce_scoped_actor_attribution()
 RETURNS trigger
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = ''
 AS $$
+DECLARE
+  v_jwt_role text;
+  v_jwt_claims_raw text;
 BEGIN
   IF auth.uid() IS NOT NULL THEN
     IF TG_OP = 'INSERT' THEN
@@ -1064,11 +1286,31 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  IF current_user IN ('anon', 'authenticated') THEN
+  IF current_user IN ('anon', 'authenticated', 'authenticator') THEN
     RAISE EXCEPTION 'Authenticated user context (auth.uid()) is required for % on %.', TG_OP, TG_TABLE_NAME;
   END IF;
 
-  -- Trusted service_role / DBA operation (auth.uid() IS NULL, privileged role)
+  v_jwt_role := NULLIF(current_setting('request.jwt.claim.role', true), '');
+  IF v_jwt_role IS NULL THEN
+    v_jwt_claims_raw := NULLIF(btrim(COALESCE(current_setting('request.jwt.claims', true), '')), '');
+    IF v_jwt_claims_raw IS NOT NULL THEN
+      IF left(v_jwt_claims_raw, 1) <> '{' THEN
+        RAISE EXCEPTION 'Malformed JWT claims context during unauthenticated % on %.', TG_OP, TG_TABLE_NAME;
+      END IF;
+      BEGIN
+        v_jwt_role := NULLIF(v_jwt_claims_raw::jsonb ->> 'role', '');
+      EXCEPTION WHEN OTHERS THEN
+        RAISE EXCEPTION 'Malformed JWT claims context during unauthenticated % on %.', TG_OP, TG_TABLE_NAME;
+      END;
+    END IF;
+  END IF;
+
+  IF v_jwt_role IS NOT NULL AND v_jwt_role <> 'service_role' THEN
+    RAISE EXCEPTION 'Authenticated user context (auth.uid()) is required for JWT role % on %.', v_jwt_role, TG_TABLE_NAME;
+  END IF;
+
+  -- Trusted service_role / DBA operation (auth.uid() IS NULL, privileged DB role,
+  -- and either service_role JWT or direct non-JWT SQL session).
   IF TG_OP = 'INSERT' THEN
     NEW.updated_by := COALESCE(NEW.updated_by, NEW.created_by);
     NEW.updated_at := COALESCE(NEW.updated_at, now());
