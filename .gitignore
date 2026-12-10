@@ -1,0 +1,30 @@
+﻿# Environment variables and secrets
+.env*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Local backups and database dumps
+backups/
+*.dump
+*.backup
+*.bak
+*.bak.*
+*.sql.bak*
+
+# Temporary and test output
+temp/
+test-results/
+playwright-report/
+verification_screenshots/
+
+# Local editor and operating system files
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

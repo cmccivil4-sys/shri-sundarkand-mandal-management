@@ -1,0 +1,183 @@
+import React, { useEffect, useState } from 'react';
+import { Modal } from '../components/common/Modal';
+import { getPrograms, addProgram, editProgram, deleteProgram } from '../services/programService';
+
+interface Program {
+  id: string;
+  name: string;
+  date: string;
+  description?: string;
+  status: 'PLANNED' | 'ONGOING' | 'COMPLETED';
+}
+
+const Programs: React.FC = () => {
+  const [programs, setPrograms] = useState<Program[]>([]);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingProgram, setEditingProgram] = useState<Program | null>(null);
+  const [form, setForm] = useState({ name: '', date: '', description: '', status: 'PLANNED' as const });
+  const [error, setError] = useState<string>('');
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const loadPrograms = () => {
+    setPrograms(getPrograms());
+  };
+
+  useEffect(() => {
+    loadPrograms();
+  }, []);
+
+  const openAddModal = () => {
+    setEditingProgram(null);
+    setForm({ name: '', date: '', description: '', status: 'PLANNED' });
+    setError('');
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (program: Program) => {
+    setEditingProgram(program);
+    setForm({ name: program.name, date: program.date, description: program.description ?? '', status: program.status });
+    setError('');
+    setIsModalOpen(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const result = editingProgram ? editProgram(editingProgram.id, form) : addProgram(form);
+    if ('errors' in result) {
+      setError(result.errors.join(' '));
+      return;
+    }
+    loadPrograms();
+    setIsModalOpen(false);
+  };
+
+  const handleDelete = () => {
+    if (!pendingDeleteId) return;
+    const result = deleteProgram(pendingDeleteId);
+    setPendingDeleteId(null);
+    if (result !== true) {
+      setNotice({ type: 'err', text: result.errors.join(' ') });
+      return;
+    }
+    setNotice({ type: 'ok', text: 'कार्यक्रम यशस्वीरीत्या हटवला.' });
+    loadPrograms();
+  };
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-xl font-semibold text-gray-800">कार्यक्रम व उत्सव</h2>
+      <button onClick={openAddModal} className="px-4 py-2 bg-forest text-white rounded hover:bg-forest-600">
+        नवीन कार्यक्रम जोडा
+      </button>
+      {notice && (
+        <p className={notice.type === 'ok' ? 'text-green-700' : 'text-red-600'} role="status">
+          {notice.text}
+        </p>
+      )}
+      {pendingDeleteId && (
+        <div className="bg-amber-50 border border-amber-200 rounded p-3 space-y-2">
+          <p>नक्कीच हा कार्यक्रम हटवायचा आहे?</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={handleDelete} className="px-3 py-1 bg-red-600 text-white rounded">
+              होय, हटवा
+            </button>
+            <button type="button" onClick={() => setPendingDeleteId(null)} className="px-3 py-1 bg-gray-300 rounded">
+              नाही
+            </button>
+          </div>
+        </div>
+      )}
+      {programs.length === 0 ? (
+        <p className="text-gray-500">कोणतेही कार्यक्रम उपलब्ध नाहीत.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="min-w-full bg-white shadow rounded">
+            <thead className="bg-forest text-white">
+              <tr>
+                <th className="px-4 py-2 text-left">नाव</th>
+                <th className="px-4 py-2 text-left">तारीख</th>
+                <th className="px-4 py-2 text-left">स्थिती</th>
+                <th className="px-4 py-2 text-left">क्रिया</th>
+              </tr>
+            </thead>
+            <tbody>
+              {programs.map((p) => (
+                <tr key={p.id} className="border-b">
+                  <td className="px-4 py-2">{p.name}</td>
+                  <td className="px-4 py-2">{new Date(p.date).toLocaleDateString('mr-MR')}</td>
+                  <td className="px-4 py-2">{p.status === 'PLANNED' ? 'योजनाबद्ध' : p.status === 'ONGOING' ? 'सध्या चालू' : 'पूर्ण'}
+                  </td>
+                  <td className="px-4 py-2 space-x-2">
+                    <button onClick={() => openEditModal(p)} className="px-2 py-1 bg-saffron text-white rounded hover:bg-saffron-600">
+                      संपादित करा
+                    </button>
+                    <button onClick={() => { setNotice(null); setPendingDeleteId(p.id); }} className="px-2 py-1 bg-gray-300 text-gray-800 rounded hover:bg-gray-400">
+                      हटवा
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingProgram ? 'कार्यक्रम संपादित करा' : 'नवीन कार्यक्रम'}>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {error && <p className="text-red-600">{error}</p>}
+          <div>
+            <label className="block mb-1">नाव</label>
+            <input
+              type="text"
+              required
+              className="w-full border rounded px-2 py-1"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="block mb-1">तारीख</label>
+            <input
+              type="date"
+              required
+              className="w-full border rounded px-2 py-1"
+              value={form.date}
+              onChange={(e) => setForm({ ...form, date: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="block mb-1">वर्णन (ऐच्छिक)</label>
+            <textarea
+              className="w-full border rounded px-2 py-1"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="block mb-1">स्थिती</label>
+            <select
+              className="w-full border rounded px-2 py-1"
+              value={form.status}
+              onChange={(e) => setForm({ ...form, status: e.target.value as any })}
+            >
+              <option value="PLANNED">योजनाबद्ध</option>
+              <option value="ONGOING">सध्या चालू</option>
+              <option value="COMPLETED">पूर्ण</option>
+            </select>
+          </div>
+          <div className="flex justify-end space-x-2">
+            <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 bg-gray-300 text-gray-800 rounded hover:bg-gray-400">
+              रद्द करा
+            </button>
+            <button type="submit" className="px-4 py-2 bg-forest text-white rounded hover:bg-forest-600">
+              {editingProgram ? 'अपडेट करा' : 'जोडा'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+};
+
+export default Programs;
