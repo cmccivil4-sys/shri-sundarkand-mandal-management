@@ -1,8 +1,8 @@
 // src/services/transactionService.ts
 
 import { IncomeTransaction, ExpenseTransaction, BaseTransaction, AccountingScope, PaymentMode } from '../types/Transaction';
-import { getItem, setItem, STORAGE_VERSION } from './storage';
-import { isMonthReady, syncMonthArchive } from './archiveService';
+import { getItem, setItem } from './storage';
+import { syncMonthArchive } from './archiveService';
 import { getMonthKey } from '../utils/date';
 
 // Keys (versioned via storage wrapper)
@@ -163,6 +163,11 @@ export function editTransaction(updated: IncomeTransaction | ExpenseTransaction)
   const merged = {
     ...original,
     ...updated,
+    id: original.id,
+    createdAt: original.createdAt,
+    ...(original && 'receiptNumber' in original && original.receiptNumber !== undefined
+      ? { receiptNumber: original.receiptNumber }
+      : {}),
     updatedAt: new Date().toISOString(),
   } as typeof original;
 

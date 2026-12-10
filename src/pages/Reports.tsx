@@ -2,7 +2,6 @@ import React, { useState, useMemo } from 'react';
 import {
   getMonthSummary,
   getAllHistoricalMonthlyRecords,
-  getDistinctMonthKeys,
   getDistinctYears,
 } from '../services/calculationService';
 import { cancelTransaction } from '../services/transactionService';
@@ -14,6 +13,12 @@ import { IncomeForm } from '../components/income/IncomeForm';
 import { ExpenseForm } from '../components/expenses/ExpenseForm';
 import { IncomeTransaction, ExpenseTransaction } from '../types/Transaction';
 import {
+  exportReportExcel,
+  exportMonthlyReportPdf,
+  exportConsolidatedExcel,
+  exportConsolidatedReportPdf,
+} from '../services/exportService';
+import {
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -23,6 +28,8 @@ import {
   ListFilter,
   CheckCircle2,
   XCircle,
+  FileSpreadsheet,
+  FileText,
 } from 'lucide-react';
 
 export const monthNamesMarathi = [
@@ -87,7 +94,7 @@ const Reports: React.FC = () => {
     return getMonthSummary(selectedMonthKey);
   }, [selectedMonthKey, refreshKey]);
 
-  const programs = useMemo(() => getPrograms(), []);
+  const programs = useMemo(() => getPrograms(), [refreshKey]);
 
   // Modal States for Add / Edit / Cancel in Historical Month
   const [showAddIncome, setShowAddIncome] = useState(false);
@@ -96,6 +103,8 @@ const Reports: React.FC = () => {
   const [cancelTx, setCancelTx] = useState<IncomeTransaction | ExpenseTransaction | null>(null);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelError, setCancelError] = useState('');
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportNotice, setExportNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // Calendar Navigation: Move exactly 1 calendar month
   const handlePrevMonth = () => {
@@ -140,17 +149,119 @@ const Reports: React.FC = () => {
     }
   };
 
+  const handleExportMonthlyExcel = () => {
+    exportReportExcel(selectedMonthKey, monthData, programs);
+    setExportNotice({
+      type: 'ok',
+      text: `${formatMonthName(selectedMonthKey)} चा Excel अहवाल (Report_${selectedMonthKey}.xlsx) डाउनलोड झाला.`,
+    });
+  };
+
+  const handleExportMonthlyPdf = async () => {
+    setExportBusy(true);
+    setExportNotice(null);
+    const res = await exportMonthlyReportPdf(selectedMonthKey, monthData, programs);
+    setExportBusy(false);
+    if (res.success && res.fileName) {
+      setExportNotice({
+        type: 'ok',
+        text: `मासिक PDF अहवाल तयार झाला: ${res.fileName} (${res.pageCount ?? 1} पृष्ठे)`,
+      });
+    } else {
+      setExportNotice({
+        type: 'err',
+        text: res.error || 'PDF अहवाल तयार करताना त्रुटी आली.',
+      });
+    }
+  };
+
+  const handleExportConsolidatedExcel = () => {
+    exportConsolidatedExcel();
+    setExportNotice({
+      type: 'ok',
+      text: 'सर्वकालीन एकत्रित व कार्यक्रमनिहाय Excel अहवाल डाउनलोड झाला.',
+    });
+  };
+
+  const handleExportConsolidatedPdf = async () => {
+    setExportBusy(true);
+    setExportNotice(null);
+    const res = await exportConsolidatedReportPdf();
+    setExportBusy(false);
+    if (res.success && res.fileName) {
+      setExportNotice({
+        type: 'ok',
+        text: `सर्वकालीन एकत्रित PDF अहवाल तयार झाला: ${res.fileName} (${res.pageCount ?? 1} पृष्ठे)`,
+      });
+    } else {
+      setExportNotice({
+        type: 'err',
+        text: res.error || 'एकत्रित PDF अहवाल तयार करताना त्रुटी आली.',
+      });
+    }
+  };
+
   return (
     <div className="space-y-8">
-      {/* Page Title */}
-      <div className="pb-3 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      {/* Page Title & Report Exports */}
+      <div className="pb-3 border-b flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold text-gray-800">मासिक नोंदी व अहवाल (Monthly Timeline)</h2>
           <p className="text-sm text-gray-500 mt-1">
             प्रत्येक महिन्याचा जमा-खर्च हिशोब, तपशीलवार नोंदी व सुरक्षित संग्रहण स्थिती.
           </p>
         </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleExportMonthlyExcel}
+            className="inline-flex items-center space-x-1.5 px-3 py-2 bg-green-700 hover:bg-green-800 text-white rounded-lg text-xs font-medium transition"
+            title="निवडलेल्या महिन्याचा Excel अहवाल"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>मासिक Excel</span>
+          </button>
+          <button
+            onClick={handleExportMonthlyPdf}
+            disabled={exportBusy}
+            className="inline-flex items-center space-x-1.5 px-3 py-2 bg-red-700 hover:bg-red-800 disabled:opacity-60 text-white rounded-lg text-xs font-medium transition"
+            title="निवडलेल्या महिन्याचा मराठी PDF अहवाल"
+          >
+            <FileText className="w-4 h-4" />
+            <span>मासिक PDF</span>
+          </button>
+          <button
+            onClick={handleExportConsolidatedExcel}
+            className="inline-flex items-center space-x-1.5 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-medium transition"
+            title="सर्वकालीन एकत्रित व कार्यक्रमनिहाय Excel अहवाल"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>एकत्रित Excel</span>
+          </button>
+          <button
+            onClick={handleExportConsolidatedPdf}
+            disabled={exportBusy}
+            className="inline-flex items-center space-x-1.5 px-3 py-2 bg-rose-700 hover:bg-rose-800 disabled:opacity-60 text-white rounded-lg text-xs font-medium transition"
+            title="सर्वकालीन एकत्रित व कार्यक्रमनिहाय मराठी PDF अहवाल"
+          >
+            <FileText className="w-4 h-4" />
+            <span>एकत्रित PDF</span>
+          </button>
+        </div>
       </div>
+
+      {exportNotice && (
+        <div
+          role="status"
+          className={`p-3 rounded-lg border text-sm ${
+            exportNotice.type === 'ok'
+              ? 'bg-green-50 border-green-200 text-green-800'
+              : 'bg-red-50 border-red-200 text-red-800'
+          }`}
+        >
+          {exportNotice.text}
+        </div>
+      )}
 
       {/* SECTION 1: TIMELINE SELECTOR & CURRENTLY SELECTED MONTH */}
       <div className="bg-white rounded-xl border shadow-xs p-6 space-y-6">

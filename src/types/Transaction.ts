@@ -45,3 +45,30 @@ export interface Summary {
   balance: number;
   byPaymentMode: Record<PaymentMode, { income: number; expense: number }>; // for future tracking
 }
+
+export interface Member {
+  id: string;
+  name: string;
+  role?: string; // Organizational designation (e.g., अध्यक्ष, सदस्य) — not a login role
+  phone?: string;
+  email?: string;
+  address?: string;
+  joinedDate?: string; // YYYY-MM-DD
+  active: boolean;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MandalSettings {
+  mandalName: string;
+  registrationNumber?: string;
+  address?: string;
+  defaultPaymentMode: PaymentMode;
+  defaultScope: AccountingScope;
+  showCancelledInReports: boolean;
+  includePaymentBreakdownInExport: boolean;
+  currencySymbol: string;
+  updatedAt: string;
+}
+

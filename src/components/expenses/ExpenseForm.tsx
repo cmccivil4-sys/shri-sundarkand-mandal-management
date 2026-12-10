@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { addExpense, editTransaction as editTxService } from '../../services/transactionService';
 import { getPrograms } from '../../services/programService';
+import { getSettings } from '../../services/settingsService';
 import { Program, ExpenseTransaction } from '../../types/Transaction';
 interface ExpenseFormProps {
   onSuccess?: () => void; // called after successful add/edit
@@ -31,9 +32,10 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ onSuccess, editTransac
   const [category, setCategory] = useState(editTransaction?.category ?? '');
   const [description, setDescription] = useState(editTransaction?.description ?? '');
   const [vendor, setVendor] = useState((editTransaction as any)?.vendor ?? '');
+  const defaults = getSettings();
   const [amount, setAmount] = useState(editTransaction?.amount?.toString() ?? '');
-  const [paymentMode, setPaymentMode] = useState(editTransaction?.paymentMode ?? 'CASH');
-  const [scope, setScope] = useState(editTransaction?.scope ?? 'REGULAR');
+  const [paymentMode, setPaymentMode] = useState(editTransaction?.paymentMode ?? defaults.defaultPaymentMode);
+  const [scope, setScope] = useState(editTransaction?.scope ?? defaults.defaultScope);
   const [programId, setProgramId] = useState(editTransaction?.programId ?? '');
   const [voucherNumber, setVoucherNumber] = useState((editTransaction as any)?.voucherNumber ?? '');
   const [notes, setNotes] = useState(editTransaction?.notes ?? '');
@@ -50,9 +52,10 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ onSuccess, editTransac
     setCategory('');
     setDescription('');
     setVendor('');
+    const currentDefaults = getSettings();
     setAmount('');
-    setPaymentMode('CASH');
-    setScope('REGULAR');
+    setPaymentMode(currentDefaults.defaultPaymentMode);
+    setScope(currentDefaults.defaultScope);
     setProgramId('');
     setVoucherNumber('');
     setNotes('');

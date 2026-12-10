@@ -1,7 +1,8 @@
 // src/components/income/IncomeForm.tsx
 import React, { useState, useEffect } from 'react';
-import { addIncome, getTransactions } from '../../services/transactionService';
-import { addProgram, getPrograms } from '../../services/programService';
+import { addIncome, editTransaction as editTxService } from '../../services/transactionService';
+import { getPrograms } from '../../services/programService';
+import { getSettings } from '../../services/settingsService';
 import { Program, IncomeTransaction } from '../../types/Transaction';
 
 interface IncomeFormProps {
@@ -30,9 +31,10 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ onSuccess, editTransacti
   const [category, setCategory] = useState(editTransaction?.category ?? '');
   const [description, setDescription] = useState(editTransaction?.description ?? '');
   const [payer, setPayer] = useState((editTransaction as any)?.payer ?? '');
+  const defaults = getSettings();
   const [amount, setAmount] = useState(editTransaction?.amount?.toString() ?? '');
-  const [paymentMode, setPaymentMode] = useState(editTransaction?.paymentMode ?? 'CASH');
-  const [scope, setScope] = useState(editTransaction?.scope ?? 'REGULAR');
+  const [paymentMode, setPaymentMode] = useState(editTransaction?.paymentMode ?? defaults.defaultPaymentMode);
+  const [scope, setScope] = useState(editTransaction?.scope ?? defaults.defaultScope);
   const [programId, setProgramId] = useState(editTransaction?.programId ?? '');
   const [referenceNumber, setReferenceNumber] = useState((editTransaction as any)?.referenceNumber ?? '');
   const [notes, setNotes] = useState(editTransaction?.notes ?? '');
@@ -50,9 +52,10 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ onSuccess, editTransacti
     setCategory('');
     setDescription('');
     setPayer('');
+    const currentDefaults = getSettings();
     setAmount('');
-    setPaymentMode('CASH');
-    setScope('REGULAR');
+    setPaymentMode(currentDefaults.defaultPaymentMode);
+    setScope(currentDefaults.defaultScope);
     setProgramId('');
     setReferenceNumber('');
     setNotes('');
@@ -93,20 +96,24 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ onSuccess, editTransacti
       referenceNumber: referenceNumber || undefined,
       receiptRequired,
     };
+    let result;
     if (isEdit && editTransaction) {
-      // edit flow – keep same id and timestamps, just update fields via editTransaction service
-      const updated = {
+      const updated: IncomeTransaction = {
         ...editTransaction,
         ...payload,
+        id: editTransaction.id,
+        createdAt: editTransaction.createdAt,
+        cancelled: editTransaction.cancelled,
+        receiptNumber: editTransaction.receiptNumber,
         updatedAt: new Date().toISOString(),
-      } as IncomeTransaction;
-      const result = (addIncome as any)(updated); // reuse addIncome for simplicity – it will treat as new if id exists; better to call editTransaction but we don't have dedicated UI. We'll call editTransaction directly.
+      };
+      result = editTxService(updated);
     } else {
-      const result = addIncome(payload as any);
-      if ('errors' in result) {
-        setErrors(result.errors);
-        return;
-      }
+      result = addIncome(payload as any);
+    }
+    if ('errors' in result) {
+      setErrors(result.errors);
+      return;
     }
     // Success
     resetForm();

@@ -1,10 +1,431 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
+import { Users, UserPlus, Edit2, UserCheck, UserX, Search, FileSpreadsheet } from 'lucide-react';
+import { Modal } from '../components/common/Modal';
+import { Member } from '../types/Transaction';
+import {
+  getMembers,
+  addMember,
+  editMember,
+  toggleMemberStatus,
+} from '../services/memberService';
+import { exportMembersExcel } from '../services/exportService';
+
+const ROLE_OPTIONS = [
+  'सदस्य',
+  'अध्यक्ष',
+  'उपाध्यक्ष',
+  'सचिव',
+  'सह-सचिव',
+  'खजिनदार',
+  'सल्लागार',
+];
 
 const Members: React.FC = () => {
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingMember, setEditingMember] = useState<Member | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const [form, setForm] = useState({
+    name: '',
+    role: 'सदस्य',
+    phone: '',
+    email: '',
+    address: '',
+    joinedDate: '',
+    active: true,
+    notes: '',
+  });
+
+  const members = useMemo(() => getMembers(), [refreshKey]);
+
+  const counts = useMemo(() => {
+    const active = members.filter((m) => m.active).length;
+    return { total: members.length, active, inactive: members.length - active };
+  }, [members]);
+
+  const filteredMembers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return members.filter((m) => {
+      if (statusFilter === 'ACTIVE' && !m.active) return false;
+      if (statusFilter === 'INACTIVE' && m.active) return false;
+      if (!q) return true;
+      return (
+        m.name.toLowerCase().includes(q) ||
+        (m.role?.toLowerCase() ?? '').includes(q) ||
+        (m.phone?.toLowerCase() ?? '').includes(q) ||
+        (m.email?.toLowerCase() ?? '').includes(q) ||
+        (m.address?.toLowerCase() ?? '').includes(q)
+      );
+    });
+  }, [members, search, statusFilter]);
+
+  const openAddModal = () => {
+    setEditingMember(null);
+    setForm({
+      name: '',
+      role: 'सदस्य',
+      phone: '',
+      email: '',
+      address: '',
+      joinedDate: '',
+      active: true,
+      notes: '',
+    });
+    setErrors([]);
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (member: Member) => {
+    setEditingMember(member);
+    setForm({
+      name: member.name,
+      role: member.role || 'सदस्य',
+      phone: member.phone || '',
+      email: member.email || '',
+      address: member.address || '',
+      joinedDate: member.joinedDate || '',
+      active: member.active,
+      notes: member.notes || '',
+    });
+    setErrors([]);
+    setIsModalOpen(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = editingMember
+      ? editMember(editingMember.id, form)
+      : addMember(form);
+
+    if ('errors' in res) {
+      setErrors(res.errors);
+      return;
+    }
+
+    setIsModalOpen(false);
+    setNotice({
+      type: 'ok',
+      text: editingMember
+        ? `${res.name} यांचा तपशील अद्यतनित केला गेला.`
+        : `${res.name} यांना सभासद यादीत जोडले गेले.`,
+    });
+    setRefreshKey((k) => k + 1);
+  };
+
+  const handleToggleStatus = (member: Member) => {
+    const res = toggleMemberStatus(member.id);
+    if ('errors' in res) {
+      setNotice({ type: 'err', text: res.errors.join(' ') });
+      return;
+    }
+    setNotice({
+      type: 'ok',
+      text: `${res.name} यांची स्थिती "${res.active ? 'सक्रिय' : 'निष्क्रिय'}" केली गेली.`,
+    });
+    setRefreshKey((k) => k + 1);
+  };
+
   return (
-    <div className="space-y-4">
-      <h2 className="text-xl font-semibold text-gray-800">सभासद व्यवस्थापन</h2>
-      <p className="text-gray-500">DEMO: येथे सभासदांची यादी व तपशील दिसेल.</p>
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
+            <Users className="w-6 h-6 text-forest" />
+            <span>सभासद व्यवस्थापन</span>
+          </h2>
+          <p className="text-sm text-gray-500 mt-1">
+            मंडळाच्या सभासदांची स्थानिक निर्देशिका (संपर्क माहिती व पदभार नोंदी). ही यादी केवळ नोंदवहीसाठी असून लॉगिन किंवा प्रवेश नियंत्रण देत नाही.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => exportMembersExcel()}
+            className="inline-flex items-center space-x-1.5 px-3 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800 transition text-sm font-medium"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>Excel डाउनलोड</span>
+          </button>
+          <button
+            onClick={openAddModal}
+            className="inline-flex items-center space-x-2 px-4 py-2 bg-forest text-white rounded-lg hover:bg-green-800 transition text-sm font-medium"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>नवीन सभासद जोडा</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white p-4 rounded-xl border shadow-xs">
+          <span className="text-xs font-medium text-gray-500">एकूण सभासद</span>
+          <p className="mt-1 text-2xl font-bold text-gray-900">{counts.total}</p>
+        </div>
+        <div className="bg-white p-4 rounded-xl border border-green-200 shadow-xs">
+          <span className="text-xs font-medium text-green-700">सक्रिय सभासद</span>
+          <p className="mt-1 text-2xl font-bold text-green-800">{counts.active}</p>
+        </div>
+        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
+          <span className="text-xs font-medium text-gray-600">निष्क्रिय सभासद</span>
+          <p className="mt-1 text-2xl font-bold text-gray-700">{counts.inactive}</p>
+        </div>
+      </div>
+
+      {notice && (
+        <div
+          role="status"
+          className={`p-3 rounded-lg border text-sm ${
+            notice.type === 'ok'
+              ? 'bg-green-50 border-green-200 text-green-800'
+              : 'bg-red-50 border-red-200 text-red-800'
+          }`}
+        >
+          {notice.text}
+        </div>
+      )}
+
+      {/* Search and Filters */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="नाव, पद, मोबाईल, ईमेल किंवा पत्ता शोधा..."
+            className="w-full pl-9 pr-3 py-2 border rounded-lg bg-white text-sm"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'ACTIVE' | 'INACTIVE')}
+          className="border rounded-lg px-3 py-2 bg-white text-sm"
+          aria-label="स्थिती फिल्टर"
+        >
+          <option value="ALL">सर्व स्थिती ({counts.total})</option>
+          <option value="ACTIVE">फक्त सक्रिय ({counts.active})</option>
+          <option value="INACTIVE">फक्त निष्क्रिय ({counts.inactive})</option>
+        </select>
+      </div>
+
+      {/* Members Table */}
+      <div className="bg-white rounded-xl border shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          {filteredMembers.length === 0 ? (
+            <div className="p-8 text-center text-gray-500 text-sm">
+              {members.length === 0
+                ? 'अद्याप कोणतेही सभासद नोंदवलेले नाहीत. नवीन सभासद जोडण्यासाठी वरील बटण वापरा.'
+                : 'शोध निकषांशी जुळणारा कोणताही सभासद सापडला नाही.'}
+            </div>
+          ) : (
+            <table className="min-w-full text-sm">
+              <thead className="bg-gray-50 text-gray-600 text-xs">
+                <tr>
+                  <th className="p-3 text-left">नाव</th>
+                  <th className="p-3 text-left">पद / भूमिका</th>
+                  <th className="p-3 text-left">संपर्क</th>
+                  <th className="p-3 text-left">पत्ता</th>
+                  <th className="p-3 text-left">नोंदणी तारीख</th>
+                  <th className="p-3 text-center">स्थिती</th>
+                  <th className="p-3 text-center">क्रिया</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {filteredMembers.map((m) => (
+                  <tr key={m.id} className={m.active ? 'hover:bg-gray-50/50' : 'bg-gray-50 text-gray-500'}>
+                    <td className="p-3 font-medium text-gray-900">
+                      <div>{m.name}</div>
+                      {m.notes && <div className="text-xs text-gray-400 mt-0.5">{m.notes}</div>}
+                    </td>
+                    <td className="p-3 whitespace-nowrap">{m.role || 'सदस्य'}</td>
+                    <td className="p-3">
+                      {m.phone && <div>{m.phone}</div>}
+                      {m.email && <div className="text-xs text-gray-500">{m.email}</div>}
+                      {!m.phone && !m.email && <span className="text-gray-400">-</span>}
+                    </td>
+                    <td className="p-3 max-w-xs">{m.address || '-'}</td>
+                    <td className="p-3 whitespace-nowrap">
+                      {m.joinedDate
+                        ? new Date(m.joinedDate).toLocaleDateString('mr-IN', { timeZone: 'UTC' })
+                        : '-'}
+                    </td>
+                    <td className="p-3 text-center whitespace-nowrap">
+                      <span
+                        className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${
+                          m.active ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-700'
+                        }`}
+                      >
+                        {m.active ? 'सक्रिय' : 'निष्क्रिय'}
+                      </span>
+                    </td>
+                    <td className="p-3 text-center whitespace-nowrap space-x-2">
+                      <button
+                        onClick={() => openEditModal(m)}
+                        className="inline-flex items-center px-2.5 py-1 bg-amber-100 text-amber-800 hover:bg-amber-200 rounded text-xs font-medium"
+                      >
+                        <Edit2 className="w-3 h-3 mr-1" />
+                        संपादित करा
+                      </button>
+                      <button
+                        onClick={() => handleToggleStatus(m)}
+                        className={`inline-flex items-center px-2.5 py-1 rounded text-xs font-medium ${
+                          m.active
+                            ? 'bg-gray-200 text-gray-800 hover:bg-gray-300'
+                            : 'bg-green-100 text-green-800 hover:bg-green-200'
+                        }`}
+                      >
+                        {m.active ? (
+                          <>
+                            <UserX className="w-3 h-3 mr-1" />
+                            निष्क्रिय करा
+                          </>
+                        ) : (
+                          <>
+                            <UserCheck className="w-3 h-3 mr-1" />
+                            सक्रिय करा
+                          </>
+                        )}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+
+      {/* Add / Edit Member Modal */}
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={editingMember ? 'सभासद माहिती संपादित करा' : 'नवीन सभासद जोडा'}
+      >
+        <form onSubmit={handleSubmit} className="space-y-3">
+          {errors.length > 0 && (
+            <div className="bg-red-100 text-red-800 p-2 rounded text-sm">
+              <ul className="list-disc list-inside">
+                {errors.map((err, i) => (
+                  <li key={i}>{err}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-sm font-medium mb-1">पूर्ण नाव *</label>
+            <input
+              type="text"
+              required
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              className="w-full border rounded px-2.5 py-1.5 text-sm"
+              placeholder="उदा. श्री राजेश कुलकर्णी"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium mb-1">पद / भूमिका</label>
+              <select
+                value={form.role}
+                onChange={(e) => setForm({ ...form, role: e.target.value })}
+                className="w-full border rounded px-2.5 py-1.5 text-sm"
+              >
+                {ROLE_OPTIONS.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">नोंदणी तारीख (ऐच्छिक)</label>
+              <input
+                type="date"
+                value={form.joinedDate}
+                onChange={(e) => setForm({ ...form, joinedDate: e.target.value })}
+                className="w-full border rounded px-2.5 py-1.5 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium mb-1">मोबाईल क्रमांक (ऐच्छिक)</label>
+              <input
+                type="tel"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                className="w-full border rounded px-2.5 py-1.5 text-sm"
+                placeholder="उदा. 9876543210"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">ईमेल पत्ता (ऐच्छिक)</label>
+              <input
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                className="w-full border rounded px-2.5 py-1.5 text-sm"
+                placeholder="name@example.com"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">पत्ता (ऐच्छिक)</label>
+            <input
+              type="text"
+              value={form.address}
+              onChange={(e) => setForm({ ...form, address: e.target.value })}
+              className="w-full border rounded px-2.5 py-1.5 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">टीप (ऐच्छिक)</label>
+            <textarea
+              rows={2}
+              value={form.notes}
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+              className="w-full border rounded px-2.5 py-1.5 text-sm"
+            />
+          </div>
+
+          <label className="inline-flex items-center text-sm">
+            <input
+              type="checkbox"
+              checked={form.active}
+              onChange={(e) => setForm({ ...form, active: e.target.checked })}
+              className="mr-2"
+            />
+            सक्रिय सभासद
+          </label>
+
+          <div className="flex justify-end space-x-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="px-4 py-2 bg-gray-200 text-gray-800 rounded text-sm hover:bg-gray-300"
+            >
+              रद्द करा
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 bg-forest text-white rounded text-sm hover:bg-green-800"
+            >
+              {editingMember ? 'अद्यतनित करा' : 'जतन करा'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

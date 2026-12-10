@@ -8,8 +8,9 @@ import {
 } from '../services/calculationService';
 import { getMonthKey } from '../utils/date';
 import { getPrograms } from '../services/programService';
-import { Calendar, DollarSign, ArrowUpRight, ArrowDownLeft, Scale, Layers, ChevronRight } from 'lucide-react';
+import { Calendar, ArrowUpRight, ArrowDownLeft, Scale, Layers, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Summary } from '../types/Transaction';
 
 const Dashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'currentMonth' | 'allTime'>('currentMonth');
@@ -21,7 +22,7 @@ const Dashboard: React.FC = () => {
   const regularLifetime = useMemo(() => getRegularSummary(), []);
   const programSummaries = useMemo(() => getAllProgramSummaries(), []);
   const programLifetime = useMemo(() => {
-    return Object.values(programSummaries).reduce(
+    return (Object.values(programSummaries) as Summary[]).reduce(
       (acc, s) => ({
         totalIncome: acc.totalIncome + s.totalIncome,
         totalExpense: acc.totalExpense + s.totalExpense,
@@ -33,6 +34,20 @@ const Dashboard: React.FC = () => {
   const consolidatedLifetime = useMemo(() => getConsolidatedSummary(), []);
 
   const programs = useMemo(() => getPrograms(), []);
+  const activeMonthProgramIds = useMemo(() => {
+    return new Set(
+      currentMonthData.transactions
+        .filter((t) => t.scope === 'PROGRAM')
+        .map((t) => t.programId ?? '')
+    );
+  }, [currentMonthData.transactions]);
+  const hasUnmappedProgramTx = useMemo(() => {
+    const knownIds = new Set(programs.map((p) => p.id));
+    for (const pid of activeMonthProgramIds) {
+      if (!knownIds.has(pid)) return true;
+    }
+    return false;
+  }, [activeMonthProgramIds, programs]);
 
   // Format month name in Marathi / readable format
   const formatMonthTitle = (mKey: string) => {
@@ -140,9 +155,7 @@ const Dashboard: React.FC = () => {
           {/* Section 2: Current Month Programs Summary (Segregated) */}
         {programs.map((prog) => {
           const progSummary = getProgramSummaryForMonth(prog.id, currentMonthKey);
-          const txCount = getMonthSummary(currentMonthKey).program.transactionCount; // placeholder, will calculate below
-          // compute transaction counts for this program
-          const monthTxs = getMonthSummary(currentMonthKey).transactions.filter(
+          const monthTxs = currentMonthData.transactions.filter(
             (t) => t.scope === 'PROGRAM' && t.programId === prog.id && !(t as any).cancelled,
           );
           const incomeCount = monthTxs.filter((t) => (t as any).receiptRequired !== undefined).length;
@@ -179,7 +192,7 @@ const Dashboard: React.FC = () => {
           );
         })}
 
-          {currentMonthData.program.transactionCount > 0 && (
+          {currentMonthData.program.transactionCount > 0 && (activeMonthProgramIds.size > 1 || hasUnmappedProgramTx) && (
             <div>
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-base font-semibold text-gray-700">कार्यक्रम / सण हिशोब (चालू महिना)</h3>

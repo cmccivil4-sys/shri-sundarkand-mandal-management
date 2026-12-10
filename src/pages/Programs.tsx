@@ -105,7 +105,7 @@ const Programs: React.FC = () => {
               {programs.map((p) => (
                 <tr key={p.id} className="border-b">
                   <td className="px-4 py-2">{p.name}</td>
-                  <td className="px-4 py-2">{new Date(p.date).toLocaleDateString('mr-MR')}</td>
+                  <td className="px-4 py-2">{new Date(p.date).toLocaleDateString('mr-IN', { timeZone: 'UTC' })}</td>
                   <td className="px-4 py-2">{p.status === 'PLANNED' ? 'योजनाबद्ध' : p.status === 'ONGOING' ? 'सध्या चालू' : 'पूर्ण'}
                   </td>
                   <td className="px-4 py-2 space-x-2">

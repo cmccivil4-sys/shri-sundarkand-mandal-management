@@ -42,7 +42,9 @@ function assertEqual(name: string, actual: any, expected: any) {
   if (!pass) {
     console.error('  Expected:', expected);
     console.error('  Received:', actual);
-    process.exitCode = 1; // indicate failure
+    if (typeof (globalThis as any).process !== 'undefined') {
+      (globalThis as any).process.exitCode = 1; // indicate failure
+    }
   }
 }
 
@@ -96,6 +98,9 @@ try {
   // ----- Programs -----
   const progA = addProgram({ name: 'आनंदोत्सव', date: '2026-03-01' });
   const progB = addProgram({ name: 'स्वंयसेवक सभा', date: '2026-04-15' });
+  if ('errors' in progA || 'errors' in progB) {
+    throw new Error('Failed to create test programs');
+  }
 
   // Program A transactions
   addIncome({

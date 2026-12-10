@@ -19,9 +19,15 @@ export async function clearAllAppData(): Promise<{
   const prefix = 'shri_sundarkand_v1_';
   const removedKeys: string[] = [];
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key && key.startsWith(prefix)) {
+    if (typeof localStorage !== 'undefined') {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith(prefix)) {
+          keysToRemove.push(key);
+        }
+      }
+      for (const key of keysToRemove) {
         localStorage.removeItem(key);
         removedKeys.push(key);
       }
@@ -30,19 +36,42 @@ export async function clearAllAppData(): Promise<{
     return { localStorageRemoved: removedKeys, indexedDbDeleted: false, error: (e as Error).message };
   }
 
-  // 2️⃣ IndexedDB deletion – wrap the request into a Promise that respects blocked and adds a timeout.
+  // 2️⃣ IndexedDB deletion – wrap the request into a Promise that handles blocked events gracefully.
+  if (typeof indexedDB === 'undefined') {
+    return { localStorageRemoved: removedKeys, indexedDbDeleted: true };
+  }
+
   const dbName = 'ShriSundarkandArchiveDB';
-  const timeoutMs = 8000; // reasonable timeout for blocked deletion
+  const timeoutMs = 8000;
+  let wasBlocked = false;
+  let timerId: ReturnType<typeof setTimeout> | undefined;
+
   const deletePromise = new Promise<boolean>((resolve, reject) => {
     const request = indexedDB.deleteDatabase(dbName);
-    request.onsuccess = () => resolve(true);
-    request.onerror = () => reject(new Error('IndexedDB deletion error'));
-    request.onblocked = () => reject(new Error('IndexedDB deletion blocked'));
+    request.onsuccess = () => {
+      if (timerId !== undefined) clearTimeout(timerId);
+      resolve(true);
+    };
+    request.onerror = () => {
+      if (timerId !== undefined) clearTimeout(timerId);
+      reject(new Error(request.error?.message || 'IndexedDB deletion error'));
+    };
+    request.onblocked = () => {
+      wasBlocked = true;
+      console.warn('IndexedDB deletion blocked by open connection; waiting for connections to close...');
+    };
   });
 
-  // Race the delete request against a timeout to avoid hanging forever.
   const timeoutPromise = new Promise<never>((_, reject) => {
-    setTimeout(() => reject(new Error('IndexedDB deletion timed out – possible blocked transaction')), timeoutMs);
+    timerId = setTimeout(() => {
+      reject(
+        new Error(
+          wasBlocked
+            ? 'IndexedDB deletion blocked by an open tab or active transaction. Please close other tabs and try again.'
+            : 'IndexedDB deletion timed out'
+        )
+      );
+    }, timeoutMs);
   });
 
   try {

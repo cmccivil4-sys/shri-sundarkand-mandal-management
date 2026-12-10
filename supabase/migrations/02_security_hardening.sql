@@ -417,7 +417,11 @@ BEGIN
     RAISE EXCEPTION 'Invalid invitation token.';
   END IF;
 
-  IF v_invite.role = 'admin' THEN\n    RAISE EXCEPTION 'Admin invitations are not allowed.';\n  END IF;\n  IF v_invite.used THEN
+  IF v_invite.role = 'admin' THEN
+    RAISE EXCEPTION 'Admin invitations are not allowed.';
+  END IF;
+
+  IF v_invite.used THEN
     RAISE EXCEPTION 'Invitation token has already been used.';
   END IF;
 
@@ -958,65 +962,22 @@ CREATE POLICY monthly_archives_insert ON public.monthly_archives
 -- Revoke direct INSERT privilege on transactions for authenticated users
 REVOKE INSERT ON public.transactions FROM authenticated;
 
--- RLS policy for admin_audit_log: admins can see all rows, including orphaned ones
 DROP POLICY IF EXISTS admin_audit_log_select ON public.admin_audit_log;
+DROP POLICY IF EXISTS admin_audit_log_orphan_select ON public.admin_audit_log;
 CREATE POLICY admin_audit_log_select ON public.admin_audit_log
   FOR SELECT TO authenticated
   USING (
-    public.is_admin(auth.uid(), mandal_id)
-    OR (
-      mandal_id IS NULL AND EXISTS (
-        SELECT 1 FROM public.mandals m WHERE public.is_admin(auth.uid(), m.id)
-      )
-    )
+    mandal_id IS NOT NULL
+    AND public.is_admin(auth.uid(), mandal_id)
   );
--- No orphan-specific policy; admins of any mandal can see orphan audit rows.
-CREATE POLICY admin_audit_log_select ON public.admin_audit_log
-  FOR SELECT TO authenticated
-  USING (public.is_admin(auth.uid(), mandal_id));
-
--- Additional policy to allow admins to see rows where mandal_id is NULL (orphaned audit records)
-CREATE POLICY admin_audit_log_orphan_select ON public.admin_audit_log
-  FOR SELECT TO authenticated
-  USING (mandal_id IS NULL AND public.is_admin(auth.uid(), mandal_id));
-REVOKE INSERT ON public.transactions FROM authenticated;
-
--- Revoke direct INSERT privilege on transactions for authenticated users
-REVOKE INSERT ON public.transactions FROM authenticated;
-
--- RLS policy for admin_audit_log: admins can see all rows, including orphaned ones
-DROP POLICY IF EXISTS admin_audit_log_select ON public.admin_audit_log;
-CREATE POLICY admin_audit_log_select ON public.admin_audit_log
-  FOR SELECT TO authenticated
-  USING (
-    public.is_admin(auth.uid(), mandal_id)
-    OR (
-      mandal_id IS NULL AND EXISTS (
-        SELECT 1 FROM public.mandals m WHERE public.is_admin(auth.uid(), m.id)
-      )
-    )
-  );
--- No orphan-specific policy; admins of any mandal can see orphan audit rows.
-CREATE POLICY admin_audit_log_select ON public.admin_audit_log
-  FOR SELECT TO authenticated
-  USING (public.is_admin(auth.uid(), mandal_id));
-
--- Additional policy to allow admins to see rows where mandal_id is NULL (orphaned audit records)
-CREATE POLICY admin_audit_log_orphan_select ON public.admin_audit_log
-  FOR SELECT TO authenticated
-  USING (mandal_id IS NULL AND public.is_admin(auth.uid(), mandal_id));
-CREATE POLICY admin_audit_log_select ON public.admin_audit_log
-  FOR SELECT TO authenticated
-  USING (
-    public.is_admin(auth.uid(), mandal_id) OR mandal_id IS NOT NULL
-  );
-  FOR SELECT TO authenticated
-  USING (public.is_admin(auth.uid(), mandal_id));
 
 DROP POLICY IF EXISTS admin_approvals_select ON public.admin_approvals;
 CREATE POLICY admin_approvals_select ON public.admin_approvals
   FOR SELECT TO authenticated
-  USING (public.is_admin(auth.uid(), mandal_id));
+  USING (
+    mandal_id IS NOT NULL
+    AND public.is_admin(auth.uid(), mandal_id)
+  );
 
 -- ============================================================================
 -- 11. REALTIME AUTHORIZATION POLICIES (SEC-01, SEC-02, SEC-03)

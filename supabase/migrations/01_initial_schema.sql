@@ -1,6 +1,8 @@
 -- 01_initial_schema.sql – Supabase initial schema for Shri Sundarkand Mandal Hisab Vyavasthapan
 -- Do NOT execute in production until reviewed and approved.
 
+CREATE EXTENSION IF NOT EXISTS citext;
+
 -- 1. mandals – organization container
 CREATE TABLE public.mandals (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -53,7 +55,7 @@ CREATE TABLE public.transactions (
   scope text NOT NULL CHECK (scope IN ('REGULAR','PROGRAM')),
   program_id uuid REFERENCES public.programs (id) ON DELETE RESTRICT,
   notes text,
-  created_by uuid NOT NULL REFERENCES auth.users (id) ON DELETE SET NULL,
+  created_by uuid REFERENCES auth.users (id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   cancelled boolean NOT NULL DEFAULT false,

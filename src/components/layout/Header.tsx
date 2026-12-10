@@ -10,6 +10,7 @@ const routeTitles: Record<string, string> = {
   '/reports': 'आर्थिक अहवाल',
   '/backup': 'Backup व Export',
   '/settings': 'सेटिंग्ज',
+  '/delete-all': 'सर्व डेटा हटवा',
 };
 
 export const Header: React.FC = () => {
