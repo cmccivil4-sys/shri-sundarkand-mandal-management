@@ -31,9 +31,10 @@ jobs:
             exit 1
           fi
           case "$SUPABASE_DB_URL" in
-            *"@db.huxatfgikzdqptxpxbal.supabase.co:"*) ;;
+            *"postgres.huxatfgikzdqptxpxbal:"*"@".pooler.supabase.com:*)
+              ;;
             *)
-              echo "::error::Connection string does not identify the approved staging database host."
+              echo "::error::Use the Session pooler URI for staging project huxatfgikzdqptxpxbal (username postgres.huxatfgikzdqptxpxbal and a *.pooler.supabase.com host)."
               exit 1
               ;;
           esac
