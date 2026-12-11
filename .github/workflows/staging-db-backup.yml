@@ -1,4 +1,4 @@
-name: Staging database backup
+name: Staging public-schema recovery snapshot
 
 on:
   workflow_dispatch:
@@ -12,6 +12,7 @@ jobs:
     timeout-minutes: 20
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_STAGING_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.STAGING_BACKUP_PASSPHRASE }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -21,41 +22,46 @@ jobs:
         with:
           version: latest
 
-      - name: Verify staging connection target
+      - name: Verify staging connection and encryption secret
         shell: bash
         run: |
           set -euo pipefail
-          if [ -z "${SUPABASE_DB_URL:-}" ]; then
-            echo "::error::Add SUPABASE_STAGING_DB_URL in GitHub Actions secrets."
+          if [ -z "${SUPABASE_DB_URL:-}" ] || [ -z "${BACKUP_PASSPHRASE:-}" ]; then
+            echo "::error::Add SUPABASE_STAGING_DB_URL and STAGING_BACKUP_PASSPHRASE as GitHub Actions secrets."
             exit 1
           fi
           case "$SUPABASE_DB_URL" in
-            *"postgres.huxatfgikzdqptxpxbal@"*) ;;
+            *"@db.huxatfgikzdqptxpxbal.supabase.co:"*) ;;
             *)
-              echo "::error::Connection string does not identify the approved staging project."
+              echo "::error::Connection string does not identify the approved staging database host."
               exit 1
               ;;
           esac
           supabase --version
+          gpg --version | head -n 1
 
-      - name: Export staging roles, schema, and data
+      - name: Export public-schema roles, schema, and data
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p staging-backup
-          supabase db dump --remote="$SUPABASE_DB_URL" -f staging-backup/roles.sql --role-only
-          supabase db dump --remote="$SUPABASE_DB_URL" -f staging-backup/schema.sql
-          supabase db dump --remote="$SUPABASE_DB_URL" -f staging-backup/data.sql --data-only --use-copy
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f staging-backup/roles.sql --role-only
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f staging-backup/schema.sql
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f staging-backup/data.sql --data-only --use-copy
           test -s staging-backup/roles.sql
           test -s staging-backup/schema.sql
           test -f staging-backup/data.sql
           sha256sum staging-backup/*.sql > staging-backup/SHA256SUMS.txt
-          ls -lh staging-backup
+          tar -czf staging-backup.tar.gz staging-backup
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 --output staging-backup.tar.gz.gpg staging-backup.tar.gz
+          test -s staging-backup.tar.gz.gpg
+          rm -rf staging-backup staging-backup.tar.gz
+          ls -lh staging-backup.tar.gz.gpg
 
-      - name: Store backup as a private workflow artifact
+      - name: Store encrypted snapshot as a private workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: staging-db-backup-${{ github.run_id }}
-          path: staging-backup/
+          name: staging-public-schema-snapshot-${{ github.run_id }}
+          path: staging-backup.tar.gz.gpg
           if-no-files-found: error
           retention-days: 7
