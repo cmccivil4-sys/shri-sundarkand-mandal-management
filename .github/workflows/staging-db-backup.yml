@@ -45,9 +45,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p staging-backup
-          supabase db dump --db-url "$SUPABASE_DB_URL" -f staging-backup/roles.sql --role-only
-          supabase db dump --db-url "$SUPABASE_DB_URL" -f staging-backup/schema.sql
-          supabase db dump --db-url "$SUPABASE_DB_URL" -f staging-backup/data.sql --data-only --use-copy
+          supabase db dump --remote="$SUPABASE_DB_URL" -f staging-backup/roles.sql --role-only
+          supabase db dump --remote="$SUPABASE_DB_URL" -f staging-backup/schema.sql
+          supabase db dump --remote="$SUPABASE_DB_URL" -f staging-backup/data.sql --data-only --use-copy
           test -s staging-backup/roles.sql
           test -s staging-backup/schema.sql
           test -f staging-backup/data.sql
