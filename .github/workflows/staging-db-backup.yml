@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_STAGING_DB_URL }}
+      SUPABASE_DB_URL: ${{ secrets.STAGING_DATABASE_URL }}
       BACKUP_PASSPHRASE: ${{ secrets.STAGING_BACKUP_PASSPHRASE }}
     steps:
       - name: Check out repository
