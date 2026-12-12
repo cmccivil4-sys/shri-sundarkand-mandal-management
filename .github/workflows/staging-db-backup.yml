@@ -27,7 +27,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${SUPABASE_DB_URL:-}" ] || [ -z "${BACKUP_PASSPHRASE:-}" ]; then
-            echo "::error::Add SUPABASE_STAGING_DB_URL and STAGING_BACKUP_PASSPHRASE as GitHub Actions secrets."
+            echo "::error::Add STAGING_DATABASE_URL and STAGING_BACKUP_PASSPHRASE as GitHub Actions secrets."
             exit 1
           fi
           case "$SUPABASE_DB_URL" in
