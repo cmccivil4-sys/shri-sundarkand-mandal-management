@@ -67,7 +67,14 @@
 
 ## 4. Remaining Runtime Tests Requiring PostgreSQL / Supabase Staging
 
-1. **Migration Sequence & Idempotency**: Execute `01 → 02 → 05 → 06 → 07` on a fresh disposable staging database, then re-run `05 → 06 → 07` to verify idempotency and test `01 → 02 → 03 → 04 → 05 → 06 → 07` upgrade compatibility.
+### Follow-up Local PostgreSQL Validation (2026-12-13)
+
+- Added `.github/workflows/test-database-migrations.yml` and `scripts/test-migrations.sh` so migration SQL is exercised on PostgreSQL 15 for pull requests and pushes that change migrations.
+- The test runs the clean-install chain `01 → 02 → 05 → 06 → 07`, re-runs `05 → 06 → 07`, and runs the legacy-upgrade chain `01 → 02 → 03 → 04 → 05 → 06 → 07` against isolated databases.
+- The clean-install, rerun, and legacy-upgrade sequences passed locally against PostgreSQL 15 with minimal `auth` and `realtime` compatibility fixtures. The test also asserts the migration-07 invitation uniqueness constraint, actor-attribution trigger, and invitation RPC grants.
+- This verifies migration execution and selected catalog state, but it does not emulate Supabase Auth/PostgREST or replace the staging behavior tests below.
+
+1. **Supabase Staging Migration & Data Validation**: Run the migration chains against a disposable Supabase staging project with a pre-migration snapshot. The local PostgreSQL test does not include Supabase-managed Auth, PostgREST, or real Realtime behavior.
 2. **Actor Attribution Context Tests (`enforce_scoped_actor_attribution()`)**:
    - Authenticated `INSERT`/`UPDATE` on `programs` and `mandal_directory_members`: confirm `created_by`/`updated_by` derivation, rejection of `created_by` updates (both non-NULL and `NULL -> non-NULL`), and `mandal_id` immutability.
    - Missing-`sub` `anon` and `authenticated` PostgREST / `SET LOCAL ROLE` attempts (`auth.uid() IS NULL`): confirm rejection directly AND when called through a `SECURITY DEFINER` helper with `request.jwt.claims` role `'authenticated'`/`'anon'`.
@@ -76,4 +83,4 @@
 4. **Invitation `token_hash` Uniqueness**: Verify preflight rejects seeded duplicate `token_hash` rows without modifying history, creates `uq_mandal_invitations_token_hash` when clean, and enforces uniqueness under concurrent `invite_member_to_mandal()` calls.
 5. **RPC Permission Matrix & Ledger Workflows**: Query `has_function_privilege('anon', ...)` (`false`) and `'authenticated'` (`true`) across all `31` RPCs, and exercise M1 remediation/classification, M2 pending-expense edit/review separation, L4 withdrawal, and canonical Realtime topic policies.
 
-**Final Status**: `STATIC REVIEW PASS — READY FOR STAGING TEST PLAN`
+**Final Status**: `LOCAL POSTGRESQL MIGRATION CHECKS PASS — SUPABASE STAGING FUNCTIONAL VALIDATION STILL REQUIRED`
