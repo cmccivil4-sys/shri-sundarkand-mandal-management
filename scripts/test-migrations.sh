@@ -1,13 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-case "${PGHOST:-localhost}" in
-  localhost|127.0.0.1|::1|postgres) ;;
-  *)
-    echo "Refusing to create test databases on non-local PGHOST=${PGHOST}." >&2
-    exit 1
-    ;;
-esac
+unset PGHOSTADDR PGSERVICE PGSERVICEFILE
+export PGHOST=127.0.0.1
+export PGPORT=5432
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 suffix="$(printf '%s' "${GITHUB_RUN_ID:-local}_$$" | tr -cd '[:alnum:]_')"
