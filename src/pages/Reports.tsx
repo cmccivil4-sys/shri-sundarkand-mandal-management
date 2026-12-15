@@ -59,7 +59,12 @@ const Reports: React.FC = () => {
 
   // Independent editable states for Year and Month
   const [selectedYear, setSelectedYear] = useState<number>(initialYear);
+  const [yearInput, setYearInput] = useState<string>(String(initialYear));
   const [selectedMonthNum, setSelectedMonthNum] = useState<number>(initialMonthNum);
+
+  React.useEffect(() => {
+    setYearInput(String(selectedYear));
+  }, [selectedYear]);
 
   // Derived selected YYYY-MM key (always reflects current user selection)
   const selectedMonthKey = useMemo(() => {
@@ -336,15 +341,18 @@ const Reports: React.FC = () => {
             <div className="flex items-center">
               <input
                 type="number"
-                min="1950"
+                min="1900"
                 max="2100"
-                value={selectedYear}
+                value={yearInput}
                 onChange={(e) => {
-                  const val = Number(e.target.value);
-                  if (!isNaN(val) && val >= 1900 && val <= 2100) {
+                  const raw = e.target.value;
+                  setYearInput(raw);
+                  const val = Number(raw);
+                  if (raw.length === 4 && !isNaN(val) && val >= 1900 && val <= 2100) {
                     setSelectedYear(val);
                   }
                 }}
+                onBlur={() => setYearInput(String(selectedYear))}
                 className="w-20 border rounded-lg px-2 py-2 text-sm text-center font-medium bg-white text-gray-800 shadow-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 placeholder="वर्ष टाइप करा"
                 title="वर्ष टाइप करा"

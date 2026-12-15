@@ -17,7 +17,7 @@ export const Header: React.FC = () => {
   const location = useLocation();
   const title = routeTitles[location.pathname] || 'श्री सुंदरकांड मंडळ हिशोब व्यवस्थापन';
   return (
-    <header className="bg-forest text-white p-4 shadow-md flex justify-between items-center">
+    <header className="bg-forest text-white p-4 pl-14 md:pl-4 shadow-md flex justify-between items-center">
       <h1 className="text-2xl font-bold">{title}</h1>
     </header>
   );

@@ -48,7 +48,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ onSuccess, editTransac
   }, []);
 
   const resetForm = () => {
-    setDate('');
+    setDate(defaultDate ?? '');
     setCategory('');
     setDescription('');
     setVendor('');
@@ -140,7 +140,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ onSuccess, editTransac
             ))}
           </select>
         </div>
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           <label className="block text-sm font-medium mb-1">वर्णन</label>
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} className="w-full border rounded px-2 py-1" rows={2} />
         </div>
@@ -189,11 +189,11 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ onSuccess, editTransac
           <label className="block text-sm font-medium mb-1">Bill / Voucher No (ऐच्छिक)</label>
           <input type="text" value={voucherNumber} onChange={(e) => setVoucherNumber(e.target.value)} className="w-full border rounded px-2 py-1" />
         </div>
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           <label className="block text-sm font-medium mb-1">Supporting Document Ref (ऐच्छिक)</label>
           <input type="text" value={documentRef} onChange={(e) => setDocumentRef(e.target.value)} className="w-full border rounded px-2 py-1" />
         </div>
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           <label className="block text-sm font-medium mb-1">टीप (ऐच्छिक)</label>
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full border rounded px-2 py-1" rows={2} />
         </div>

@@ -45,14 +45,23 @@ export async function maybeArchivePastMonths(): Promise<void> {
   // Load all stored transactions (raw, unfiltered).
   // Load all stored transactions safely – ensure we have an array.
   const rawAll = getItem<Transaction[]>(TRANSACTIONS_KEY);
-  const allTx: Transaction[] = Array.isArray(rawAll) ? rawAll : (console.warn('ArchiveService: transaction ledger malformed or not an array; treating as empty.'), []);
+  const allTx: Transaction[] =
+    rawAll === null || rawAll === undefined
+      ? []
+      : Array.isArray(rawAll)
+        ? rawAll
+        : (console.warn('ArchiveService: transaction ledger malformed or not an array; treating as empty.'), []);
 
   // Group Regular transactions by month.
   const monthGroups: Record<string, Transaction[]> = {};
   for (const tx of allTx) {
-    if (tx.scope !== 'REGULAR') continue; // ignore Program transactions completely
-    const monthKey = getMonthKey(tx.date);
-    (monthGroups[monthKey] ||= []).push(tx);
+    if (!tx || tx.scope !== 'REGULAR' || !tx.date) continue; // ignore Program transactions completely
+    try {
+      const monthKey = getMonthKey(tx.date);
+      (monthGroups[monthKey] ||= []).push(tx);
+    } catch {
+      console.warn('ArchiveService: skipping transaction with invalid date:', tx.id);
+    }
   }
 
   const currentMonthKey = getMonthKey(new Date());
@@ -249,12 +258,22 @@ export async function syncMonthArchive(monthKey: string): Promise<boolean> {
   // Load all transactions from central LocalStorage
   // Load all stored transactions safely – ensure we have an array.
   const rawAll = getItem<Transaction[]>(TRANSACTIONS_KEY);
-  const allTx: Transaction[] = Array.isArray(rawAll) ? rawAll : (console.warn('ArchiveService: transaction ledger malformed or not an array; treating as empty.'), []);
+  const allTx: Transaction[] =
+    rawAll === null || rawAll === undefined
+      ? []
+      : Array.isArray(rawAll)
+        ? rawAll
+        : (console.warn('ArchiveService: transaction ledger malformed or not an array; treating as empty.'), []);
 
   // Filter all regular transactions for this month (including active and cancelled)
-  const monthTransactions = allTx.filter(
-    (tx) => tx.scope === 'REGULAR' && getMonthKey(tx.date) === monthKey
-  );
+  const monthTransactions = allTx.filter((tx) => {
+    if (!tx || tx.scope !== 'REGULAR' || !tx.date) return false;
+    try {
+      return getMonthKey(tx.date) === monthKey;
+    } catch {
+      return false;
+    }
+  });
 
   if (monthTransactions.length === 0) {
     // No transactions left in this past month: clear READY flag

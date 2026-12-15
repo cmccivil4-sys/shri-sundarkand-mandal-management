@@ -185,10 +185,19 @@ export function getConsolidatedSummary(): Summary {
  * Strictly filters by monthKey (YYYY-MM), segregates Regular and Program scopes,
  * and excludes cancelled transactions from all balance calculations while reporting counts.
  */
+function safeGetMonthKey(date?: string): string | null {
+  if (!date) return null;
+  try {
+    return getMonthKey(date);
+  } catch {
+    return null;
+  }
+}
+
 export function getProgramSummaryForMonth(programId: string, targetMonthKey?: string): Summary {
   const monthKey = targetMonthKey ?? getMonthKey(new Date());
   const all = getTransactions();
-  const monthTxs = all.filter((t) => getMonthKey(t.date) === monthKey && t.scope === 'PROGRAM' && t.programId === programId && !(t as BaseTransaction).cancelled);
+  const monthTxs = all.filter((t) => safeGetMonthKey(t.date) === monthKey && t.scope === 'PROGRAM' && t.programId === programId && !(t as BaseTransaction).cancelled);
   return aggregate(monthTxs);
 }
 
@@ -206,7 +215,7 @@ export function getMonthSummary(targetMonthKey?: string): MonthScopedSummary {
   const all = getTransactions();
 
   // Transactions belonging to this month (including active and cancelled)
-  const monthTxs = all.filter((t) => getMonthKey(t.date) === monthKey);
+  const monthTxs = all.filter((t) => safeGetMonthKey(t.date) === monthKey);
 
   const regularAll = monthTxs.filter((t) => t.scope === 'REGULAR');
   const regularActive = regularAll.filter((t) => !(t as BaseTransaction).cancelled);

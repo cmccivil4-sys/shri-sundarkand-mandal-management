@@ -20,6 +20,9 @@ function generateId(): string {
 
 function getAllTransactions(): (IncomeTransaction | ExpenseTransaction)[] {
   const stored = getItem<(IncomeTransaction | ExpenseTransaction)[]>(TRANSACTIONS_KEY);
+  if (stored === null || stored === undefined) {
+    return [];
+  }
   if (Array.isArray(stored)) {
     return stored;
   }

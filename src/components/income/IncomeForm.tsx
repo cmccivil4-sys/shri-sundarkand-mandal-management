@@ -48,7 +48,7 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ onSuccess, editTransacti
   }, []);
 
   const resetForm = () => {
-    setDate('');
+    setDate(defaultDate ?? '');
     setCategory('');
     setDescription('');
     setPayer('');
@@ -149,7 +149,7 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ onSuccess, editTransacti
             ))}
           </select>
         </div>
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           <label className="block text-sm font-medium mb-1">वर्णन</label>
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} className="w-full border rounded px-2 py-1" rows={2} />
         </div>
@@ -198,13 +198,13 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ onSuccess, editTransacti
           <label className="block text-sm font-medium mb-1">संकेत क्रमांक (ऐच्छिक)</label>
           <input type="text" value={referenceNumber} onChange={(e) => setReferenceNumber(e.target.value)} className="w-full border rounded px-2 py-1" />
         </div>
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           <label className="inline-flex items-center">
             <input type="checkbox" checked={receiptRequired} onChange={(e) => setReceiptRequired(e.target.checked)} className="mr-2" />
             रसीद आवश्यक आहे?
           </label>
         </div>
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           <label className="block text-sm font-medium mb-1">टीप (ऐच्छिक)</label>
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full border rounded px-2 py-1" rows={2} />
         </div>

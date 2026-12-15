@@ -14,7 +14,12 @@ const Programs: React.FC = () => {
   const [programs, setPrograms] = useState<Program[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProgram, setEditingProgram] = useState<Program | null>(null);
-  const [form, setForm] = useState({ name: '', date: '', description: '', status: 'PLANNED' as const });
+  const [form, setForm] = useState<{
+    name: string;
+    date: string;
+    description: string;
+    status: 'PLANNED' | 'ONGOING' | 'COMPLETED';
+  }>({ name: '', date: '', description: '', status: 'PLANNED' });
   const [error, setError] = useState<string>('');
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);

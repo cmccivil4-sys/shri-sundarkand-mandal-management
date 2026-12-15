@@ -26,7 +26,7 @@ export const Sidebar: React.FC = () => {
     <>
       {/* Mobile drawer button */}
       <button
-        className="p-2 md:hidden fixed top-4 left-4 z-20 text-gray-700"
+        className="p-2 md:hidden fixed top-3.5 left-3 z-20 text-white hover:bg-white/10 rounded"
         onClick={() => setOpen(true)}
         aria-label="साइडबार उघडा"
       >
@@ -36,14 +36,14 @@ export const Sidebar: React.FC = () => {
       {/* Overlay for mobile */}
       {open && (
         <div
-          className="fixed inset-0 bg-black bg-opacity-30 z-10 md:hidden"
+          className="fixed inset-0 bg-black bg-opacity-30 z-20 md:hidden"
           onClick={() => setOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 w-64 bg-white border-r border-gray-200 p-4 transform ${open ? 'translate-x-0' : '-translate-x-full'} transition-transform duration-200 ease-in-out md:translate-x-0 md:static md:inset-0`}
+        className={`fixed inset-y-0 left-0 z-30 md:z-auto w-64 bg-white border-r border-gray-200 p-4 transform ${open ? 'translate-x-0' : '-translate-x-full'} transition-transform duration-200 ease-in-out md:translate-x-0 md:static md:inset-0`}
       >
         <div className="flex items-center justify-between mb-6 md:hidden">
           <h2 className="text-xl font-bold text-gray-800">मेनू</h2>
