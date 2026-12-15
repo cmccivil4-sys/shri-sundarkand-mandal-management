@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import { exportMonthlyReportPdf } from '../services/exportService';
 import { loadCloudFinancialSnapshot, buildCloudMonthSummary, type CloudFinancialSnapshot, type CloudTransaction } from '../services/cloudReportingService';
 import { getMonthKey, getPreviousMonthKey, getNextMonthKey } from '../utils/date';
 
@@ -47,6 +48,8 @@ const Reports:React.FC=()=>{
  const [snapshot,setSnapshot]=useState<CloudFinancialSnapshot|null>(null);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState('');
+ const [pdfBusy,setPdfBusy]=useState(false);
+ const [exportMessage,setExportMessage]=useState('');
  const [monthKey,setMonthKey]=useState(getMonthKey(new Date()));
  const [showCancelled,setShowCancelled]=useState(true);
  const [kind,setKind]=useState<'ALL'|'INCOME'|'EXPENSE'>('ALL');
@@ -54,6 +57,13 @@ const Reports:React.FC=()=>{
  useEffect(()=>{void load();},[]);
  const summary=useMemo(()=>snapshot?buildCloudMonthSummary(snapshot.transactions,monthKey):null,[snapshot,monthKey]);
  const rows=useMemo(()=>summary?summary.transactions.filter(tx=>(showCancelled||!tx.cancelled)&&(kind==='ALL'||tx.txType===kind)):[],[summary,showCancelled,kind]);
+ const handlePdfExport=async()=>{
+  if(!snapshot||!summary)return;
+  setPdfBusy(true);setExportMessage('');
+  const result=await exportMonthlyReportPdf(monthKey,summary,snapshot.programs,snapshot.settings);
+  setPdfBusy(false);
+  setExportMessage(result.success?`PDF तयार झाला: ${result.fileName}`:result.error||'PDF तयार करता आला नाही.');
+ };
  const years=useMemo(()=>{const y=new Set([Number(getMonthKey(new Date()).slice(0,4)),...(snapshot?.monthKeys||[]).map(k=>Number(k.slice(0,4)))]);return [...y].sort((a,b)=>b-a);},[snapshot]);
  const [year,setYear]=useState(Number(monthKey.slice(0,4)));
  const [month,setMonth]=useState(Number(monthKey.slice(5,7)));
@@ -63,7 +73,8 @@ const Reports:React.FC=()=>{
  if(!snapshot||!summary)return null;
  const sym=snapshot.settings.currencySymbol;
  return <div className="mx-auto max-w-7xl space-y-5">
-  <div className="flex flex-col justify-between gap-3 border-b pb-4 sm:flex-row sm:items-center"><div><h2 className="text-2xl font-bold text-gray-900">मासिक व ऐतिहासिक अहवाल</h2><p className="text-sm text-gray-500">{snapshot.settings.mandalName} · Cloud ledger</p></div><div className="flex gap-2"><button onClick={load} className="rounded border bg-white px-3 py-2"><RefreshCw className="h-4 w-4"/></button><button onClick={()=>exportMonth(monthKey,rows,summary,snapshot)} className="rounded bg-forest px-3 py-2 text-sm text-white"><FileSpreadsheet className="mr-1 inline h-4 w-4"/>Excel डाउनलोड</button></div></div>
+  <div className="flex flex-col justify-between gap-3 border-b pb-4 sm:flex-row sm:items-center"><div><h2 className="text-2xl font-bold text-gray-900">मासिक व ऐतिहासिक अहवाल</h2><p className="text-sm text-gray-500">{snapshot.settings.mandalName} · Cloud ledger</p></div><div className="flex gap-2"><button onClick={load} className="rounded border bg-white px-3 py-2"><RefreshCw className="h-4 w-4"/></button><button onClick={()=>exportMonth(monthKey,rows,summary,snapshot)} className="rounded bg-forest px-3 py-2 text-sm text-white"><FileSpreadsheet className="mr-1 inline h-4 w-4"/>Excel डाउनलोड</button><button disabled={pdfBusy} onClick={handlePdfExport} className="rounded border bg-white px-3 py-2 text-sm disabled:opacity-50">{pdfBusy?'PDF तयार होत आहे…':'PDF डाउनलोड'}</button></div></div>
+  {exportMessage&&<p role="status" className="rounded bg-gray-50 p-3 text-sm text-gray-700">{exportMessage}</p>}
   <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-white p-4"><label className="text-sm">वर्ष<select value={year} onChange={e=>setYear(Number(e.target.value))} className="mt-1 block rounded border p-2">{years.map(y=><option key={y} value={y}>{y}</option>)}</select></label><label className="text-sm">महिना<select value={month} onChange={e=>setMonth(Number(e.target.value))} className="mt-1 block rounded border p-2">{months.map((m,i)=><option key={i+1} value={i+1}>{m}</option>)}</select></label><button onClick={()=>{const p=getPreviousMonthKey(monthKey);setYear(Number(p.slice(0,4)));setMonth(Number(p.slice(5,7)));}} className="rounded border p-2"><ChevronLeft className="h-4 w-4"/></button><button onClick={()=>{const n=getNextMonthKey(monthKey);setYear(Number(n.slice(0,4)));setMonth(Number(n.slice(5,7)));}} className="rounded border p-2"><ChevronRight className="h-4 w-4"/></button><span className="pb-2 font-semibold">{title(monthKey)}</span></div>
   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">{[['एकूण जमा',summary.consolidated.totalIncome,'text-green-700'],['एकूण खर्च',summary.consolidated.totalExpense,'text-red-700'],['शिल्लक',summary.consolidated.balance,'text-blue-800']].map(([label,value,color])=><div key={String(label)} className="rounded-xl border bg-white p-4"><p className="text-sm text-gray-500">{label}</p><p className={`mt-2 text-2xl font-bold ${color}`}>{money(Number(value),sym)}</p></div>)}</div>
   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><div className="rounded-xl border bg-white p-4"><h3 className="mb-2 font-semibold">नियमित मंडळ</h3><p>जमा: {money(summary.regular.totalIncome,sym)}</p><p>खर्च: {money(summary.regular.totalExpense,sym)}</p><p>शिल्लक: {money(summary.regular.balance,sym)}</p></div><div className="rounded-xl border bg-white p-4"><h3 className="mb-2 font-semibold">कार्यक्रम</h3><p>जमा: {money(summary.program.totalIncome,sym)}</p><p>खर्च: {money(summary.program.totalExpense,sym)}</p><p>शिल्लक: {money(summary.program.balance,sym)}</p></div></div>
