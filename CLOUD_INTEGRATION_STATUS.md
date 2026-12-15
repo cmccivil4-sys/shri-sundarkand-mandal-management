@@ -16,9 +16,10 @@ Working branch: `feature/supabase-cloud-integration`
 - Added CI validation workflow: `.github/workflows/validate-cloud-integration.yml`.
 
 ## Validation
-- GitHub Actions run for commit `428146defbef6a410f1c40b4b8248574111e566f`: **passed**.
+- Latest code validation run for commit `e21d721e1d5fde2b516835f872e5d01f070160e7`: **passed**.
 - `npm run lint`: passed.
 - `npm run build`: passed.
+- [GitHub Actions validation run](https://github.com/cmccivil4-sys/shri-sundarkand-mandal-management/actions/runs/49503878534).
 - Staging database: 12 public tables, all 12 RLS-enabled, 22 policies; no Mandal, profile, membership or transaction data yet.
 - The current creator/admin identity in the local app has not been proven to be an authenticated administrator membership in Supabase.
 
