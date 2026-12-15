@@ -11,6 +11,7 @@ import Members from './pages/Members';
 import Reports from './pages/Reports';
 import Backup from './pages/Backup';
 import Settings from './pages/Settings';
+import AdminDataManagement from './pages/AdminDataManagement';
 
 const App: React.FC = () => (
   <AuthGate>
@@ -25,6 +26,7 @@ const App: React.FC = () => (
         <Route path="/reports" element={<Reports />} />
         <Route path="/backup" element={<Backup />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/admin-data" element={<AdminDataManagement />} />
         <Route path="*" element={<div className="p-4">पृष्ठ सापडले नाही</div>} />
       </Routes>
     </Layout>
