@@ -189,13 +189,13 @@ const Members: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
+          {isAdmin && <button
             onClick={openAddModal}
             className="inline-flex items-center space-x-2 px-4 py-2 bg-forest text-white rounded-lg hover:bg-green-800 transition text-sm font-medium"
           >
             <UserPlus className="w-4 h-4" />
             <span>नवीन सभासद जोडा</span>
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -284,7 +284,7 @@ const Members: React.FC = () => {
                   <th className="p-3 text-left">पत्ता</th>
                   <th className="p-3 text-left">नोंदणी तारीख</th>
                   <th className="p-3 text-center">स्थिती</th>
-                  <th className="p-3 text-center">क्रिया</th>
+                  {isAdmin && <th className="p-3 text-center">क्रिया</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -315,7 +315,7 @@ const Members: React.FC = () => {
                         {m.active ? 'सक्रिय' : 'निष्क्रिय'}
                       </span>
                     </td>
-                    <td className="p-3 text-center whitespace-nowrap space-x-2">
+                    {isAdmin && <td className="p-3 text-center whitespace-nowrap space-x-2">
                       <button
                         onClick={() => openEditModal(m)}
                         className="inline-flex items-center px-2.5 py-1 bg-amber-100 text-amber-800 hover:bg-amber-200 rounded text-xs font-medium"
@@ -343,7 +343,7 @@ const Members: React.FC = () => {
                           </>
                         )}
                       </button>
-                    </td>
+                    </td>}
                   </tr>
                 ))}
               </tbody>
