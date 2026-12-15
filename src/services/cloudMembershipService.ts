@@ -30,3 +30,73 @@ export async function setCloudAccessMemberStatus(userId:string,active:boolean,re
  });
  if(error)throw error;
 }
+
+
+export type CloudAdminApproval = {
+  id: string;
+  mandal_id: string;
+  action_type: 'PROMOTE_ADMIN' | 'REMOVE_ADMIN';
+  target_user_id: string;
+  requested_by: string;
+  approved_by: string | null;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+  reason: string | null;
+  created_at: string;
+  completed_at: string | null;
+  rejection_reason: string | null;
+};
+
+export async function getCurrentAdminUserId(): Promise<string> {
+  await adminContext();
+  const { data, error } = await client().auth.getUser();
+  if (error || !data.user) throw error ?? new Error('Please sign in.');
+  return data.user.id;
+}
+
+export async function listCloudAdminApprovals(): Promise<CloudAdminApproval[]> {
+  const { mandalId } = await adminContext();
+  const { data, error } = await client().from('admin_approvals')
+    .select('id,mandal_id,action_type,target_user_id,requested_by,approved_by,status,reason,created_at,completed_at,rejection_reason')
+    .eq('mandal_id', mandalId)
+    .eq('status', 'PENDING')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as CloudAdminApproval[];
+}
+
+export async function promoteInitialCoAdmin(userId: string, reason?: string): Promise<void> {
+  const { mandalId } = await adminContext();
+  const { error } = await client().rpc('promote_initial_co_admin', {
+    p_mandal_id: mandalId, p_target_user_id: userId, p_reason: reason ?? null,
+  });
+  if (error) throw error;
+}
+
+export async function requestAdminPromotion(userId: string, reason?: string): Promise<void> {
+  const { mandalId } = await adminContext();
+  const { error } = await client().rpc('request_admin_promotion', {
+    p_mandal_id: mandalId, p_target_user_id: userId, p_reason: reason ?? null,
+  });
+  if (error) throw error;
+}
+
+export async function requestAdminRemoval(userId: string, reason: string): Promise<void> {
+  const { mandalId } = await adminContext();
+  const { error } = await client().rpc('request_admin_removal', {
+    p_mandal_id: mandalId, p_target_user_id: userId, p_reason: reason,
+  });
+  if (error) throw error;
+}
+
+export async function approveAdminRoleChange(approvalId: string, actionType: CloudAdminApproval['action_type']): Promise<void> {
+  await adminContext();
+  const rpcName = actionType === 'PROMOTE_ADMIN' ? 'approve_admin_promotion' : 'approve_admin_removal';
+  const { error } = await client().rpc(rpcName, { p_approval_id: approvalId });
+  if (error) throw error;
+}
+
+export async function rejectAdminRoleChange(approvalId: string, reason: string): Promise<void> {
+  await adminContext();
+  const { error } = await client().rpc('reject_admin_approval', { p_approval_id: approvalId, p_reason: reason });
+  if (error) throw error;
+}
