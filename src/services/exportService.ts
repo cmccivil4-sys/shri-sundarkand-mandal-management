@@ -572,21 +572,21 @@ export async function buildMonthlyReportPdfDoc(
       formatCurrencyINR(monthData.regular.totalIncome, sym),
       formatCurrencyINR(monthData.regular.totalExpense, sym),
       formatCurrencyINR(monthData.regular.balance, sym),
-      `${monthData.regular.activeCount.toLocaleString('mr-IN')} सक्रिय / ${monthData.regular.cancelledCount.toLocaleString('mr-IN')} रद्द`,
+      `${monthData.regular.activeCount.toLocaleString('mr-IN')} मंजूर / ${Number((monthData.regular as any).pendingCount ?? 0).toLocaleString('mr-IN')} प्रलंबित / ${Number((monthData.regular as any).rejectedCount ?? 0).toLocaleString('mr-IN')} नामंजूर / ${monthData.regular.cancelledCount.toLocaleString('mr-IN')} रद्द`,
     ],
     [
       'कार्यक्रम / सण विभाग',
       formatCurrencyINR(monthData.program.totalIncome, sym),
       formatCurrencyINR(monthData.program.totalExpense, sym),
       formatCurrencyINR(monthData.program.balance, sym),
-      `${monthData.program.activeCount.toLocaleString('mr-IN')} सक्रिय / ${monthData.program.cancelledCount.toLocaleString('mr-IN')} रद्द`,
+      `${monthData.program.activeCount.toLocaleString('mr-IN')} मंजूर / ${Number((monthData.program as any).pendingCount ?? 0).toLocaleString('mr-IN')} प्रलंबित / ${Number((monthData.program as any).rejectedCount ?? 0).toLocaleString('mr-IN')} नामंजूर / ${monthData.program.cancelledCount.toLocaleString('mr-IN')} रद्द`,
     ],
     [
       'एकूण एकत्रित सारांश (संघटित)',
       formatCurrencyINR(monthData.consolidated.totalIncome, sym),
       formatCurrencyINR(monthData.consolidated.totalExpense, sym),
       formatCurrencyINR(monthData.consolidated.balance, sym),
-      `${monthData.consolidated.activeCount.toLocaleString('mr-IN')} सक्रिय / ${monthData.consolidated.cancelledCount.toLocaleString('mr-IN')} रद्द`,
+      `${monthData.consolidated.activeCount.toLocaleString('mr-IN')} मंजूर / ${Number((monthData.consolidated as any).pendingCount ?? 0).toLocaleString('mr-IN')} प्रलंबित / ${Number((monthData.consolidated as any).rejectedCount ?? 0).toLocaleString('mr-IN')} नामंजूर / ${monthData.consolidated.cancelledCount.toLocaleString('mr-IN')} रद्द`,
     ],
   ];
 
@@ -628,7 +628,8 @@ export async function buildMonthlyReportPdfDoc(
   // Section 2: Program-wise Breakdown for this Month
   const programMap = new Map<string, { name: string; income: number; expense: number; count: number }>();
   monthData.transactions.forEach((tx) => {
-    if (tx.scope === 'PROGRAM' && !tx.cancelled) {
+    const approvalStatus = (tx as any).approvalStatus ?? 'APPROVED';
+    if (tx.scope === 'PROGRAM' && !tx.cancelled && approvalStatus === 'APPROVED') {
       const prog = programs.find((p) => p.id === tx.programId);
       const key = tx.programId || 'unknown';
       const name = prog?.name ?? 'कार्यक्रम';
@@ -707,6 +708,8 @@ export async function buildMonthlyReportPdfDoc(
       const descWithNotes = tx.cancelled && tx.cancelReason
         ? `${tx.description} (रद्द कारण: ${tx.cancelReason})`
         : tx.description;
+      const approvalStatus = (tx as any).approvalStatus ?? 'APPROVED';
+      const statusLabel = tx.cancelled ? 'रद्द' : approvalStatus === 'PENDING' ? 'मंजुरी प्रलंबित' : approvalStatus === 'REJECTED' ? 'नामंजूर' : 'मंजूर';
       const refCode = isIncome
         ? (tx as IncomeTransaction).receiptNumber || '-'
         : (tx as ExpenseTransaction).voucherNumber || '-';
@@ -719,7 +722,7 @@ export async function buildMonthlyReportPdfDoc(
         getPaymentModeLabel(tx.paymentMode),
         descWithNotes,
         formatCurrencyINR(tx.amount, sym),
-        tx.cancelled ? 'रद्द' : `सक्रिय (${refCode})`,
+        tx.cancelled ? 'रद्द' : `${statusLabel} (${refCode})`,
       ];
     });
 
