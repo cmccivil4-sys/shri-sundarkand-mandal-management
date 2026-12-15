@@ -9,7 +9,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [membership, setMembership] = useState<Membership | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [mode, setMode] = useState<'signin' | 'signup' | 'recovery'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
@@ -78,7 +78,12 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     if (!supabase) return;
     setBusy(true); setMessage('');
     try {
-      if (mode === 'signin') {
+      if (mode === 'recovery') {
+        const redirectTo = `${window.location.origin}/`;
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+        if (error) throw error;
+        setMessage('पासवर्ड रीसेट करण्यासाठी लिंक आपल्या ईमेलवर पाठवली आहे. ईमेलमधील लिंक उघडून नवीन पासवर्ड सेट करा.');
+      } else if (mode === 'signin') {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
       } else {
@@ -120,13 +125,15 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
   if (!session) return (
     <div className="min-h-screen bg-gray-50 grid place-items-center p-4">
       <form onSubmit={submitAuth} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-sm border border-gray-200 space-y-4">
-        <div><p className="text-sm text-amber-700 font-semibold">श्री सुंदरकांड मंडळ</p><h1 className="text-2xl font-bold text-gray-900">हिशेब व्यवस्थापन</h1><p className="text-sm text-gray-600 mt-1">{mode === 'signin' ? 'आपल्या खात्यात प्रवेश करा.' : 'नवीन खाते तयार करा.'}</p></div>
+        <div><p className="text-sm text-amber-700 font-semibold">श्री सुंदरकांड मंडळ</p><h1 className="text-2xl font-bold text-gray-900">हिशेब व्यवस्थापन</h1><p className="text-sm text-gray-600 mt-1">{mode === 'signin' ? 'आपल्या खात्यात प्रवेश करा.' : mode === 'recovery' ? 'पासवर्ड रीसेट लिंक मिळवण्यासाठी ईमेल द्या.' : 'नवीन खाते तयार करा.'}</p></div>
         {mode === 'signup' && <label className="block text-sm">पूर्ण नाव<input required value={fullName} onChange={e=>setFullName(e.target.value)} className="mt-1 w-full rounded-lg border p-3" autoComplete="name"/></label>}
         <label className="block text-sm">ईमेल<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-1 w-full rounded-lg border p-3" autoComplete="email"/></label>
-        <label className="block text-sm">पासवर्ड<input required minLength={8} type="password" value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-lg border p-3" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}/></label>
+        {mode !== 'recovery' && <label className="block text-sm">पासवर्ड<input required minLength={8} type="password" value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-lg border p-3" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}/></label>}
         {message && <p role="alert" className="text-sm text-rose-700 break-words">{message}</p>}
-        <button disabled={busy} className="w-full rounded-lg bg-amber-700 text-white py-3 font-semibold disabled:opacity-50">{busy ? 'कृपया थांबा…' : mode === 'signin' ? 'Sign in' : 'Create account'}</button>
-        <button type="button" onClick={()=>{setMode(mode === 'signin' ? 'signup' : 'signin');setMessage('');}} className="w-full text-sm text-amber-800">{mode === 'signin' ? 'नवीन खाते तयार करा' : 'आधीच खाते आहे? Sign in'}</button>
+        <button disabled={busy} className="w-full rounded-lg bg-amber-700 text-white py-3 font-semibold disabled:opacity-50">{busy ? 'कृपया थांबा…' : mode === 'signin' ? 'Sign in' : mode === 'recovery' ? 'रीसेट लिंक पाठवा' : 'Create account'}</button>
+        {mode === 'signin' && <button type="button" onClick={()=>{setMode('recovery');setMessage('');}} className="w-full text-sm text-amber-800">पासवर्ड विसरलात? Forgot password</button>}
+        <button type="button" onClick={()=>{setMode(mode === 'signin' || mode === 'recovery' ? 'signup' : 'signin');setMessage('');}} className="w-full text-sm text-amber-800">{mode === 'signup' ? 'आधीच खाते आहे? Sign in' : 'नवीन खाते तयार करा'}</button>
+        {mode === 'recovery' && <button type="button" onClick={()=>{setMode('signin');setMessage('');}} className="w-full text-sm text-gray-600">Sign in कडे परत जा</button>}
       </form>
     </div>
   );
