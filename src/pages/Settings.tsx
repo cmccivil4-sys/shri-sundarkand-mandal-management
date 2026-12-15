@@ -46,7 +46,6 @@ const Settings: React.FC = () => {
         </p>
       </div>
 
-      {/* Mandal & Export Settings Form */}
       {loading && <p className="text-sm text-gray-500">सेटिंग्ज लोड होत आहेत…</p>}
       {!isAdmin && <p className="rounded border bg-amber-50 p-3 text-sm text-amber-800">ही सेटिंग्ज फक्त प्रशासक बदलू शकतात. आपण सध्याची माहिती पाहू शकता.</p>}
       <form onSubmit={handleSave} className="bg-white p-6 rounded-xl border shadow-xs space-y-5">
@@ -56,9 +55,7 @@ const Settings: React.FC = () => {
           <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800 flex items-start gap-2">
             <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-red-600" />
             <ul className="list-disc list-inside">
-              {errors.map((err, i) => (
-                <li key={i}>{err}</li>
-              ))}
+              {errors.map((err, i) => (<li key={i}>{err}</li>))}
             </ul>
           </div>
         )}
@@ -72,76 +69,37 @@ const Settings: React.FC = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="sm:col-span-2">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              मंडळाचे नाव (PDF व Excel अहवाल शीर्षकासाठी) *
-            </label>
-            <input
-              type="text"
-              disabled={!isAdmin}
-              required
-              value={form.mandalName}
+            <label className="block text-sm font-medium text-gray-700 mb-1">मंडळाचे नाव (PDF व Excel अहवाल शीर्षकासाठी) *</label>
+            <input type="text" disabled={!isAdmin} required value={form.mandalName}
               onChange={(e) => setForm({ ...form, mandalName: e.target.value })}
-              className="w-full border rounded-lg px-3 py-2 text-sm"
-              placeholder="श्री सुंदरकांड मंडळ"
-            />
+              className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="श्री सुंदरकांड मंडळ" />
           </div>
-
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              नोंदणी क्रमांक (ऐच्छिक)
-            </label>
-            <input
-              type="text"
-              disabled={!isAdmin}
-              value={form.registrationNumber ?? ''}
+            <label className="block text-sm font-medium text-gray-700 mb-1">नोंदणी क्रमांक (ऐच्छिक)</label>
+            <input type="text" disabled={!isAdmin} value={form.registrationNumber ?? ''}
               onChange={(e) => setForm({ ...form, registrationNumber: e.target.value })}
-              className="w-full border rounded-lg px-3 py-2 text-sm"
-              placeholder="उदा. MH/1234/2024"
-            />
+              className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="उदा. MH/1234/2024" />
           </div>
-
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              पत्ता / ठिकाण (ऐच्छिक)
-            </label>
-            <input
-              type="text"
-              disabled={!isAdmin}
-              value={form.address ?? ''}
+            <label className="block text-sm font-medium text-gray-700 mb-1">पत्ता / ठिकाण (ऐच्छिक)</label>
+            <input type="text" disabled={!isAdmin} value={form.address ?? ''}
               onChange={(e) => setForm({ ...form, address: e.target.value })}
-              className="w-full border rounded-lg px-3 py-2 text-sm"
-              placeholder="शहर / गाव"
-            />
+              className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="शहर / गाव" />
           </div>
-
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              डीफॉल्ट पेमेंट मोड (नवीन नोंदींसाठी)
-            </label>
-            <select
-              disabled={!isAdmin}
-              value={form.defaultPaymentMode}
+            <label className="block text-sm font-medium text-gray-700 mb-1">डीफॉल्ट पेमेंट मोड (नवीन नोंदींसाठी)</label>
+            <select disabled={!isAdmin} value={form.defaultPaymentMode}
               onChange={(e) => setForm({ ...form, defaultPaymentMode: e.target.value as PaymentMode })}
-              className="w-full border rounded-lg px-3 py-2 text-sm bg-white"
-            >
-              <option value="CASH">रोख (CASH)</option>
-              <option value="BANK">बँक (BANK)</option>
-              <option value="UPI">UPI</option>
+              className="w-full border rounded-lg px-3 py-2 text-sm bg-white">
+              <option value="CASH">रोख (CASH)</option><option value="BANK">बँक (BANK)</option><option value="UPI">UPI</option>
             </select>
           </div>
-
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              डीफॉल्ट खाते प्रकार (नवीन नोंदींसाठी)
-            </label>
-            <select
-              disabled={!isAdmin}
-              value={form.defaultScope}
+            <label className="block text-sm font-medium text-gray-700 mb-1">डीफॉल्ट खाते प्रकार (नवीन नोंदींसाठी)</label>
+            <select disabled={!isAdmin} value={form.defaultScope}
               onChange={(e) => setForm({ ...form, defaultScope: e.target.value as AccountingScope })}
-              className="w-full border rounded-lg px-3 py-2 text-sm bg-white"
-            >
-              <option value="REGULAR">नियमित मंडळ (REGULAR)</option>
-              <option value="PROGRAM">कार्यक्रम (PROGRAM)</option>
+              className="w-full border rounded-lg px-3 py-2 text-sm bg-white">
+              <option value="REGULAR">नियमित मंडळ (REGULAR)</option><option value="PROGRAM">कार्यक्रम (PROGRAM)</option>
             </select>
           </div>
         </div>
@@ -149,48 +107,28 @@ const Settings: React.FC = () => {
         <div className="space-y-2 pt-2 border-t">
           <p className="text-sm font-medium text-gray-700">अहवाल व Export पर्याय</p>
           <label className="flex items-center text-sm text-gray-700">
-            <input
-              type="checkbox"
-              disabled={!isAdmin}
-              checked={form.showCancelledInReports}
-              onChange={(e) => setForm({ ...form, showCancelledInReports: e.target.checked })}
-              className="mr-2"
-            />
+            <input type="checkbox" disabled={!isAdmin} checked={form.showCancelledInReports}
+              onChange={(e) => setForm({ ...form, showCancelledInReports: e.target.checked })} className="mr-2" />
             PDF व Excel व्यवहार तपशीलात रद्द केलेल्या नोंदी (रद्द कारणासह) दर्शवा (एकूण रकमेतून वगळून)
           </label>
           <label className="flex items-center text-sm text-gray-700">
-            <input
-              type="checkbox"
-              disabled={!isAdmin}
-              checked={form.includePaymentBreakdownInExport}
-              onChange={(e) => setForm({ ...form, includePaymentBreakdownInExport: e.target.checked })}
-              className="mr-2"
-            />
+            <input type="checkbox" disabled={!isAdmin} checked={form.includePaymentBreakdownInExport}
+              onChange={(e) => setForm({ ...form, includePaymentBreakdownInExport: e.target.checked })} className="mr-2" />
             PDF व Excel सारांशात पेमेंट मोडनुसार (रोख / बँक / UPI) विभागणी समाविष्ट करा
           </label>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
-          <button
-            type="submit"
-            disabled={!isAdmin}
-            className="inline-flex items-center space-x-2 px-4 py-2 bg-forest text-white rounded-lg hover:bg-green-800 text-sm font-medium transition"
-          >
-            <Save className="w-4 h-4" />
-            <span>सेटिंग्ज जतन करा</span>
+          <button type="submit" disabled={!isAdmin}
+            className="inline-flex items-center space-x-2 px-4 py-2 bg-forest text-white rounded-lg hover:bg-amber-800 text-sm font-medium transition">
+            <Save className="w-4 h-4" /><span>सेटिंग्ज जतन करा</span>
           </button>
-          <button
-            type="button"
-            disabled={!isAdmin}
-            onClick={handleResetDefaults}
-            className="inline-flex items-center space-x-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm font-medium transition"
-          >
-            <RotateCcw className="w-4 h-4" />
-            <span>डीफॉल्ट पुनर्संचयित करा</span>
+          <button type="button" disabled={!isAdmin} onClick={handleResetDefaults}
+            className="inline-flex items-center space-x-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm font-medium transition">
+            <RotateCcw className="w-4 h-4" /><span>डीफॉल्ट पुनर्संचयित करा</span>
           </button>
         </div>
       </form>
-
     </div>
   );
 };
