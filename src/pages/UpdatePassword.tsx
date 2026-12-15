@@ -1,0 +1,56 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+
+const UpdatePassword: React.FC = () => {
+  const navigate = useNavigate();
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('पासवर्ड reset session तपासत आहोत…');
+
+  useEffect(() => {
+    if (!supabase) { setMessage('Supabase configuration missing.'); return; }
+    let alive = true;
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY' && session && alive) {
+        setReady(true); setMessage('नवीन पासवर्ड सेट करा.');
+      }
+    });
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!alive) return;
+      if (error) setMessage(error.message);
+      else if (data.session) { setReady(true); setMessage('नवीन पासवर्ड सेट करा.'); }
+      else setMessage('Reset link कालबाह्य किंवा अवैध आहे. पुन्हा password reset मागवा.');
+    });
+    return () => { alive = false; listener.subscription.unsubscribe(); };
+  }, []);
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!supabase || password.length < 8 || password !== confirm) {
+      setMessage(password !== confirm ? 'दोन्ही पासवर्ड जुळत नाहीत.' : 'पासवर्ड किमान 8 अक्षरांचा असावा.');
+      return;
+    }
+    setBusy(true);
+    const { error } = await supabase.auth.updateUser({ password });
+    setBusy(false);
+    if (error) { setMessage(error.message); return; }
+    setMessage('पासवर्ड यशस्वीरीत्या बदलला. आता पुन्हा sign in करा.');
+    await supabase.auth.signOut();
+    window.setTimeout(() => navigate('/'), 1000);
+  };
+
+  return <div className="min-h-screen bg-gray-50 grid place-items-center p-4">
+    <form onSubmit={save} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-sm border border-gray-200 space-y-4">
+      <h1 className="text-xl font-bold">नवीन पासवर्ड सेट करा</h1>
+      <p className="text-sm text-gray-600">{message}</p>
+      {ready && <><label className="block text-sm">नवीन पासवर्ड<input required minLength={8} type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-lg border p-3"/></label>
+      <label className="block text-sm">पासवर्ड पुन्हा टाका<input required minLength={8} type="password" autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} className="mt-1 w-full rounded-lg border p-3"/></label>
+      <button disabled={busy} className="w-full rounded-lg bg-amber-700 text-white py-3 font-semibold disabled:opacity-50">{busy?'जतन होत आहे…':'पासवर्ड बदला'}</button></>}
+      <button type="button" onClick={()=>navigate('/')} className="w-full text-sm text-amber-800">Login कडे परत जा</button>
+    </form>
+  </div>;
+};
+export default UpdatePassword;
