@@ -63,8 +63,13 @@ export async function createVerifiedCloudBackup(): Promise<{ fileName: string; s
     const { data, error } = await supabase.storage.from('mandal-cloud-backups').download(storagePath);
     if (error || !data) throw error ?? new Error('Uploaded backup could not be downloaded for verification.');
     const downloaded = await data.text();
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(downloaded));
+    const parsed = JSON.parse(downloaded) as BackupPayload;
+    const { sha256: embeddedHash, ...integrityWithoutHash } = parsed.integrity as Record<string, number | string>;
+    const canonicalPayload = { ...parsed, integrity: integrityWithoutHash };
+    const canonicalJson = JSON.stringify(canonicalPayload, null, 2);
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonicalJson));
     const verifiedHash = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+    if (embeddedHash !== backup.sha256) throw new Error('Backup integrity metadata does not match the generated backup.');
     if (verifiedHash !== backup.sha256 || downloaded !== backup.finalJson) throw new Error('Backup verification failed: downloaded file checksum does not match.');
     const { error: manifestError } = await supabase.from('mandal_backup_runs').insert({
       mandal_id: backup.context.mandalId, storage_path: storagePath, file_name: fileName,
