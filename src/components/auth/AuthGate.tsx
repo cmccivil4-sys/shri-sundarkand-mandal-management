@@ -12,6 +12,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [mode, setMode] = useState<'signin' | 'signup' | 'recovery'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [fullName, setFullName] = useState('');
   const [mandalName, setMandalName] = useState('श्री सुंदरकांड मंडळ');
   const [address, setAddress] = useState('');
@@ -61,7 +62,8 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       if (data.session) await loadMembership(data.session.user.id);
       if (alive) setLoading(false);
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true);
       setSession(nextSession);
       if (nextSession) {
         // Defer Supabase queries until the auth event callback has returned.
@@ -121,6 +123,10 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
 
   if (!supabase) return <div className="min-h-screen grid place-items-center p-6"><div className="max-w-lg rounded-xl bg-white p-6 shadow"><h1 className="text-xl font-bold">Supabase configuration missing</h1><p className="mt-2 text-sm text-gray-600">Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in the app environment. Local-only mode is disabled to protect financial records.</p></div></div>;
   if (loading) return <div className="min-h-screen grid place-items-center text-gray-600">लोड होत आहे…</div>;
+
+  if (session && passwordRecovery) return (
+    <div className="min-h-screen bg-gray-50 grid place-items-center p-4"><form onSubmit={async (event) => { event.preventDefault(); setBusy(true); setMessage(''); try { const { error } = await supabase!.auth.updateUser({ password }); if (error) throw error; setPasswordRecovery(false); setPassword(''); setMessage('पासवर्ड यशस्वीरीत्या बदलला.'); } catch (error) { setMessage(error instanceof Error ? error.message : 'पासवर्ड बदलता आला नाही.'); } finally { setBusy(false); } }} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-sm border space-y-4"><h1 className="text-xl font-bold">नवीन पासवर्ड सेट करा</h1><label className="block text-sm">नवीन पासवर्ड<input required minLength={8} type="password" value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-lg border p-3" autoComplete="new-password"/></label>{message && <p role="status" className="text-sm text-emerald-700">{message}</p>}<button disabled={busy} className="w-full rounded-lg bg-amber-700 text-white py-3 font-semibold">{busy ? 'कृपया थांबा…' : 'पासवर्ड बदला'}</button></form></div>
+  );
 
   if (!session) return (
     <div className="min-h-screen bg-gray-50 grid place-items-center p-4">
