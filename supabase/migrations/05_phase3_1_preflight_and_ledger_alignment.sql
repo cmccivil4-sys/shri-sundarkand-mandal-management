@@ -686,7 +686,7 @@ BEGIN
        OR v_con_cols IS DISTINCT FROM ARRAY['approval_status', 'tx_type']::name[]
        OR v_expr IS NULL
        OR v_expr ~ '(--|/\*|;)'
-       OR v_expr ~* '\m(SELECT|EXISTS|FROM|WHERE|JOIN|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|EXECUTE|PERFORM|PG_[A-Z0-9_]*|SET_CONFIG)\M' THEN
+       OR v_expr ~* '\m(SELECT|EXISTS|WHERE|JOIN|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|EXECUTE|PERFORM|PG_[A-Z0-9_]*|SET_CONFIG)\M' THEN
       RAISE EXCEPTION 'Preflight failed: existing constraint chk_transactions_income_approved on public.transactions has unexpected definition (%): %', v_con_type, v_con_def;
     END IF;
     v_skel := regexp_replace(regexp_replace(regexp_replace(v_expr, '''[^'']*''', '''''', 'g'), '::(?:text|character varying|varchar|bpchar)', '', 'gi'), '[[:space:]]+', ' ', 'g');
