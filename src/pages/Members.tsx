@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Users, UserPlus, Edit2, UserCheck, UserX, Search, FileSpreadsheet } from 'lucide-react';
+import { Users, UserPlus, Edit2, UserCheck, UserX, Search } from 'lucide-react';
 import { Modal } from '../components/common/Modal';
 import { Member } from '../types/Transaction';
 import { listCloudMembers, createCloudMember, updateCloudMember } from '../services/cloudDirectoryService';
-import { exportMembersExcel } from '../services/exportService';
 
 const ROLE_OPTIONS = [
   'सदस्य',
@@ -145,14 +144,6 @@ const Members: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => exportMembersExcel()}
-            className="inline-flex items-center space-x-1.5 px-3 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800 transition text-sm font-medium"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            <span>Excel डाउनलोड</span>
-          </button>
           <button
             onClick={openAddModal}
             className="inline-flex items-center space-x-2 px-4 py-2 bg-forest text-white rounded-lg hover:bg-green-800 transition text-sm font-medium"
