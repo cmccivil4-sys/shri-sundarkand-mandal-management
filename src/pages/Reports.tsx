@@ -4,6 +4,13 @@ import * as XLSX from 'xlsx';
 import { loadCloudFinancialSnapshot, buildCloudMonthSummary, type CloudFinancialSnapshot, type CloudTransaction } from '../services/cloudReportingService';
 import { getMonthKey, getPreviousMonthKey, getNextMonthKey } from '../utils/date';
 
+export const monthNamesMarathi = ['जानेवारी','फेब्रुवारी','मार्च','एप्रिल','मे','जून','जुलै','ऑगस्ट','सप्टेंबर','ऑक्टोबर','नोव्हेंबर','डिसेंबर'];
+export function formatMonthName(monthKey: string): string {
+  const [year, month] = monthKey.split('-');
+  const index = Number(month) - 1;
+  return monthNamesMarathi[index] ? `${monthNamesMarathi[index]} ${year}` : monthKey;
+}
+
 const money=(n:number,symbol='₹')=>`${symbol}${n.toLocaleString('mr-IN',{maximumFractionDigits:2})}`;
 const months=['जानेवारी','फेब्रुवारी','मार्च','एप्रिल','मे','जून','जुलै','ऑगस्ट','सप्टेंबर','ऑक्टोबर','नोव्हेंबर','डिसेंबर'];
 const title=(key:string)=>{const [y,m]=key.split('-').map(Number);return `${months[m-1]} ${y}`;};
