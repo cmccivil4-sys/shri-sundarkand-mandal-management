@@ -1,14 +1,8 @@
-import React, { useMemo, useState } from 'react';
-import { Users, UserPlus, Edit2, UserCheck, UserX, Search, FileSpreadsheet } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Users, UserPlus, Edit2, UserCheck, UserX, Search } from 'lucide-react';
 import { Modal } from '../components/common/Modal';
 import { Member } from '../types/Transaction';
-import {
-  getMembers,
-  addMember,
-  editMember,
-  toggleMemberStatus,
-} from '../services/memberService';
-import { exportMembersExcel } from '../services/exportService';
+import { listCloudMembers, createCloudMember, updateCloudMember } from '../services/cloudDirectoryService';
 
 const ROLE_OPTIONS = [
   'सदस्य',
@@ -22,6 +16,8 @@ const ROLE_OPTIONS = [
 
 const Members: React.FC = () => {
   const [refreshKey, setRefreshKey] = useState(0);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -40,7 +36,14 @@ const Members: React.FC = () => {
     notes: '',
   });
 
-  const members = useMemo(() => getMembers(), [refreshKey]);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    listCloudMembers().then(rows => { if(active) setMembers(rows); })
+      .catch(error => { if(active) setNotice({type:'err',text:error instanceof Error ? error.message : 'सभासद माहिती लोड करता आली नाही.'}); })
+      .finally(() => { if(active) setLoading(false); });
+    return () => { active = false; };
+  }, [refreshKey]);
 
   const counts = useMemo(() => {
     const active = members.filter((m) => m.active).length;
@@ -95,16 +98,14 @@ const Members: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = editingMember
-      ? editMember(editingMember.id, form)
-      : addMember(form);
-
-    if ('errors' in res) {
-      setErrors(res.errors);
-      return;
-    }
+    if (!form.name.trim()) { setErrors(['सभासदाचे नाव आवश्यक आहे.']); return; }
+    try {
+      const res = editingMember
+        ? await updateCloudMember(editingMember.id, form)
+        : await createCloudMember(form);
+      setErrors([]);
 
     setIsModalOpen(false);
     setNotice({
@@ -114,19 +115,19 @@ const Members: React.FC = () => {
         : `${res.name} यांना सभासद यादीत जोडले गेले.`,
     });
     setRefreshKey((k) => k + 1);
+    } catch (error) {
+      setErrors([error instanceof Error ? error.message : 'जतन करता आले नाही.']);
+    }
   };
 
-  const handleToggleStatus = (member: Member) => {
-    const res = toggleMemberStatus(member.id);
-    if ('errors' in res) {
-      setNotice({ type: 'err', text: res.errors.join(' ') });
-      return;
+  const handleToggleStatus = async (member: Member) => {
+    try {
+      const res = await updateCloudMember(member.id, { active: !member.active });
+      setNotice({ type: 'ok', text: `${res.name} यांची स्थिती "${res.active ? 'सक्रिय' : 'निष्क्रिय'}" केली गेली.` });
+      setRefreshKey((k) => k + 1);
+    } catch (error) {
+      setNotice({ type: 'err', text: error instanceof Error ? error.message : 'स्थिती बदलता आली नाही.' });
     }
-    setNotice({
-      type: 'ok',
-      text: `${res.name} यांची स्थिती "${res.active ? 'सक्रिय' : 'निष्क्रिय'}" केली गेली.`,
-    });
-    setRefreshKey((k) => k + 1);
   };
 
   return (
@@ -138,19 +139,11 @@ const Members: React.FC = () => {
             <span>सभासद व्यवस्थापन</span>
           </h2>
           <p className="text-sm text-gray-500 mt-1">
-            मंडळाच्या सभासदांची स्थानिक निर्देशिका (संपर्क माहिती व पदभार नोंदी). ही यादी केवळ नोंदवहीसाठी असून लॉगिन किंवा प्रवेश नियंत्रण देत नाही.
+            मंडळाची cloud सभासद निर्देशिका. ही नोंदवही लॉगिन किंवा प्रवेश नियंत्रणापासून स्वतंत्र आहे.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => exportMembersExcel()}
-            className="inline-flex items-center space-x-1.5 px-3 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800 transition text-sm font-medium"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            <span>Excel डाउनलोड</span>
-          </button>
           <button
             onClick={openAddModal}
             className="inline-flex items-center space-x-2 px-4 py-2 bg-forest text-white rounded-lg hover:bg-green-800 transition text-sm font-medium"
@@ -217,7 +210,7 @@ const Members: React.FC = () => {
       {/* Members Table */}
       <div className="bg-white rounded-xl border shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-          {filteredMembers.length === 0 ? (
+          {loading ? <div className="p-8 text-center text-gray-500">सभासद माहिती लोड होत आहे…</div> : filteredMembers.length === 0 ? (
             <div className="p-8 text-center text-gray-500 text-sm">
               {members.length === 0
                 ? 'अद्याप कोणतेही सभासद नोंदवलेले नाहीत. नवीन सभासद जोडण्यासाठी वरील बटण वापरा.'

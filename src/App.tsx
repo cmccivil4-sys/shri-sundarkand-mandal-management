@@ -14,7 +14,7 @@ import DeleteAllData from './pages/DeleteAllData';
 import { maybeArchivePastMonths } from './services/archiveService';
 
 const App: React.FC = () => {
-  // Trigger archive generation once on app startup (non‑blocking)
+  // Trigger archive generation once on app startup (non-blocking)
   useEffect(() => {
     maybeArchivePastMonths().catch((e) => {
       console.warn('Archive initialization error:', e);
@@ -33,9 +33,7 @@ const App: React.FC = () => {
         <Route path="/reports" element={<Reports />} />
         <Route path="/backup" element={<Backup />} />
         <Route path="/settings" element={<Settings />} />
-        {/* Delete All Data route */}
         <Route path="/delete-all" element={<DeleteAllData />} />
-        {/* Fallback */}
         <Route path="*" element={<div className='p-4'>पृष्ठ सापडले नाही</div>} />
       </Routes>
     </Layout>

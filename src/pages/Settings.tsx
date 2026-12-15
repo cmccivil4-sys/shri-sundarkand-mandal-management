@@ -1,37 +1,34 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Settings as SettingsIcon, Save, RotateCcw, CheckCircle, AlertCircle } from 'lucide-react';
 import { AccountingScope, MandalSettings, PaymentMode } from '../types/Transaction';
-import {
-  getSettings,
-  saveSettings,
-  resetSettingsToDefaults,
-} from '../services/settingsService';
+import { getCloudSettings, saveCloudSettings, CLOUD_DEFAULT_SETTINGS } from '../services/cloudSettingsService';
 
 const Settings: React.FC = () => {
   const navigate = useNavigate();
-  const [form, setForm] = useState<MandalSettings>(() => getSettings());
+  const [form, setForm] = useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => { let active=true; getCloudSettings().then(v=>{if(active)setForm(v);})
+    .catch(e=>{if(active)setErrors([e instanceof Error?e.message:'सेटिंग्ज लोड करता आल्या नाहीत.']);})
+    .finally(()=>{if(active)setLoading(false);}); return ()=>{active=false;}; }, []);
   const [errors, setErrors] = useState<string[]>([]);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavedMsg(null);
-    const res = saveSettings(form);
-    if ('errors' in res) {
-      setErrors(res.errors);
-      return;
-    }
-    setErrors([]);
-    setForm(res);
-    setSavedMsg('मंडळ सेटिंग्ज यशस्वीरित्या स्थानिक स्टोरेजमध्ये जतन केल्या गेल्या.');
+    try {
+      const res = await saveCloudSettings(form);
+      setErrors([]); setForm(res);
+      setSavedMsg('मंडळ सेटिंग्ज Supabase मध्ये जतन केल्या गेल्या.');
+    } catch (error) { setErrors([error instanceof Error ? error.message : 'सेटिंग्ज जतन करता आल्या नाहीत.']); }
   };
 
-  const handleResetDefaults = () => {
-    const defaults = resetSettingsToDefaults();
-    setForm(defaults);
-    setErrors([]);
-    setSavedMsg('डीफॉल्ट सेटिंग्ज पुनर्स्थापित केल्या गेल्या.');
+  const handleResetDefaults = async () => {
+    const defaults = { ...CLOUD_DEFAULT_SETTINGS, mandalName: form.mandalName, registrationNumber: form.registrationNumber, address: form.address };
+    setForm(defaults); setErrors([]);
+    try { const saved = await saveCloudSettings(defaults); setForm(saved); setSavedMsg('डीफॉल्ट प्राधान्ये Supabase मध्ये जतन केली.'); }
+    catch (error) { setErrors([error instanceof Error ? error.message : 'डीफॉल्ट सेटिंग्ज जतन करता आल्या नाहीत.']); }
   };
 
   return (
@@ -42,11 +39,12 @@ const Settings: React.FC = () => {
           <span>सेटिंग्ज</span>
         </h2>
         <p className="text-sm text-gray-500 mt-1">
-          मंडळाची मूलभूत माहिती, अहवाल व Export प्रदर्शन प्राधान्ये आणि डीफॉल्ट व्यवहार पर्याय (स्थानिक स्टोरेजवर आधारित).
+          मंडळाची मूलभूत माहिती, अहवाल व Export प्रदर्शन प्राधान्ये आणि डीफॉल्ट व्यवहार पर्याय (Supabase cloud).
         </p>
       </div>
 
       {/* Mandal & Export Settings Form */}
+      {loading && <p className="text-sm text-gray-500">सेटिंग्ज लोड होत आहेत…</p>}
       <form onSubmit={handleSave} className="bg-white p-6 rounded-xl border shadow-xs space-y-5">
         <h3 className="text-lg font-semibold text-gray-800">मंडळ व अहवाल सेटिंग्ज</h3>
 
