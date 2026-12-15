@@ -6,7 +6,9 @@ Working branch: `feature/supabase-cloud-integration`
 
 ## Completed in this branch
 - Added Supabase email/password sign-in, registration, and first-Mandal bootstrap gate component (`src/components/auth/AuthGate.tsx`). It is intentionally not mounted in `App.tsx` yet.
-- Added typed transaction RPC groundwork (`src/services/supabaseLedgerService.ts`) for administrator-created transactions, member-submitted expenses, review, and cancellation.
+- Migrated Income and Expenses forms and lists to Supabase through typed RPC workflows. Income creation is admin-only; administrator-created expenses are automatically approved; member-submitted expenses are pending approval; admins can review, edit eligible approved transactions, and cancel with a reason. Expense review uses the database's exact `APPROVED` / `REJECTED` decision values.
+- Added a shared Supabase-backed ledger table with filtering, sorting, approval status, and role-aware actions.
+- Expanded `src/services/supabaseLedgerService.ts` with active membership role lookup, row mapping, create, submit, edit, review, cancel, and list operations.
 - Migrated the Members directory screen to Supabase `mandal_directory_members` with RLS-scoped list, insert, update and active/inactive status changes.
 - Migrated Programs CRUD to Supabase `programs`.
 - Migrated Settings read/save to `mandal_settings` and the guarded `upsert_mandal_settings` RPC.
@@ -28,7 +30,7 @@ Working branch: `feature/supabase-cloud-integration`
 - Performance advisor reports unindexed foreign keys and RLS init-plan recommendations; these are recorded for a separate reviewed optimization migration.
 
 ## Not ready to merge or deploy
-The dashboard, income, expenses, reports, archive/backup, and some other services still depend on browser localStorage. The authentication gate is not mounted, and the financial screens have not been migrated to cloud operations. Do not merge this branch or describe the application as cloud-ready.
+The dashboard, reports, archive/backup, and some other services still depend on browser localStorage. Authentication is not mounted in the main app, so the migrated Income/Expenses screens require the future auth integration before end-to-end browser use. The authentication gate is not mounted, and the financial screens have not been migrated to cloud operations. Do not merge this branch or describe the application as cloud-ready.
 
 ## Next required work
 1. Migrate transaction creation, editing, approval, cancellation, list views and dashboard/report calculations to Supabase; preserve admin auto-approval and member expense pending approval.
