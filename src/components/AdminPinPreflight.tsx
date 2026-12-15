@@ -67,12 +67,12 @@ const AdminPinPreflight: React.FC = () => {
       <form noValidate onSubmit={handleSave} className="space-y-3">
         {configured && <div><label className="mb-1 block text-sm font-medium">सध्याचा PIN</label><input type="password" inputMode="numeric" autoComplete="off" value={currentPin} onChange={e=>setCurrentPin(normalizePinInput(e.target.value))} className="w-full rounded-lg border px-3 py-2" /></div>}
         <div><label className="mb-1 block text-sm font-medium">{configured ? 'नवीन PIN' : 'नवीन ६ अंकी PIN'}</label><input type="password" inputMode="numeric" autoComplete="new-password" value={newPin} onChange={e=>setNewPin(normalizePinInput(e.target.value))} className="w-full rounded-lg border px-3 py-2" /></div>
-        <div><label className="mb-1 block text-sm font-medium">नवीन PIN पुन्हा टाका</label><input required type="password" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="new-password" value={confirmPin} onChange={e=>setConfirmPin(normalizePinInput(e.target.value))} className="w-full rounded-lg border px-3 py-2" /></div>
+        <div><label className="mb-1 block text-sm font-medium">नवीन PIN पुन्हा टाका</label><input type="password" inputMode="numeric" autoComplete="new-password" value={confirmPin} onChange={e=>setConfirmPin(normalizePinInput(e.target.value))} className="w-full rounded-lg border px-3 py-2" /></div>
         <button type="submit" disabled={saving} className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{saving ? 'जतन होत आहे…' : configured ? 'PIN बदला' : 'PIN सेट करा'}</button>
       </form>
       {configured && <form noValidate onSubmit={handleVerify} className="space-y-2 border-t pt-4">
         <h4 className="text-sm font-semibold">PIN पडताळणी चाचणी</h4>
-        <div><label className="mb-1 block text-sm">तुमचा PIN टाका</label><input required type="password" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="off" value={testPin} onChange={e=>setTestPin(normalizePinInput(e.target.value))} className="w-full rounded-lg border px-3 py-2" /></div>
+        <div><label className="mb-1 block text-sm">तुमचा PIN टाका</label><input type="password" inputMode="numeric" autoComplete="off" value={testPin} onChange={e=>setTestPin(normalizePinInput(e.target.value))} className="w-full rounded-lg border px-3 py-2" /></div>
         <button type="submit" disabled={checking} className="rounded-lg border px-4 py-2 text-sm disabled:opacity-50">{checking ? 'तपासत आहे…' : 'PIN तपासा'}</button>
       </form>}
     </>}
