@@ -33,8 +33,6 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         setMessage('मंडळाचे सदस्यत्व यशस्वीरीत्या स्वीकारले.');
       } catch (inviteError) {
         setMessage(inviteError instanceof Error ? inviteError.message : 'Invitation स्वीकारता आले नाही.');
-        setMembership(null);
-        return;
       } finally {
         inviteProcessing.current = false;
       }
