@@ -1,0 +1,25 @@
+name: Validate Admin role management UI
+
+on:
+  pull_request:
+    branches:
+      - staging
+    paths:
+      - 'src/pages/Members.tsx'
+      - 'src/services/cloudMembershipService.ts'
+      - '.github/workflows/validate-admin-role-management.yml'
+  push:
+    branches:
+      - feature/admin-role-management-ui
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run lint
+      - run: npm run build
