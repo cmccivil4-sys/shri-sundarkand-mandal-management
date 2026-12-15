@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Settings as SettingsIcon, Save, RotateCcw, CheckCircle, AlertCircle } from 'lucide-react';
+import { Settings as SettingsIcon, Save, RotateCcw, CheckCircle, AlertCircle, DatabaseBackup, ClipboardCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { AccountingScope, MandalSettings, PaymentMode } from '../types/Transaction';
 import { getCloudSettings, saveCloudSettings, CLOUD_DEFAULT_SETTINGS } from '../services/cloudSettingsService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
@@ -48,6 +49,16 @@ const Settings: React.FC = () => {
 
       {loading && <p className="text-sm text-gray-500">सेटिंग्ज लोड होत आहेत…</p>}
       {!isAdmin && <p className="rounded border bg-amber-50 p-3 text-sm text-amber-800">ही सेटिंग्ज फक्त प्रशासक बदलू शकतात. आपण सध्याची माहिती पाहू शकता.</p>}
+      {isAdmin && <section className="rounded-xl border bg-white p-5 space-y-3">
+        <h3 className="font-semibold text-gray-800">Admin Data Management</h3>
+        <p className="text-sm text-gray-500">फक्त प्रशासकांसाठी सुरक्षित backup व व्यवहार मंजुरी व्यवस्थापन.</p>
+        <div className="flex flex-wrap gap-3">
+          <Link to="/backup" className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white"><DatabaseBackup className="h-4 w-4"/>Cloud Backup व इतिहास</Link>
+          <Link to="/expenses" className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium text-gray-700"><ClipboardCheck className="h-4 w-4"/>प्रलंबित खर्च मंजुरी</Link>
+        </div>
+        <p className="text-xs text-amber-800">संपूर्ण मंडळ डेटा हटविणे सध्या बंद आहे. Backup पडताळणी ही restore चाचणी नाही.</p>
+      </section>}
+
       <form onSubmit={handleSave} className="bg-white p-6 rounded-xl border shadow-xs space-y-5">
         <h3 className="text-lg font-semibold text-gray-800">मंडळ व अहवाल सेटिंग्ज</h3>
 
