@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal } from '../common/Modal';
 import { IncomeForm } from '../income/IncomeForm';
 import { ExpenseForm } from '../expenses/ExpenseForm';
+import { ReceiptShareModal } from './ReceiptShareModal';
 import type { IncomeTransaction, ExpenseTransaction, Program } from '../../types/Transaction';
 import { listCloudPrograms } from '../../services/cloudProgramService';
 import { cancelLedgerTransaction, getActiveMandalContext, LedgerRow, listLedgerTransactions, reviewExpense, toExpenseTransaction, toIncomeTransaction } from '../../services/supabaseLedgerService';
@@ -25,6 +26,7 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
   const [cancelRow,setCancelRow]=useState<LedgerRow|null>(null);
   const [cancelReason,setCancelReason]=useState('');
   const [actionBusy,setActionBusy]=useState(false);
+  const [shareRow,setShareRow]=useState<LedgerRow|null>(null);
 
   const load=useCallback(async()=>{
     setLoading(true);setError('');
@@ -88,6 +90,7 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
           <td className="p-2"><div className="flex flex-wrap gap-1">
             {isAdmin&&row.approval_status!=='PENDING'&&row.approval_status!=='REJECTED'&&<button onClick={()=>setEditRow(row)} className="px-2 py-1 bg-amber-500 text-white rounded">संपादित</button>}
             {isAdmin&&kind==='EXPENSE'&&row.approval_status==='PENDING'&&<><button disabled={actionBusy} onClick={()=>void performReview(row,'APPROVED')} className="px-2 py-1 bg-green-700 text-white rounded disabled:opacity-50">मंजूर</button><button disabled={actionBusy} onClick={()=>void performReview(row,'REJECTED')} className="px-2 py-1 bg-orange-600 text-white rounded disabled:opacity-50">नामंजूर</button></>}
+            {row.approval_status==='APPROVED'&&<button onClick={()=>setShareRow(row)} className="px-2 py-1 bg-green-700 text-white rounded">पावती पाठवा</button>}
             {isAdmin&&<button onClick={()=>{setCancelRow(row);setCancelReason('');}} className="px-2 py-1 bg-red-600 text-white rounded">रद्द</button>}
             {!isAdmin&&row.approval_status==='PENDING'&&<span className="text-xs text-amber-700">मंजुरीची प्रतीक्षा</span>}
           </div></td>
@@ -97,6 +100,7 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
     <Modal isOpen={!!editRow} onClose={()=>setEditRow(null)} title={kind==='INCOME'?'जमा नोंद संपादित करा':'खर्च नोंद संपादित करा'}>
       {editRow&& (kind==='INCOME'?<IncomeForm editTransaction={toIncomeTransaction(editRow)} onCancelEdit={()=>setEditRow(null)} onSuccess={()=>{setEditRow(null);void load();onRefresh?.();}}/>:<ExpenseForm editTransaction={toExpenseTransaction(editRow)} onCancelEdit={()=>setEditRow(null)} onSuccess={()=>{setEditRow(null);void load();onRefresh?.();}}/>)}
     </Modal>
+    {shareRow&&<ReceiptShareModal isOpen={!!shareRow} onClose={()=>setShareRow(null)} row={shareRow} kind={kind}/>}
     <Modal isOpen={!!cancelRow} onClose={()=>setCancelRow(null)} title="व्यवहार रद्द करा">
       <div className="space-y-3"><p>रद्दीकरणाचे कारण आवश्यक आहे.</p><textarea value={cancelReason} onChange={e=>setCancelReason(e.target.value)} rows={3} className="w-full border rounded p-2"/>{error&&<p className="text-red-600">{error}</p>}<div className="flex gap-2"><button disabled={actionBusy} onClick={()=>void performCancel()} className="px-3 py-2 bg-red-600 text-white rounded">रद्द करा</button><button onClick={()=>setCancelRow(null)} className="px-3 py-2 bg-gray-200 rounded">मागे</button></div></div>
     </Modal>
