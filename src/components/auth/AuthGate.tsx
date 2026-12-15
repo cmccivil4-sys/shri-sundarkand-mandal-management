@@ -127,7 +127,8 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         {authView === 'login' && <label className="block text-sm">पासवर्ड<input required minLength={8} type="password" value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-lg border p-3" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}/></label>}
         {message && <p role="alert" className="text-sm text-rose-700 break-words">{message}</p>}
         <button disabled={busy} className="w-full rounded-lg bg-amber-700 text-white py-3 font-semibold disabled:opacity-50">{busy ? 'कृपया थांबा…' : authView === 'forgot' ? 'Reset link पाठवा' : mode === 'signin' ? 'Sign in' : 'Create account'}</button>
-        {authView === 'login' && mode === 'signin' && <button type="button" onClick={()=>{setAuthView('forgot');setMessage('');}} className="w-full text-sm text-amber-800">पासवर्ड विसरलात?</button>}\n        <button type="button" onClick={()=>{if(authView==='forgot'){setAuthView('login');setMode('signin');}else setMode(mode === 'signin' ? 'signup' : 'signin');setMessage('');}} className="w-full text-sm text-amber-800">{authView === 'forgot' ? 'Sign in कडे परत जा' : mode === 'signin' ? 'नवीन खाते तयार करा' : 'आधीच खाते आहे? Sign in'}</button>
+        {authView === 'login' && mode === 'signin' && <button type="button" onClick={()=>{setAuthView('forgot');setMessage('');}} className="w-full text-sm text-amber-800">पासवर्ड विसरलात?</button>}
+        <button type="button" onClick={()=>{if(authView==='forgot'){setAuthView('login');setMode('signin');}else setMode(mode === 'signin' ? 'signup' : 'signin');setMessage('');}} className="w-full text-sm text-amber-800">{authView === 'forgot' ? 'Sign in कडे परत जा' : mode === 'signin' ? 'नवीन खाते तयार करा' : 'आधीच खाते आहे? Sign in'}</button>
       </form>
     </div>
   );
