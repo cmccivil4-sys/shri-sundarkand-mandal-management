@@ -34,8 +34,8 @@ ON public.mandal_backup_runs FOR INSERT TO authenticated
 WITH CHECK (
   public.is_current_admin(mandal_id)
   AND created_by = (SELECT auth.uid())
-  AND verified = false
-  AND verified_at IS NULL
+  AND verified = true
+  AND verified_at IS NOT NULL
 );
 
 CREATE POLICY "Admins upload backup objects to own Mandal folder"
