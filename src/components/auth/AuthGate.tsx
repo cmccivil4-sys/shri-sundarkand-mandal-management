@@ -96,7 +96,20 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     } finally { setBusy(false); }
   };
 
-  const requestPasswordReset = async (event: FormEvent) => {\n    event.preventDefault();\n    if (!supabase) return;\n    setBusy(true); setMessage('');\n    try {\n      const redirectTo = `${window.location.origin}/update-password`;\n      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });\n      if (error) throw error;\n      setMessage('पासवर्ड बदलण्यासाठी ईमेल पाठवला आहे. ईमेलमधील लिंक उघडा.');\n    } catch (error) { setMessage(error instanceof Error ? error.message : 'Reset email पाठवता आला नाही.'); }\n    finally { setBusy(false); }\n  };\n\n  const bootstrap = async (event: FormEvent) => {
+  const requestPasswordReset = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!supabase) return;
+    setBusy(true); setMessage('');
+    try {
+      const redirectTo = `${window.location.origin}/update-password`;
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+      if (error) throw error;
+      setMessage('पासवर्ड बदलण्यासाठी ईमेल पाठवला आहे. ईमेलमधील लिंक उघडा.');
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Reset email पाठवता आला नाही.'); }
+    finally { setBusy(false); }
+  };
+
+  const bootstrap = async (event: FormEvent) => {
     event.preventDefault();
     if (!supabase) return;
     setBusy(true); setMessage('');
