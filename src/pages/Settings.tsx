@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Settings as SettingsIcon, Save, RotateCcw, CheckCircle, AlertCircle } from 'lucide-react';
+import { Settings as SettingsIcon, Save, RotateCcw, CheckCircle, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { AccountingScope, MandalSettings, PaymentMode } from '../types/Transaction';
 import { getCloudSettings, saveCloudSettings, CLOUD_DEFAULT_SETTINGS } from '../services/cloudSettingsService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
@@ -48,7 +49,8 @@ const Settings: React.FC = () => {
 
       {loading && <p className="text-sm text-gray-500">सेटिंग्ज लोड होत आहेत…</p>}
       {!isAdmin && <p className="rounded border bg-amber-50 p-3 text-sm text-amber-800">ही सेटिंग्ज फक्त प्रशासक बदलू शकतात. आपण सध्याची माहिती पाहू शकता.</p>}
-      <form onSubmit={handleSave} className="bg-white p-6 rounded-xl border shadow-xs space-y-5">
+      {isAdmin && <Link to="/admin-data" className="inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100"><ShieldCheck className="h-4 w-4"/> Admin-only Data Management</Link>}
+      <form onSubmit={handleSave className="bg-white p-6 rounded-xl border shadow-xs space-y-5">
         <h3 className="text-lg font-semibold text-gray-800">मंडळ व अहवाल सेटिंग्ज</h3>
 
         {errors.length > 0 && (
