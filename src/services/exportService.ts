@@ -15,7 +15,7 @@ import { getPrograms } from './programService';
 import { getMembers } from './memberService';
 import { getSettings } from './settingsService';
 import { getItem } from './storage';
-import { ExpenseTransaction, IncomeTransaction, Program, Summary } from '../types/Transaction';
+import { ExpenseTransaction, IncomeTransaction, MandalSettings, Program, Summary } from '../types/Transaction';
 
 export interface PdfExportResult {
   success: boolean;
@@ -512,9 +512,9 @@ export async function buildMonthlyReportPdfDoc(
   selectedMonthKey: string,
   monthData: MonthScopedSummary,
   programs: Program[],
-  options?: { fontBase64Override?: string }
+  options?: { fontBase64Override?: string; settingsOverride?: MandalSettings }
 ): Promise<jsPDF> {
-  const settings = getSettings();
+  const settings = options?.settingsOverride ?? getSettings();
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   await ensurePdfFontsLoaded(doc, options?.fontBase64Override);
 
@@ -740,10 +740,11 @@ export async function buildMonthlyReportPdfDoc(
 export async function exportMonthlyReportPdf(
   selectedMonthKey: string,
   monthData: MonthScopedSummary,
-  programs: Program[]
+  programs: Program[],
+  settingsOverride?: MandalSettings
 ): Promise<PdfExportResult> {
   try {
-    const doc = await buildMonthlyReportPdfDoc(selectedMonthKey, monthData, programs);
+    const doc = await buildMonthlyReportPdfDoc(selectedMonthKey, monthData, programs, { settingsOverride });
     const fileName = `Report_${selectedMonthKey}.pdf`;
     doc.save(fileName);
     return { success: true, fileName, pageCount: doc.getNumberOfPages() };
