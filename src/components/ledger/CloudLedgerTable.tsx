@@ -1,16 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { MessageCircle } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { IncomeForm } from '../income/IncomeForm';
 import { ExpenseForm } from '../expenses/ExpenseForm';
-import type { IncomeTransaction, ExpenseTransaction, Program } from '../../types/Transaction';
+import { ReceiptShareModal } from './ReceiptShareModal';
+import type { IncomeTransaction, ExpenseTransaction, MandalSettings, Program } from '../../types/Transaction';
 import { listCloudPrograms } from '../../services/cloudProgramService';
+import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../../services/cloudSettingsService';
 import { cancelLedgerTransaction, getActiveMandalContext, LedgerRow, listLedgerTransactions, reviewExpense, toExpenseTransaction, toIncomeTransaction } from '../../services/supabaseLedgerService';
+import { canShareOfficialReceipt } from '../../utils/receiptShare';
 
 type Kind = 'INCOME' | 'EXPENSE';
 interface Props { kind: Kind; onRefresh?: () => void; }
 export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
   const [rows,setRows]=useState<LedgerRow[]>([]);
   const [programs,setPrograms]=useState<Program[]>([]);
+  const [settings,setSettings]=useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
   const [isAdmin,setIsAdmin]=useState(false);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
@@ -23,14 +28,15 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
   const [sortAsc,setSortAsc]=useState(false);
   const [editRow,setEditRow]=useState<LedgerRow|null>(null);
   const [cancelRow,setCancelRow]=useState<LedgerRow|null>(null);
+  const [shareRow,setShareRow]=useState<LedgerRow|null>(null);
   const [cancelReason,setCancelReason]=useState('');
   const [actionBusy,setActionBusy]=useState(false);
 
   const load=useCallback(async()=>{
     setLoading(true);setError('');
     try{
-      const [tx,ps,ctx]=await Promise.all([listLedgerTransactions(),listCloudPrograms(),getActiveMandalContext()]);
-      setRows(tx.filter(r=>r.tx_type===kind&&!r.cancelled));setPrograms(ps);setIsAdmin(ctx.role==='admin');
+      const [tx,ps,ctx,s]=await Promise.all([listLedgerTransactions(),listCloudPrograms(),getActiveMandalContext(),getCloudSettings().catch(()=>CLOUD_DEFAULT_SETTINGS)]);
+      setRows(tx.filter(r=>r.tx_type===kind&&!r.cancelled));setPrograms(ps);setIsAdmin(ctx.role==='admin');setSettings(s);
     }catch(e){setError(e instanceof Error?e.message:'व्यवहार नोंदी लोड करता आल्या नाहीत.');}
     finally{setLoading(false);}
   },[kind]);
@@ -76,16 +82,18 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
           <th className="p-2 text-left cursor-pointer" onClick={()=>toggleSort('date')}>तारीख {sortField==='date'?(sortAsc?'▲':'▼'):''}</th>
           <th className="p-2 text-left">वर्ग</th><th className="p-2 text-left">वर्णन</th>
           <th className="p-2 text-right cursor-pointer" onClick={()=>toggleSort('amount')}>रक्कम (₹) {sortField==='amount'?(sortAsc?'▲':'▼'):''}</th>
-          <th className="p-2 text-left">पेमेंट मोड</th><th className="p-2 text-left">खाते</th><th className="p-2 text-left">कार्यक्रम</th>
+          <th className="p-2 text-left">पेमेंट मोड</th><th className="p-2 text-left">खाते</th><th className="p-2 text-left">कार्यक्रम</th><th className="p-2 text-left">{kind==='INCOME'?'पावती क्र.':'व्हाउचर क्र.'}</th>
           {kind==='EXPENSE'&&<th className="p-2 text-left">मंजुरी</th>}<th className="p-2 text-left">क्रिया</th>
         </tr></thead>
-        <tbody>{filtered.length===0?<tr><td colSpan={kind==='EXPENSE'?9:8} className="p-4 text-center text-gray-500">{kind==='INCOME'?'कोणत्याही जमा नोंदी आढळल्या नाहीत.':'कोणत्याही खर्च नोंदी आढळल्या नाहीत.'}</td></tr>:filtered.map(row=><tr key={row.id} className="border-t">
+        <tbody>{filtered.length===0?<tr><td colSpan={kind==='EXPENSE'?10:9} className="p-4 text-center text-gray-500">{kind==='INCOME'?'कोणत्याही जमा नोंदी आढळल्या नाहीत.':'कोणत्याही खर्च नोंदी आढळल्या नाहीत.'}</td></tr>:filtered.map(row=><tr key={row.id} className="border-t">
           <td className="p-2 whitespace-nowrap">{row.date}</td><td className="p-2">{row.category}</td><td className="p-2">{row.description}</td>
           <td className="p-2 text-right whitespace-nowrap">{Number(row.amount).toLocaleString('mr-IN')}</td><td className="p-2">{row.payment_mode}</td>
           <td className="p-2">{row.scope==='REGULAR'?'नियमित':'कार्यक्रम'}</td>
           <td className="p-2">{row.scope==='PROGRAM'?programs.find(p=>p.id===row.program_id)?.name??'-':'-'}</td>
+          <td className="p-2 whitespace-nowrap">{kind==='INCOME'?(row.receipt_number??'-'):(row.voucher_number??'-')}</td>
           {kind==='EXPENSE'&&<td className="p-2 whitespace-nowrap"><span className={row.approval_status==='APPROVED'?'text-green-700':row.approval_status==='REJECTED'?'text-red-700':'text-amber-700'}>{row.approval_status==='APPROVED'?'मंजूर':row.approval_status==='REJECTED'?'नामंजूर':'प्रलंबित'}</span></td>}
           <td className="p-2"><div className="flex flex-wrap gap-1">
+            {canShareOfficialReceipt(row)&&<button type="button" onClick={()=>setShareRow(row)} className="inline-flex items-center gap-1 px-2 py-1 bg-green-600 hover:bg-green-700 text-white rounded"><MessageCircle className="h-3.5 w-3.5"/>पावती</button>}
             {isAdmin&&row.approval_status!=='PENDING'&&row.approval_status!=='REJECTED'&&<button onClick={()=>setEditRow(row)} className="px-2 py-1 bg-amber-500 text-white rounded">संपादित</button>}
             {isAdmin&&kind==='EXPENSE'&&row.approval_status==='PENDING'&&<><button disabled={actionBusy} onClick={()=>void performReview(row,'APPROVED')} className="px-2 py-1 bg-green-700 text-white rounded disabled:opacity-50">मंजूर</button><button disabled={actionBusy} onClick={()=>void performReview(row,'REJECTED')} className="px-2 py-1 bg-orange-600 text-white rounded disabled:opacity-50">नामंजूर</button></>}
             {isAdmin&&<button onClick={()=>{setCancelRow(row);setCancelReason('');}} className="px-2 py-1 bg-red-600 text-white rounded">रद्द</button>}
@@ -100,5 +108,6 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
     <Modal isOpen={!!cancelRow} onClose={()=>setCancelRow(null)} title="व्यवहार रद्द करा">
       <div className="space-y-3"><p>रद्दीकरणाचे कारण आवश्यक आहे.</p><textarea value={cancelReason} onChange={e=>setCancelReason(e.target.value)} rows={3} className="w-full border rounded p-2"/>{error&&<p className="text-red-600">{error}</p>}<div className="flex gap-2"><button disabled={actionBusy} onClick={()=>void performCancel()} className="px-3 py-2 bg-red-600 text-white rounded">रद्द करा</button><button onClick={()=>setCancelRow(null)} className="px-3 py-2 bg-gray-200 rounded">मागे</button></div></div>
     </Modal>
+    <ReceiptShareModal isOpen={!!shareRow} onClose={()=>setShareRow(null)} row={shareRow} settings={settings} programs={programs}/>
   </div>;
 };

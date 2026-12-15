@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import { MessageCircle } from 'lucide-react';
 import { Program, IncomeTransaction, PaymentMode, AccountingScope, MandalSettings } from '../../types/Transaction';
 import { listCloudPrograms } from '../../services/cloudProgramService';
 import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../../services/cloudSettingsService';
-import { createAdminTransaction, updateLedgerTransaction } from '../../services/supabaseLedgerService';
+import { createAdminTransaction, LedgerRow, updateLedgerTransaction } from '../../services/supabaseLedgerService';
+import { ReceiptShareModal } from '../ledger/ReceiptShareModal';
+import { canShareOfficialReceipt } from '../../utils/receiptShare';
 
 interface Props { onSuccess?: () => void; editTransaction?: IncomeTransaction; onCancelEdit?: () => void; defaultDate?: string; }
 const categories = ['देणगी','वर्गणी','दानपेटी','सदस्य योगदान','कार्यक्रम देणगी','व्याज','इतर जमा'];
@@ -23,6 +26,8 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
   const [defaults,setDefaults]=useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
   const [errors,setErrors]=useState<string[]>([]);
   const [saving,setSaving]=useState(false);
+  const [lastSavedRow,setLastSavedRow]=useState<LedgerRow|null>(null);
+  const [shareModalOpen,setShareModalOpen]=useState(false);
 
   useEffect(()=>{ let active=true;
     Promise.all([listCloudPrograms(),getCloudSettings().catch(()=>CLOUD_DEFAULT_SETTINGS)]).then(([p,s])=>{
@@ -40,11 +45,14 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
     if(!Number.isFinite(Number(amount))||Number(amount)<=0)next.push('रक्कम शून्य किंवा नकारात्मक असू शकत नाही.');
     if(scope==='PROGRAM'&&!programId)next.push('कार्यक्रम निवडा.');
     if(next.length){setErrors(next);return;}
-    setSaving(true);setErrors([]);
+    setSaving(true);setErrors([]);setLastSavedRow(null);
     try{
       const payload={date,category,description,amount:Number(amount),paymentMode,scope,programId:scope==='PROGRAM'?programId:undefined,notes:notes||undefined,payer:payer||undefined,referenceNumber:referenceNumber||undefined,receiptRequired};
       if(editTransaction) await updateLedgerTransaction(editTransaction.id,payload);
-      else await createAdminTransaction({...payload,txType:'INCOME'});
+      else {
+        const savedRow=await createAdminTransaction({...payload,txType:'INCOME'});
+        setLastSavedRow(savedRow);
+      }
       setDate(defaultDate??'');setCategory('');setDescription('');setPayer('');setAmount('');
       setPaymentMode(defaults.defaultPaymentMode);setScope(defaults.defaultScope);setProgramId('');
       setReferenceNumber('');setNotes('');setReceiptRequired(false);
@@ -53,8 +61,17 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
     finally{setSaving(false);}
   };
 
-  return <form onSubmit={submit} className="bg-white p-4 rounded shadow-sm space-y-4">
+  return <><form onSubmit={submit} className="bg-white p-4 rounded shadow-sm space-y-4">
     {errors.length>0&&<div className="bg-red-100 text-red-800 p-2 rounded" role="alert"><ul className="list-disc list-inside">{errors.map((x,i)=><li key={i}>{x}</li>)}</ul></div>}
+    {!editTransaction&&lastSavedRow&&canShareOfficialReceipt(lastSavedRow)&&(
+      <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-900">
+        <span>जमा नोंद जतन झाली{lastSavedRow.receipt_number?` (पावती क्र.: ${lastSavedRow.receipt_number})`:''}.</span>
+        <button type="button" onClick={()=>setShareModalOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-green-700">
+          <MessageCircle className="h-3.5 w-3.5"/>
+          <span>WhatsApp / SMS पावती पाठवा</span>
+        </button>
+      </div>
+    )}
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <label className="text-sm">तारीख<input required type="date" value={date} onChange={e=>setDate(e.target.value)} className="w-full border rounded px-2 py-1"/></label>
       <label className="text-sm">वर्ग<select required value={category} onChange={e=>setCategory(e.target.value)} className="w-full border rounded px-2 py-1"><option value="">-- निवडा --</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
@@ -69,5 +86,7 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
       <label className="sm:col-span-2 text-sm">टीप<textarea value={notes} onChange={e=>setNotes(e.target.value)} className="w-full border rounded px-2 py-1" rows={2}/></label>
     </div>
     <div className="flex gap-2"><button disabled={saving} type="submit" className="px-4 py-2 bg-amber-500 text-white rounded disabled:opacity-50">{saving?'जतन होत आहे…':editTransaction?'अपडेट करा':'जमा नोंद जोडा'}</button>{editTransaction&&<button type="button" onClick={onCancelEdit} className="px-4 py-2 bg-gray-300 rounded">रद्द करा</button>}</div>
-  </form>;
+  </form>
+  <ReceiptShareModal isOpen={shareModalOpen} onClose={()=>setShareModalOpen(false)} row={lastSavedRow} settings={defaults} programs={programs}/>
+  </>;
 };

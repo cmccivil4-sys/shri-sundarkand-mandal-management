@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import { MessageCircle } from 'lucide-react';
 import { Program, ExpenseTransaction, PaymentMode, AccountingScope, MandalSettings } from '../../types/Transaction';
 import { listCloudPrograms } from '../../services/cloudProgramService';
 import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../../services/cloudSettingsService';
-import { createExpenseForCurrentUser, updateLedgerTransaction } from '../../services/supabaseLedgerService';
+import { createExpenseForCurrentUser, LedgerRow, updateLedgerTransaction } from '../../services/supabaseLedgerService';
+import { ReceiptShareModal } from '../ledger/ReceiptShareModal';
+import { canShareOfficialReceipt } from '../../utils/receiptShare';
 
 interface Props { onSuccess?: () => void; editTransaction?: ExpenseTransaction; onCancelEdit?: () => void; defaultDate?: string; }
 const categories = ['पूजा साहित्य','प्रसाद/भोजन','मंडप/सजावट','ध्वनी व्यवस्था','प्रवास','वीज/पाणी','छपाई','देणगी वितरण','इतर खर्च'];
@@ -23,6 +26,8 @@ export const ExpenseForm: React.FC<Props> = ({ onSuccess, editTransaction, onCan
   const [defaults,setDefaults]=useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
   const [errors,setErrors]=useState<string[]>([]);
   const [saving,setSaving]=useState(false);
+  const [lastSavedRow,setLastSavedRow]=useState<LedgerRow|null>(null);
+  const [shareModalOpen,setShareModalOpen]=useState(false);
 
   useEffect(()=>{let active=true;
     Promise.all([listCloudPrograms(),getCloudSettings().catch(()=>CLOUD_DEFAULT_SETTINGS)]).then(([p,s])=>{
@@ -40,11 +45,14 @@ export const ExpenseForm: React.FC<Props> = ({ onSuccess, editTransaction, onCan
     if(!Number.isFinite(Number(amount))||Number(amount)<=0)next.push('रक्कम शून्य किंवा नकारात्मक असू शकत नाही.');
     if(scope==='PROGRAM'&&!programId)next.push('कार्यक्रम निवडा.');
     if(next.length){setErrors(next);return;}
-    setSaving(true);setErrors([]);
+    setSaving(true);setErrors([]);setLastSavedRow(null);
     try{
       const payload={date,category,description,amount:Number(amount),paymentMode,scope,programId:scope==='PROGRAM'?programId:undefined,notes:notes||undefined,vendor:vendor||undefined,voucherNumber:voucherNumber||undefined,documentRef:documentRef||undefined};
       if(editTransaction)await updateLedgerTransaction(editTransaction.id,payload);
-      else await createExpenseForCurrentUser(payload);
+      else{
+        const savedRow=await createExpenseForCurrentUser(payload);
+        setLastSavedRow(savedRow);
+      }
       setDate(defaultDate??'');setCategory('');setDescription('');setVendor('');setAmount('');
       setPaymentMode(defaults.defaultPaymentMode);setScope(defaults.defaultScope);setProgramId('');
       setVoucherNumber('');setNotes('');setDocumentRef('');
@@ -53,8 +61,21 @@ export const ExpenseForm: React.FC<Props> = ({ onSuccess, editTransaction, onCan
     finally{setSaving(false);}
   };
 
-  return <form onSubmit={submit} className="bg-white p-4 rounded shadow-sm space-y-4">
+  return <><form onSubmit={submit} className="bg-white p-4 rounded shadow-sm space-y-4">
     {errors.length>0&&<div className="bg-red-100 text-red-800 p-2 rounded" role="alert"><ul className="list-disc list-inside">{errors.map((x,i)=><li key={i}>{x}</li>)}</ul></div>}
+    {!editTransaction&&lastSavedRow&&(canShareOfficialReceipt(lastSavedRow)?(
+      <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-900">
+        <span>खर्च नोंद जतन व मंजूर झाली{lastSavedRow.voucher_number?` (व्हाउचर क्र.: ${lastSavedRow.voucher_number})`:''}.</span>
+        <button type="button" onClick={()=>setShareModalOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-green-700">
+          <MessageCircle className="h-3.5 w-3.5"/>
+          <span>WhatsApp / SMS पावती पाठवा</span>
+        </button>
+      </div>
+    ):(
+      <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        खर्च नोंद मंजुरीसाठी सादर झाली (प्रलंबित). प्रशासकाच्या मंजुरीनंतर अधिकृत पावती WhatsApp / SMS द्वारे शेअर करता येईल.
+      </div>
+    ))}
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <label className="text-sm">तारीख<input required type="date" value={date} onChange={e=>setDate(e.target.value)} className="w-full border rounded px-2 py-1"/></label>
       <label className="text-sm">वर्ग<select required value={category} onChange={e=>setCategory(e.target.value)} className="w-full border rounded px-2 py-1"><option value="">-- निवडा --</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
@@ -70,5 +91,7 @@ export const ExpenseForm: React.FC<Props> = ({ onSuccess, editTransaction, onCan
     </div>
     {!editTransaction&&<p className="text-xs text-gray-500">प्रशासकाने नोंदविलेला खर्च आपोआप मंजूर होईल. सदस्याने सादर केलेला खर्च मंजुरीसाठी प्रलंबित राहील.</p>}
     <div className="flex gap-2"><button disabled={saving} type="submit" className="px-4 py-2 bg-amber-500 text-white rounded disabled:opacity-50">{saving?'जतन होत आहे…':editTransaction?'अपडेट करा':'खर्च नोंद सादर करा'}</button>{editTransaction&&<button type="button" onClick={onCancelEdit} className="px-4 py-2 bg-gray-300 rounded">रद्द करा</button>}</div>
-  </form>;
+  </form>
+  <ReceiptShareModal isOpen={shareModalOpen} onClose={()=>setShareModalOpen(false)} row={lastSavedRow} settings={defaults} programs={programs}/>
+  </>;
 };
