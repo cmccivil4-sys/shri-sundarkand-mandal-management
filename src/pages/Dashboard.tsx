@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, TrendingUp, TrendingDown, Wallet, RefreshCw, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
+import { CalendarDays, Wallet, RefreshCw, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
 import { loadCloudFinancialSnapshot, buildCloudMonthSummary, buildCloudLifetimeSummary, type CloudFinancialSnapshot, type CloudScopedSummary } from '../services/cloudReportingService';
 import { getMonthKey } from '../utils/date';
 
@@ -50,7 +50,6 @@ const Dashboard: React.FC = () => {
   const monthly = buildCloudMonthSummary(snapshot.transactions,currentMonth);
   const lifetime = buildCloudLifetimeSummary(snapshot.transactions);
   const shown = view==='month'?monthly.consolidated:lifetime.consolidated;
-  const programs = snapshot.programs.map(program=>({program,summary:buildCloudMonthSummary(snapshot.transactions,currentMonth).transactions.filter(tx=>tx.scope==='PROGRAM'&&tx.programId===program.id)}));
   const recent = [...snapshot.transactions].filter(tx=>!tx.cancelled).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt)).slice(0,8);
   return <div className="mx-auto max-w-7xl space-y-6">
     <div className="flex flex-col justify-between gap-3 border-b pb-4 sm:flex-row sm:items-center">
