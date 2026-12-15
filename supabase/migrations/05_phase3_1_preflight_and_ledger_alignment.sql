@@ -689,8 +689,24 @@ BEGIN
        OR v_expr ~* '\m(SELECT|EXISTS|FROM|WHERE|JOIN|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|EXECUTE|PERFORM|PG_[A-Z0-9_]*|SET_CONFIG)\M' THEN
       RAISE EXCEPTION 'Preflight failed: existing constraint chk_transactions_income_approved on public.transactions has unexpected definition (%): %', v_con_type, v_con_def;
     END IF;
-    v_skel := regexp_replace(regexp_replace(regexp_replace(v_expr, '''[^'']*''', '''''', 'g'), '::(?:text|character varying|varchar|bpchar)', '', 'gi'), '\s+', ' ', 'g');
-    IF v_skel !~ '^[\s()=,''A-Za-z_<>!]+$' THEN
+    v_skel := regexp_replace(regexp_replace(regexp_replace(v_expr, '''[^'']*''', '''''', 'g'), '::(?:text|character varying|varchar|bpchar)', '', 'gi'), '[[:space:]]+', ' ', 'g');
+    IF v_skel !~ '^[[:space:]()=,''A-Za-z_<>!]+ THEN
+      RAISE EXCEPTION 'Preflight failed: chk_transactions_income_approved contains unsupported operators: %', v_con_def;
+    END IF;
+    SELECT array_agg(DISTINCT m[1] ORDER BY m[1]) INTO v_lits FROM regexp_matches(v_expr, '''([^'']*)''', 'g') AS m;
+    EXECUTE format('SELECT (%s) FROM (VALUES ($1::text, $2::text)) AS _p(tx_type, approval_status)', v_expr) INTO v_b1 USING 'INCOME', 'APPROVED';
+    EXECUTE format('SELECT (%s) FROM (VALUES ($1::text, $2::text)) AS _p(tx_type, approval_status)', v_expr) INTO v_b2 USING 'INCOME', 'PENDING';
+    EXECUTE format('SELECT (%s) FROM (VALUES ($1::text, $2::text)) AS _p(tx_type, approval_status)', v_expr) INTO v_b3 USING 'INCOME', 'REJECTED';
+    EXECUTE format('SELECT (%s) FROM (VALUES ($1::text, $2::text)) AS _p(tx_type, approval_status)', v_expr) INTO v_b4 USING 'EXPENSE', 'PENDING';
+    EXECUTE format('SELECT (%s) FROM (VALUES ($1::text, $2::text)) AS _p(tx_type, approval_status)', v_expr) INTO v_b5 USING NULL::text, 'PENDING';
+    IF v_lits IS DISTINCT FROM ARRAY['APPROVED', 'INCOME']::text[]
+       OR v_b1 IS DISTINCT FROM true OR v_b2 IS DISTINCT FROM false OR v_b3 IS DISTINCT FROM false
+       OR v_b4 IS DISTINCT FROM true OR v_b5 IS DISTINCT FROM true THEN
+      RAISE EXCEPTION 'Preflight failed: chk_transactions_income_approved failed semantic verification: %', v_con_def;
+    END IF;
+  END IF;
+
+   THEN
       RAISE EXCEPTION 'Preflight failed: chk_transactions_income_approved contains unsupported operators: %', v_con_def;
     END IF;
     SELECT array_agg(DISTINCT m[1] ORDER BY m[1]) INTO v_lits FROM regexp_matches(v_expr, '''([^'']*)''', 'g') AS m;
