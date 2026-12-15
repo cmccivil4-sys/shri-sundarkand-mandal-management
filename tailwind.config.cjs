@@ -3,9 +3,11 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        forest: '#0B6623',
-        saffron: '#FF9933',
-        gold: '#FFD700',
+        // Retain the existing semantic token so every primary component
+        // switches together to the requested amber-orange palette.
+        forest: '#C65D00',
+        saffron: '#F59E0B',
+        gold: '#FBBF24',
       },
       fontFamily: {
         sans: ['"Noto Sans Devanagari"', 'system-ui'],
