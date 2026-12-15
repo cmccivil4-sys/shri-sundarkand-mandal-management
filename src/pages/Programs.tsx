@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Modal } from '../components/common/Modal';
-import { getPrograms, addProgram, editProgram, deleteProgram } from '../services/programService';
+import { listCloudPrograms, createCloudProgram, updateCloudProgram, deleteCloudProgram } from '../services/cloudProgramService';
 
 interface Program {
   id: string;
@@ -12,6 +12,7 @@ interface Program {
 
 const Programs: React.FC = () => {
   const [programs, setPrograms] = useState<Program[]>([]);
+  const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProgram, setEditingProgram] = useState<Program | null>(null);
   const [form, setForm] = useState<{
@@ -24,8 +25,10 @@ const Programs: React.FC = () => {
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const loadPrograms = () => {
-    setPrograms(getPrograms());
+  const loadPrograms = async () => {
+    try { setPrograms(await listCloudPrograms()); }
+    catch (error) { setNotice({type:'err',text:error instanceof Error ? error.message : 'कार्यक्रम लोड करता आले नाही.'}); }
+    finally { setLoading(false); }
   };
 
   useEffect(() => {
@@ -46,32 +49,28 @@ const Programs: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const result = editingProgram ? editProgram(editingProgram.id, form) : addProgram(form);
-    if ('errors' in result) {
-      setError(result.errors.join(' '));
-      return;
-    }
-    loadPrograms();
-    setIsModalOpen(false);
+    if (!form.name.trim() || !form.date) { setError('कार्यक्रमाचे नाव आणि तारीख आवश्यक आहे.'); return; }
+    try {
+      if (editingProgram) await updateCloudProgram(editingProgram.id, form);
+      else await createCloudProgram(form);
+      await loadPrograms(); setIsModalOpen(false); setError('');
+    } catch (error) { setError(error instanceof Error ? error.message : 'कार्यक्रम जतन करता आला नाही.'); }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!pendingDeleteId) return;
-    const result = deleteProgram(pendingDeleteId);
-    setPendingDeleteId(null);
-    if (result !== true) {
-      setNotice({ type: 'err', text: result.errors.join(' ') });
-      return;
-    }
-    setNotice({ type: 'ok', text: 'कार्यक्रम यशस्वीरीत्या हटवला.' });
-    loadPrograms();
+    try {
+      await deleteCloudProgram(pendingDeleteId); setPendingDeleteId(null);
+      setNotice({ type: 'ok', text: 'कार्यक्रम यशस्वीरीत्या हटवला.' }); await loadPrograms();
+    } catch (error) { setNotice({ type: 'err', text: error instanceof Error ? error.message : 'कार्यक्रम हटवता आला नाही.' }); }
   };
 
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-semibold text-gray-800">कार्यक्रम व उत्सव</h2>
+      {loading && <p className="text-sm text-gray-500">कार्यक्रम लोड होत आहेत…</p>}
       <button onClick={openAddModal} className="px-4 py-2 bg-forest text-white rounded hover:bg-forest-600">
         नवीन कार्यक्रम जोडा
       </button>
@@ -93,7 +92,7 @@ const Programs: React.FC = () => {
           </div>
         </div>
       )}
-      {programs.length === 0 ? (
+      {loading ? null : programs.length === 0 ? (
         <p className="text-gray-500">कोणतेही कार्यक्रम उपलब्ध नाहीत.</p>
       ) : (
         <div className="overflow-x-auto">
