@@ -26,7 +26,7 @@ const AdminPinPreflight: React.FC = () => {
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(''); setMessage('');
-    if (!/^\\d{6}$/.test(newPin)) { setError('नवीन PIN नेमका ६ अंकी असावा.'); return; }
+    if (!/^[0-9]{6}$/.test(newPin)) { setError('नवीन PIN नेमका ६ अंकी असावा.'); return; }
     if (newPin !== confirmPin) { setError('नवीन PIN आणि पुष्टी PIN जुळत नाहीत.'); return; }
     setSaving(true);
     try {
