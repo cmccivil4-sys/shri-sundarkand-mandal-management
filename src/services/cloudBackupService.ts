@@ -37,15 +37,19 @@ async function buildBackup() {
   return { context, payload, finalJson, sha256, blob: new Blob([finalJson], { type: 'application/json;charset=utf-8' }) };
 }
 
-export async function downloadCloudBackup(): Promise<{ fileName: string; recordCounts: Record<string, number> }> {
-  const backup = await buildBackup();
-  const date = new Date().toISOString().slice(0, 10);
-  const fileName = `shri-sundarkand-cloud-backup-${date}.json`;
-  const url = URL.createObjectURL(backup.blob);
+function saveBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url; anchor.download = fileName;
   document.body.appendChild(anchor); anchor.click(); anchor.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+export async function downloadCloudBackup(): Promise<{ fileName: string; recordCounts: Record<string, number> }> {
+  const backup = await buildBackup();
+  const date = new Date().toISOString().slice(0, 10);
+  const fileName = `shri-sundarkand-cloud-backup-${date}.json`;
+  saveBlob(backup.blob, fileName);
   return { fileName, recordCounts: backup.payload.integrity as Record<string, number> };
 }
 
@@ -96,4 +100,57 @@ export async function listVerifiedCloudBackups() {
     .eq('mandal_id', mandalId).eq('verified', true).order('created_at', { ascending: false });
   if (error) throw error;
   return data ?? [];
+}
+
+export async function downloadVerifiedCloudBackup(backupId: string): Promise<{ fileName: string; sha256: string; recordCounts: Record<string, number> }> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  if (!backupId || typeof backupId !== 'string') throw new Error('अवैध backup निवडला आहे.');
+
+  const { mandalId, role } = await getActiveMandalContext();
+  if (role !== 'admin') throw new Error('फक्त प्रशासक cloud backup डाउनलोड करू शकतात.');
+
+  const { data: manifest, error: manifestError } = await supabase.from('mandal_backup_runs')
+    .select('id,mandal_id,storage_path,file_name,sha256,file_size_bytes,record_counts,verified')
+    .eq('id', backupId).eq('mandal_id', mandalId).eq('verified', true).maybeSingle();
+  if (manifestError) throw manifestError;
+  if (!manifest) throw new Error('या मंडळासाठी verified backup उपलब्ध नाही.');
+
+  const expectedPrefix = `${mandalId}/`;
+  if (!manifest.storage_path.startsWith(expectedPrefix) || manifest.storage_path.includes('..')) {
+    throw new Error('Backup storage path सुरक्षिततेच्या तपासणीत अयशस्वी झाला.');
+  }
+
+  const { data: blob, error: downloadError } = await supabase.storage.from('mandal-cloud-backups')
+    .download(manifest.storage_path);
+  if (downloadError || !blob) throw downloadError ?? new Error('Cloud backup डाउनलोड करता आला नाही.');
+  if (blob.size !== Number(manifest.file_size_bytes)) throw new Error('Backup file size manifest शी जुळत नाही.');
+
+  let parsed: BackupPayload;
+  try {
+    parsed = JSON.parse(await blob.text()) as BackupPayload;
+  } catch {
+    throw new Error('Backup JSON वाचता किंवा parse करता आला नाही.');
+  }
+
+  if (parsed.format !== 'shri-sundarkand-mandal-cloud-backup' || parsed.version !== 1
+    || parsed.mandalId !== mandalId || !Array.isArray(parsed.transactions)
+    || !Array.isArray(parsed.programs) || !Array.isArray(parsed.directoryMembers)
+    || !Array.isArray(parsed.monthlyArchives) || !parsed.integrity || typeof parsed.integrity !== 'object') {
+    throw new Error('Backup structure किंवा Mandal identity पडताळणी अयशस्वी झाली.');
+  }
+
+  const { sha256: embeddedHash, ...integrityWithoutHash } = parsed.integrity;
+  const canonicalJson = JSON.stringify({ ...parsed, integrity: integrityWithoutHash }, null, 2);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonicalJson));
+  const actualHash = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+  if (embeddedHash !== manifest.sha256 || actualHash !== manifest.sha256) {
+    throw new Error('Backup SHA-256 checksum manifest शी जुळत नाही. डाउनलोड रद्द केले.');
+  }
+
+  const safeName = String(manifest.file_name || 'mandal-backup.json').replace(/[^a-zA-Z0-9._-]/g, '_');
+  saveBlob(blob, safeName);
+  return {
+    fileName: safeName, sha256: actualHash,
+    recordCounts: manifest.record_counts as Record<string, number>,
+  };
 }
