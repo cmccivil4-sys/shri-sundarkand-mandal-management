@@ -1,4 +1,4 @@
-import React, { FormEvent, ReactNode, useCallback, useEffect, useState } from 'react';
+import React, { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
 
@@ -16,9 +16,27 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [mandalName, setMandalName] = useState('श्री सुंदरकांड मंडळ');
   const [address, setAddress] = useState('');
   const [message, setMessage] = useState('');
+  const inviteProcessing = useRef(false);
 
   const loadMembership = useCallback(async (userId: string) => {
     if (!supabase) return;
+    const inviteToken = new URLSearchParams(window.location.search).get('invite');
+    if (inviteToken) {
+      if (inviteProcessing.current) return;
+      inviteProcessing.current = true;
+      try {
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inviteToken));
+        const tokenHash = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+        const { error: inviteError } = await supabase.rpc('accept_invitation', { p_token_hash: tokenHash });
+        if (inviteError) throw inviteError;
+        window.history.replaceState({}, document.title, window.location.pathname);
+        setMessage('मंडळाचे सदस्यत्व यशस्वीरीत्या स्वीकारले.');
+      } catch (inviteError) {
+        setMessage(inviteError instanceof Error ? inviteError.message : 'Invitation स्वीकारता आले नाही.');
+      } finally {
+        inviteProcessing.current = false;
+      }
+    }
     const { data, error } = await supabase
       .from('mandal_members')
       .select('mandal_id, role, is_active')
@@ -67,7 +85,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { full_name: fullName.trim() }, emailRedirectTo: window.location.origin }
+          options: { data: { full_name: fullName.trim() }, emailRedirectTo: window.location.href }
         });
         if (error) throw error;
         if (!data.session) setMessage('नोंदणी यशस्वी. ईमेलमधील verification link उघडल्यानंतर येथे पुन्हा sign in करा.');
@@ -117,7 +135,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     <div className="min-h-screen bg-gray-50 grid place-items-center p-4">
       <form onSubmit={bootstrap} className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-sm border border-gray-200 space-y-4">
         <h1 className="text-2xl font-bold">मंडळाची प्राथमिक नोंदणी</h1>
-        <p className="text-sm text-gray-600">या खात्यासाठी सक्रिय मंडळ सदस्यत्व आढळले नाही. प्रथम मंडळ नोंदवा. पहिला नोंदणी करणारा वापरकर्ता administrator बनेल.</p>
+        <p className="text-sm text-gray-600">{new URLSearchParams(window.location.search).has('invite') ? 'आमंत्रण स्वीकारण्यासाठी आमंत्रित ईमेलने sign in करा. ईमेल verification आवश्यक आहे.' : 'या खात्यासाठी सक्रिय मंडळ सदस्यत्व आढळले नाही. फक्त नवीन मंडळाचा पहिला administrator येथे प्राथमिक नोंदणी करू शकतो. विद्यमान मंडळात सहभागी होण्यासाठी administrator कडून invitation link घ्या.'}</p>
         <label className="block text-sm">मंडळाचे नाव<input required value={mandalName} onChange={e=>setMandalName(e.target.value)} className="mt-1 w-full rounded-lg border p-3"/></label>
         <label className="block text-sm">पत्ता (ऐच्छिक)<textarea value={address} onChange={e=>setAddress(e.target.value)} className="mt-1 w-full rounded-lg border p-3" rows={2}/></label>
         {message && <p role="alert" className="text-sm text-rose-700 break-words">{message}</p>}

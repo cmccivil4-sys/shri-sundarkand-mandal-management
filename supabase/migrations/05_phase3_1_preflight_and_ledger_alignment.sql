@@ -686,11 +686,11 @@ BEGIN
        OR v_con_cols IS DISTINCT FROM ARRAY['approval_status', 'tx_type']::name[]
        OR v_expr IS NULL
        OR v_expr ~ '(--|/\*|;)'
-       OR v_expr ~* '\m(SELECT|EXISTS|FROM|WHERE|JOIN|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|EXECUTE|PERFORM|PG_[A-Z0-9_]*|SET_CONFIG)\M' THEN
+       OR v_expr ~* '\m(SELECT|EXISTS|WHERE|JOIN|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|EXECUTE|PERFORM|PG_[A-Z0-9_]*|SET_CONFIG)\M' THEN
       RAISE EXCEPTION 'Preflight failed: existing constraint chk_transactions_income_approved on public.transactions has unexpected definition (%): %', v_con_type, v_con_def;
     END IF;
-    v_skel := regexp_replace(regexp_replace(regexp_replace(v_expr, '''[^'']*''', '''''', 'g'), '::(?:text|character varying|varchar|bpchar)', '', 'gi'), '\s+', ' ', 'g');
-    IF v_skel !~ '^[\s()=,''A-Za-z_<>!]+$' THEN
+    v_skel := regexp_replace(regexp_replace(regexp_replace(v_expr, '''[^'']*''', '''''', 'g'), '::(?:text|character varying|varchar|bpchar)', '', 'gi'), '[[:space:]]+', ' ', 'g');
+    IF v_skel !~ '^[[:space:]()=,''A-Za-z_<>!]+$' THEN
       RAISE EXCEPTION 'Preflight failed: chk_transactions_income_approved contains unsupported operators: %', v_con_def;
     END IF;
     SELECT array_agg(DISTINCT m[1] ORDER BY m[1]) INTO v_lits FROM regexp_matches(v_expr, '''([^'']*)''', 'g') AS m;
@@ -723,7 +723,7 @@ BEGIN
        OR v_con_cols IS DISTINCT FROM ARRAY['receipt_number', 'tx_type']::name[]
        OR v_expr IS NULL
        OR v_expr ~ '(--|/\*|;)'
-       OR v_expr ~* '\m(SELECT|EXISTS|FROM|WHERE|JOIN|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|EXECUTE|PERFORM|PG_[A-Z0-9_]*|SET_CONFIG)\M' THEN
+       OR v_expr ~* '\m(SELECT|EXISTS|WHERE|JOIN|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|EXECUTE|PERFORM|PG_[A-Z0-9_]*|SET_CONFIG)\M' THEN
       RAISE EXCEPTION 'Preflight failed: existing constraint chk_transactions_expense_no_receipt on public.transactions has unexpected definition (%): %', v_con_type, v_con_def;
     END IF;
     v_skel := regexp_replace(regexp_replace(regexp_replace(v_expr, '''[^'']*''', '''''', 'g'), '::(?:text|character varying|varchar|bpchar)', '', 'gi'), '\s+', ' ', 'g');

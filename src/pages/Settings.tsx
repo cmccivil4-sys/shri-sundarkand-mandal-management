@@ -1,21 +1,23 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Settings as SettingsIcon, Save, RotateCcw, CheckCircle, AlertCircle } from 'lucide-react';
 import { AccountingScope, MandalSettings, PaymentMode } from '../types/Transaction';
 import { getCloudSettings, saveCloudSettings, CLOUD_DEFAULT_SETTINGS } from '../services/cloudSettingsService';
+import { getActiveMandalContext } from '../services/supabaseLedgerService';
 
 const Settings: React.FC = () => {
-  const navigate = useNavigate();
+  const [isAdmin, setIsAdmin] = useState(false);
   const [form, setForm] = useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
   useEffect(() => { let active=true; getCloudSettings().then(v=>{if(active)setForm(v);})
     .catch(e=>{if(active)setErrors([e instanceof Error?e.message:'सेटिंग्ज लोड करता आल्या नाहीत.']);})
     .finally(()=>{if(active)setLoading(false);}); return ()=>{active=false;}; }, []);
+  useEffect(()=>{let active=true;getActiveMandalContext().then(ctx=>{if(active)setIsAdmin(ctx.role==='admin');}).catch(()=>{if(active)setIsAdmin(false);});return()=>{active=false;};},[]);
   const [errors, setErrors] = useState<string[]>([]);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAdmin) return;
     setSavedMsg(null);
     try {
       const res = await saveCloudSettings(form);
@@ -25,6 +27,7 @@ const Settings: React.FC = () => {
   };
 
   const handleResetDefaults = async () => {
+    if (!isAdmin) return;
     const defaults = { ...CLOUD_DEFAULT_SETTINGS, mandalName: form.mandalName, registrationNumber: form.registrationNumber, address: form.address };
     setForm(defaults); setErrors([]);
     try { const saved = await saveCloudSettings(defaults); setForm(saved); setSavedMsg('डीफॉल्ट प्राधान्ये Supabase मध्ये जतन केली.'); }
@@ -45,6 +48,7 @@ const Settings: React.FC = () => {
 
       {/* Mandal & Export Settings Form */}
       {loading && <p className="text-sm text-gray-500">सेटिंग्ज लोड होत आहेत…</p>}
+      {!isAdmin && <p className="rounded border bg-amber-50 p-3 text-sm text-amber-800">ही सेटिंग्ज फक्त प्रशासक बदलू शकतात. आपण सध्याची माहिती पाहू शकता.</p>}
       <form onSubmit={handleSave} className="bg-white p-6 rounded-xl border shadow-xs space-y-5">
         <h3 className="text-lg font-semibold text-gray-800">मंडळ व अहवाल सेटिंग्ज</h3>
 
@@ -73,6 +77,7 @@ const Settings: React.FC = () => {
             </label>
             <input
               type="text"
+              disabled={!isAdmin}
               required
               value={form.mandalName}
               onChange={(e) => setForm({ ...form, mandalName: e.target.value })}
@@ -87,6 +92,7 @@ const Settings: React.FC = () => {
             </label>
             <input
               type="text"
+              disabled={!isAdmin}
               value={form.registrationNumber ?? ''}
               onChange={(e) => setForm({ ...form, registrationNumber: e.target.value })}
               className="w-full border rounded-lg px-3 py-2 text-sm"
@@ -100,6 +106,7 @@ const Settings: React.FC = () => {
             </label>
             <input
               type="text"
+              disabled={!isAdmin}
               value={form.address ?? ''}
               onChange={(e) => setForm({ ...form, address: e.target.value })}
               className="w-full border rounded-lg px-3 py-2 text-sm"
@@ -112,6 +119,7 @@ const Settings: React.FC = () => {
               डीफॉल्ट पेमेंट मोड (नवीन नोंदींसाठी)
             </label>
             <select
+              disabled={!isAdmin}
               value={form.defaultPaymentMode}
               onChange={(e) => setForm({ ...form, defaultPaymentMode: e.target.value as PaymentMode })}
               className="w-full border rounded-lg px-3 py-2 text-sm bg-white"
@@ -127,6 +135,7 @@ const Settings: React.FC = () => {
               डीफॉल्ट खाते प्रकार (नवीन नोंदींसाठी)
             </label>
             <select
+              disabled={!isAdmin}
               value={form.defaultScope}
               onChange={(e) => setForm({ ...form, defaultScope: e.target.value as AccountingScope })}
               className="w-full border rounded-lg px-3 py-2 text-sm bg-white"
@@ -142,6 +151,7 @@ const Settings: React.FC = () => {
           <label className="flex items-center text-sm text-gray-700">
             <input
               type="checkbox"
+              disabled={!isAdmin}
               checked={form.showCancelledInReports}
               onChange={(e) => setForm({ ...form, showCancelledInReports: e.target.checked })}
               className="mr-2"
@@ -151,6 +161,7 @@ const Settings: React.FC = () => {
           <label className="flex items-center text-sm text-gray-700">
             <input
               type="checkbox"
+              disabled={!isAdmin}
               checked={form.includePaymentBreakdownInExport}
               onChange={(e) => setForm({ ...form, includePaymentBreakdownInExport: e.target.checked })}
               className="mr-2"
@@ -162,6 +173,7 @@ const Settings: React.FC = () => {
         <div className="flex flex-wrap items-center gap-3 pt-2">
           <button
             type="submit"
+            disabled={!isAdmin}
             className="inline-flex items-center space-x-2 px-4 py-2 bg-forest text-white rounded-lg hover:bg-green-800 text-sm font-medium transition"
           >
             <Save className="w-4 h-4" />
@@ -169,6 +181,7 @@ const Settings: React.FC = () => {
           </button>
           <button
             type="button"
+            disabled={!isAdmin}
             onClick={handleResetDefaults}
             className="inline-flex items-center space-x-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm font-medium transition"
           >
@@ -178,19 +191,6 @@ const Settings: React.FC = () => {
         </div>
       </form>
 
-      {/* Data Management Section */}
-      <section className="p-5 bg-white border border-red-200 rounded-xl shadow-xs">
-        <h3 className="text-lg font-medium text-red-700">डेटा व्यवस्थापन (Data Management)</h3>
-        <p className="mt-2 text-sm text-gray-600">
-          ही क्रिया केल्यास App मधील सर्व हिशोब आणि नोंदी कायमस्वरूपी हटवेल. त्यापूर्वी Backup पानावरून पूर्ण ZIP बॅकअप डाउनलोड करणे आवश्यक आहे.
-        </p>
-        <button
-          className="mt-3 inline-flex items-center px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 focus:outline-none text-sm font-medium"
-          onClick={() => navigate('/delete-all')}
-        >
-          सर्व डेटा हटवा (Delete All Data)
-        </button>
-      </section>
     </div>
   );
 };
