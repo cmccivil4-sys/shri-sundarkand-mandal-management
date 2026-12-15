@@ -1,4 +1,4 @@
-import React, { FormEvent, ReactNode, useCallback, useEffect, useState } from 'react';
+import React, { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
 
@@ -16,11 +16,14 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [mandalName, setMandalName] = useState('श्री सुंदरकांड मंडळ');
   const [address, setAddress] = useState('');
   const [message, setMessage] = useState('');
+  const inviteProcessing = useRef(false);
 
   const loadMembership = useCallback(async (userId: string) => {
     if (!supabase) return;
     const inviteToken = new URLSearchParams(window.location.search).get('invite');
     if (inviteToken) {
+      if (inviteProcessing.current) return;
+      inviteProcessing.current = true;
       try {
         const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inviteToken));
         const tokenHash = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -32,6 +35,8 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         setMessage(inviteError instanceof Error ? inviteError.message : 'Invitation स्वीकारता आले नाही.');
         setMembership(null);
         return;
+      } finally {
+        inviteProcessing.current = false;
       }
     }
     const { data, error } = await supabase
