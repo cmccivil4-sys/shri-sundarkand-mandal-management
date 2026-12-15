@@ -5,7 +5,7 @@ import { Member } from '../types/Transaction';
 import { listCloudMembers, createCloudMember, updateCloudMember } from '../services/cloudDirectoryService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { createCloudInvitation, listCloudInvitations, revokeCloudInvitation, type CloudInvitation } from '../services/cloudInvitationService';
-import { listCloudAccessMembers, setCloudAccessMemberStatus, type CloudAccessMember } from '../services/cloudMembershipService';
+import { listCloudAccessMembers, setCloudAccessMemberStatus, listCloudAdminApprovals, getCurrentAdminUserId, promoteInitialCoAdmin, requestAdminPromotion, requestAdminRemoval, approveAdminRoleChange, rejectAdminRoleChange, type CloudAccessMember, type CloudAdminApproval } from '../services/cloudMembershipService';
 
 const ROLE_OPTIONS = [
   'सदस्य',
@@ -34,6 +34,9 @@ const Members: React.FC = () => {
   const [inviteLink, setInviteLink] = useState('');
   const [invitations, setInvitations] = useState<CloudInvitation[]>([]);
   const [accessMembers, setAccessMembers] = useState<CloudAccessMember[]>([]);
+  const [adminApprovals, setAdminApprovals] = useState<CloudAdminApproval[]>([]);
+  const [currentUserId, setCurrentUserId] = useState('');
+  const [roleBusyId, setRoleBusyId] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     name: '',
@@ -61,8 +64,12 @@ const Members: React.FC = () => {
       if (!active) return;
       setIsAdmin(context.role === 'admin');
       if (context.role === 'admin') {
-        const [rows, accessRows] = await Promise.all([listCloudInvitations(), listCloudAccessMembers()]);
-        if (active) { setInvitations(rows); setAccessMembers(accessRows); }
+        const [rows, accessRows, approvalRows, userId] = await Promise.all([
+          listCloudInvitations(), listCloudAccessMembers(), listCloudAdminApprovals(), getCurrentAdminUserId()
+        ]);
+        if (active) {
+          setInvitations(rows); setAccessMembers(accessRows); setAdminApprovals(approvalRows); setCurrentUserId(userId);
+        }
       }
     }).catch(() => { if (active) setIsAdmin(false); });
     return () => { active = false; };
@@ -97,6 +104,61 @@ const Members: React.FC = () => {
     } catch (error) {
       setInviteMessage(error instanceof Error ? error.message : 'सदस्य प्रवेश स्थिती बदलता आली नाही.');
     }
+  };
+
+  const refreshAdminManagement = async () => {
+    const [rows, approvalRows] = await Promise.all([listCloudAccessMembers(), listCloudAdminApprovals()]);
+    setAccessMembers(rows);
+    setAdminApprovals(approvalRows);
+  };
+
+  const handlePromoteAccessMember = async (member: CloudAccessMember) => {
+    if (!member.is_active || member.role !== 'member') return;
+    const activeAdminCount = accessMembers.filter(row => row.is_active && row.role === 'admin').length;
+    const reason = window.prompt('प्रशासक पदोन्नतीचे कारण (ऐच्छिक):') ?? '';
+    setRoleBusyId(member.user_id);
+    try {
+      if (activeAdminCount === 1) {
+        await promoteInitialCoAdmin(member.user_id, reason.trim() || undefined);
+        setInviteMessage('प्रारंभिक सह-प्रशासक यशस्वीरित्या नियुक्त केला.');
+      } else {
+        await requestAdminPromotion(member.user_id, reason.trim() || undefined);
+        setInviteMessage('सह-प्रशासक पदोन्नतीसाठी विनंती तयार झाली. दुसऱ्या सक्रिय Admin ची मंजुरी आवश्यक आहे.');
+      }
+      await refreshAdminManagement();
+    } catch (error) {
+      setInviteMessage(error instanceof Error ? error.message : 'Admin पदोन्नती करता आली नाही.');
+    } finally { setRoleBusyId(null); }
+  };
+
+  const handleRequestAdminRemoval = async (member: CloudAccessMember) => {
+    const reason = window.prompt('या Admin ची भूमिका सदस्य म्हणून बदलण्याचे कारण लिहा:');
+    if (reason === null) return;
+    if (!reason.trim()) { setInviteMessage('Admin भूमिका बदलण्यासाठी कारण आवश्यक आहे.'); return; }
+    setRoleBusyId(member.user_id);
+    try {
+      await requestAdminRemoval(member.user_id, reason.trim());
+      setInviteMessage('Admin भूमिका बदलण्याची विनंती तयार झाली. दुसऱ्या सक्रिय Admin ची मंजुरी आवश्यक आहे.');
+      await refreshAdminManagement();
+    } catch (error) {
+      setInviteMessage(error instanceof Error ? error.message : 'Admin भूमिका बदलण्याची विनंती करता आली नाही.');
+    } finally { setRoleBusyId(null); }
+  };
+
+  const handleAdminApproval = async (approval: CloudAdminApproval, approve: boolean) => {
+    if (approval.requested_by === currentUserId) return;
+    const rejectionReason = approve ? undefined : window.prompt('विनंती नाकारण्याचे कारण लिहा:');
+    if (!approve && rejectionReason === null) return;
+    if (!approve && !rejectionReason?.trim()) { setInviteMessage('नकाराचे कारण आवश्यक आहे.'); return; }
+    setRoleBusyId(approval.id);
+    try {
+      if (approve) await approveAdminRoleChange(approval.id, approval.action_type);
+      else await rejectAdminRoleChange(approval.id, rejectionReason!.trim());
+      setInviteMessage(approve ? 'Admin भूमिका बदलास मंजुरी दिली.' : 'Admin भूमिका बदल विनंती नाकारली.');
+      await refreshAdminManagement();
+    } catch (error) {
+      setInviteMessage(error instanceof Error ? error.message : 'मंजुरी प्रक्रिया पूर्ण करता आली नाही.');
+    } finally { setRoleBusyId(null); }
   };
 
   const handleRevokeInvite = async (id: string) => {
@@ -194,6 +256,8 @@ const Members: React.FC = () => {
     }
   };
 
+  const activeAdminCount = accessMembers.filter(member => member.is_active && member.role === 'admin').length;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b">
@@ -263,7 +327,30 @@ const Members: React.FC = () => {
       {isAdmin && (
         <section className="rounded-xl border bg-white p-5 space-y-3">
           <div><h3 className="font-semibold text-gray-900">अॅप वापरकर्ता प्रवेश नियंत्रण</h3><p className="mt-1 text-sm text-gray-500">येथील सदस्य हे प्रत्यक्ष sign-in करू शकणारे खातेधारक आहेत; सभासद निर्देशिका स्वतंत्र आहे.</p></div>
-          {accessMembers.length===0?<p className="text-sm text-gray-500">अद्याप इतर कोणतेही अॅप वापरकर्ता सदस्य नाहीत.</p>:<div className="overflow-x-auto"><table className="min-w-full text-sm"><thead><tr className="border-b text-left text-gray-500"><th className="p-2">नाव / ईमेल</th><th className="p-2">भूमिका</th><th className="p-2">प्रवेश</th><th className="p-2">क्रिया</th></tr></thead><tbody>{accessMembers.map(member=><tr key={member.user_id} className="border-b"><td className="p-2"><div className="font-medium">{member.full_name||'नाव उपलब्ध नाही'}</div><div className="text-xs text-gray-500">{member.email}</div></td><td className="p-2">{member.role==='admin'?'प्रशासक':'सदस्य'}</td><td className="p-2">{member.is_active?'सक्रिय':'निष्क्रिय'}</td><td className="p-2">{member.role==='member'&&<button onClick={()=>handleToggleAccess(member)} className={member.is_active?'text-red-700':'text-green-700'}>{member.is_active?'प्रवेश बंद करा':'प्रवेश सुरू करा'}</button>}</td></tr>)}</tbody></table></div>}
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <span className="rounded-full bg-amber-50 px-3 py-1 text-amber-900">सक्रिय Admin: {activeAdminCount}</span>
+            <span className="text-gray-500">प्रारंभिक सह-Admin नियुक्ती थेट; त्यानंतर प्रत्येक भूमिका बदलासाठी दुसऱ्या Admin ची मंजुरी आवश्यक.</span>
+          </div>
+          {accessMembers.length===0?<p className="text-sm text-gray-500">अद्याप कोणतेही अॅप वापरकर्ता सदस्य नाहीत.</p>:<div className="overflow-x-auto"><table className="min-w-full text-sm"><thead><tr className="border-b text-left text-gray-500"><th className="p-2">नाव / ईमेल</th><th className="p-2">भूमिका</th><th className="p-2">प्रवेश</th><th className="p-2">प्रशासक भूमिका</th><th className="p-2">प्रवेश नियंत्रण</th></tr></thead><tbody>{accessMembers.map(member=><tr key={member.user_id} className="border-b"><td className="p-2"><div className="font-medium">{member.full_name||'नाव उपलब्ध नाही'}</div><div className="text-xs text-gray-500">{member.email}</div></td><td className="p-2">{member.role==='admin'?'प्रशासक':'सदस्य'}</td><td className="p-2">{member.is_active?'सक्रिय':'निष्क्रिय'}</td><td className="p-2 whitespace-nowrap">
+            {member.role==='member' && member.is_active && <button type="button" disabled={!!roleBusyId} onClick={()=>void handlePromoteAccessMember(member)} className="rounded border px-2 py-1 text-xs text-forest disabled:opacity-50">{roleBusyId===member.user_id?'प्रक्रिया…':activeAdminCount===1?'सह-Admin नियुक्त करा':'पदोन्नती विनंती'}</button>}
+            {member.role==='admin' && member.is_active && member.user_id!==currentUserId && activeAdminCount>1 && <button type="button" disabled={!!roleBusyId} onClick={()=>void handleRequestAdminRemoval(member)} className="rounded border border-red-200 px-2 py-1 text-xs text-red-700 disabled:opacity-50">{roleBusyId===member.user_id?'प्रक्रिया…':'Admin भूमिका बदल विनंती'}</button>}
+            {member.role==='admin' && member.user_id===currentUserId && <span className="text-xs text-gray-400">आपले खाते</span>}
+          </td><td className="p-2">{member.role==='member'&&<button onClick={()=>handleToggleAccess(member)} className={member.is_active?'text-red-700':'text-green-700'}>{member.is_active?'प्रवेश बंद करा':'प्रवेश सुरू करा'}</button>}</td></tr>)}</tbody></table></div>}
+          {adminApprovals.length>0 && <div className="space-y-3 border-t pt-4">
+            <h4 className="font-semibold text-gray-900">प्रलंबित Admin मंजुरी</h4>
+            {adminApprovals.map(approval=>{
+              const target=accessMembers.find(member=>member.user_id===approval.target_user_id);
+              const requester=accessMembers.find(member=>member.user_id===approval.requested_by);
+              const actionLabel=approval.action_type==='PROMOTE_ADMIN'?'सदस्याला Admin करणे':'Admin भूमिका सदस्यात बदलणे';
+              const canReview=approval.requested_by!==currentUserId;
+              return <div key={approval.id} className="rounded-lg border p-3 space-y-2">
+                <div className="font-medium">{target?.full_name||target?.email||'वापरकर्ता'} — {actionLabel}</div>
+                <div className="text-xs text-gray-500">विनंतीकर्ता: {requester?.full_name||requester?.email||'Admin'} · {new Date(approval.created_at).toLocaleString('mr-IN')}</div>
+                {approval.reason&&<p className="text-sm text-gray-600">कारण: {approval.reason}</p>}
+                {canReview?<div className="flex flex-wrap gap-2"><button type="button" disabled={!!roleBusyId} onClick={()=>void handleAdminApproval(approval,true)} className="rounded bg-forest px-3 py-1.5 text-sm text-white disabled:opacity-50">{roleBusyId===approval.id?'प्रक्रिया…':'मंजूर करा'}</button><button type="button" disabled={!!roleBusyId} onClick={()=>void handleAdminApproval(approval,false)} className="rounded border border-red-200 px-3 py-1.5 text-sm text-red-700 disabled:opacity-50">नाकारा</button></div>:<p className="text-xs text-amber-700">ही विनंती आपण केली आहे. दुसऱ्या सक्रिय Admin ची मंजुरी आवश्यक आहे.</p>}
+              </div>;
+            })}
+          </div>}
         </section>
       )}
 
