@@ -13,6 +13,10 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authView, setAuthView] = useState<'login' | 'forgot'>('login');
+  const [resetStep, setResetStep] = useState<'email' | 'otp' | 'password'>('email');
+  const [resetOtp, setResetOtp] = useState('');
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetConfirm, setResetConfirm] = useState('');
   const [fullName, setFullName] = useState('');
   const [mandalName, setMandalName] = useState('श्री सुंदरकांड मंडळ');
   const [address, setAddress] = useState('');
@@ -101,11 +105,50 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     if (!supabase) return;
     setBusy(true); setMessage('');
     try {
-      const redirectTo = `${window.location.origin}/update-password`;
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
       if (error) throw error;
-      setMessage('पासवर्ड बदलण्यासाठी ईमेल पाठवला आहे. ईमेलमधील लिंक उघडा.');
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Reset email पाठवता आला नाही.'); }
+      setResetStep('otp');
+      setMessage('नोंदणीकृत ईमेलवर OTP पाठवला आहे. ईमेलमधील कोड येथे टाका.');
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Reset OTP पाठवता आला नाही.'); }
+    finally { setBusy(false); }
+  };
+
+  const verifyResetOtp = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!supabase) return;
+    setBusy(true); setMessage('');
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        email: email.trim(),
+        token: resetOtp.trim(),
+        type: 'recovery'
+      });
+      if (error) throw error;
+      setResetStep('password');
+      setMessage('ईमेल OTP पडताळला. आता नवीन पासवर्ड सेट करा.');
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'OTP चुकीचा किंवा कालबाह्य आहे.'); }
+    finally { setBusy(false); }
+  };
+
+  const saveResetPassword = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!supabase) return;
+    if (resetPassword.length < 8) { setMessage('पासवर्ड किमान 8 अक्षरांचा असावा.'); return; }
+    if (resetPassword !== resetConfirm) { setMessage('दोन्ही पासवर्ड जुळत नाहीत.'); return; }
+    setBusy(true); setMessage('');
+    try {
+      const { error } = await supabase.auth.updateUser({ password: resetPassword });
+      if (error) throw error;
+      await supabase.auth.signOut();
+      setAuthView('login');
+      setMode('signin');
+      setResetStep('email');
+      setResetOtp('');
+      setResetPassword('');
+      setResetConfirm('');
+      setPassword('');
+      setMessage('पासवर्ड यशस्वीरीत्या बदलला. नवीन पासवर्डने sign in करा.');
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'पासवर्ड बदलता आला नाही.'); }
     finally { setBusy(false); }
   };
 
@@ -133,15 +176,21 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
 
   if (!session) return (
     <div className="min-h-screen bg-gray-50 grid place-items-center p-4">
-      <form onSubmit={authView === 'forgot' ? requestPasswordReset : submitAuth} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-sm border border-gray-200 space-y-4">
-        <div><p className="text-sm text-amber-700 font-semibold">श्री सुंदरकांड मंडळ</p><h1 className="text-2xl font-bold text-gray-900">हिशेब व्यवस्थापन</h1><p className="text-sm text-gray-600 mt-1">{authView === 'forgot' ? 'नोंदणीकृत ईमेलवर password reset link पाठवू.' : mode === 'signin' ? 'आपल्या खात्यात प्रवेश करा.' : 'नवीन खाते तयार करा.'}</p></div>
+      <form onSubmit={authView === 'forgot' ? (resetStep === 'email' ? requestPasswordReset : resetStep === 'otp' ? verifyResetOtp : saveResetPassword) : submitAuth} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-sm border border-gray-200 space-y-4">
+        <div><p className="text-sm text-amber-700 font-semibold">श्री सुंदरकांड मंडळ</p><h1 className="text-2xl font-bold text-gray-900">हिशेब व्यवस्थापन</h1><p className="text-sm text-gray-600 mt-1">{authView === 'forgot' ? resetStep === 'email' ? 'नोंदणीकृत ईमेलवर OTP पाठवा.' : resetStep === 'otp' ? 'ईमेलवर आलेला OTP टाका.' : 'OTP पडताळला. नवीन पासवर्ड सेट करा.' : mode === 'signin' ? 'आपल्या खात्यात प्रवेश करा.' : 'नवीन खाते तयार करा.'}</p></div>
         {authView === 'login' && mode === 'signup' && <label className="block text-sm">पूर्ण नाव<input required value={fullName} onChange={e=>setFullName(e.target.value)} className="mt-1 w-full rounded-lg border p-3" autoComplete="name"/></label>}
-        <label className="block text-sm">ईमेल<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-1 w-full rounded-lg border p-3" autoComplete="email"/></label>
+        {(authView === 'login' || resetStep === 'email') && <label className="block text-sm">ईमेल<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-1 w-full rounded-lg border p-3" autoComplete="email" disabled={authView === 'forgot' && resetStep !== 'email'}/></label>}
         {authView === 'login' && <label className="block text-sm">पासवर्ड<input required minLength={8} type="password" value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-lg border p-3" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}/></label>}
+        {authView === 'forgot' && resetStep === 'otp' && <label className="block text-sm">ईमेल OTP<input required inputMode="numeric" autoComplete="one-time-code" value={resetOtp} onChange={e=>setResetOtp(e.target.value.replace(/\\D/g, '').slice(0, 8))} className="mt-1 w-full rounded-lg border p-3 tracking-widest" placeholder="ईमेलमधील OTP"/></label>}
+        {authView === 'forgot' && resetStep === 'password' && <>
+          <label className="block text-sm">नवीन पासवर्ड<input required minLength={8} type="password" autoComplete="new-password" value={resetPassword} onChange={e=>setResetPassword(e.target.value)} className="mt-1 w-full rounded-lg border p-3"/></label>
+          <label className="block text-sm">पासवर्ड पुन्हा टाका<input required minLength={8} type="password" autoComplete="new-password" value={resetConfirm} onChange={e=>setResetConfirm(e.target.value)} className="mt-1 w-full rounded-lg border p-3"/></label>
+        </>}
         {message && <p role="alert" className="text-sm text-rose-700 break-words">{message}</p>}
-        <button disabled={busy} className="w-full rounded-lg bg-amber-700 text-white py-3 font-semibold disabled:opacity-50">{busy ? 'कृपया थांबा…' : authView === 'forgot' ? 'Reset link पाठवा' : mode === 'signin' ? 'Sign in' : 'Create account'}</button>
-        {authView === 'login' && mode === 'signin' && <button type="button" onClick={()=>{setAuthView('forgot');setMessage('');}} className="w-full text-sm text-amber-800">पासवर्ड विसरलात?</button>}
-        <button type="button" onClick={()=>{if(authView==='forgot'){setAuthView('login');setMode('signin');}else setMode(mode === 'signin' ? 'signup' : 'signin');setMessage('');}} className="w-full text-sm text-amber-800">{authView === 'forgot' ? 'Sign in कडे परत जा' : mode === 'signin' ? 'नवीन खाते तयार करा' : 'आधीच खाते आहे? Sign in'}</button>
+        <button disabled={busy} className="w-full rounded-lg bg-amber-700 text-white py-3 font-semibold disabled:opacity-50">{busy ? 'कृपया थांबा…' : authView === 'forgot' ? resetStep === 'email' ? 'OTP पाठवा' : resetStep === 'otp' ? 'OTP पडताळा' : 'नवीन पासवर्ड जतन करा' : mode === 'signin' ? 'Sign in' : 'Create account'}</button>
+        {authView === 'forgot' && resetStep === 'otp' && <button type="button" disabled={busy} onClick={requestPasswordReset} className="w-full text-sm text-amber-800">OTP पुन्हा पाठवा</button>}
+        {authView === 'login' && mode === 'signin' && <button type="button" onClick={()=>{setAuthView('forgot');setResetStep('email');setMessage('');}} className="w-full text-sm text-amber-800">पासवर्ड विसरलात?</button>}
+        <button type="button" onClick={()=>{if(authView==='forgot'){setAuthView('login');setMode('signin');setResetStep('email');setResetOtp('');setResetPassword('');setResetConfirm('');}else setMode(mode === 'signin' ? 'signup' : 'signin');setMessage('');}} className="w-full text-sm text-amber-800">{authView === 'forgot' ? 'Sign in कडे परत जा' : mode === 'signin' ? 'नवीन खाते तयार करा' : 'आधीच खाते आहे? Sign in'}</button>
       </form>
     </div>
   );
