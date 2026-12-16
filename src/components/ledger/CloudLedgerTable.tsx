@@ -9,6 +9,7 @@ import { listCloudPrograms } from '../../services/cloudProgramService';
 import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../../services/cloudSettingsService';
 import { cancelLedgerTransaction, getActiveMandalContext, LedgerRow, listLedgerTransactions, reviewExpense, toExpenseTransaction, toIncomeTransaction } from '../../services/supabaseLedgerService';
 import { canShareOfficialReceipt } from '../../utils/receiptShare';
+import { usePinVerification } from '../../contexts/PinVerificationContext';
 
 type Kind = 'INCOME' | 'EXPENSE';
 interface Props { kind: Kind; onRefresh?: () => void; }
@@ -31,6 +32,7 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
   const [shareRow,setShareRow]=useState<LedgerRow|null>(null);
   const [cancelReason,setCancelReason]=useState('');
   const [actionBusy,setActionBusy]=useState(false);
+  const {requirePin}=usePinVerification();
 
   const load=useCallback(async()=>{
     setLoading(true);setError('');
@@ -52,6 +54,8 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
   }),[rows,search,category,payment,scope,programId,sortField,sortAsc,kind]);
 
   const performReview=async(row:LedgerRow,decision:'APPROVED'|'REJECTED')=>{
+    const pinOk=await requirePin({actionLabel:decision==='APPROVED'?'प्रलंबित खर्च मंजूर करा':'प्रलंबित खर्च नामंजूर करा'});
+    if(!pinOk)return;
     setActionBusy(true);setError('');
     try{await reviewExpense(row.id,decision);await load();onRefresh?.();}
     catch(e){setError(e instanceof Error?e.message:'मंजुरी प्रक्रिया पूर्ण झाली नाही.');}
@@ -60,6 +64,8 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
   const performCancel=async()=>{
     if(!cancelRow)return;
     if(!cancelReason.trim()){setError('रद्दीकरण कारण आवश्यक आहे.');return;}
+    const pinOk=await requirePin({actionLabel:'व्यवहार रद्द करा'});
+    if(!pinOk)return;
     setActionBusy(true);setError('');
     try{await cancelLedgerTransaction(cancelRow.id,cancelReason.trim());setCancelRow(null);setCancelReason('');await load();onRefresh?.();}
     catch(e){setError(e instanceof Error?e.message:'नोंद रद्द करता आली नाही.');}

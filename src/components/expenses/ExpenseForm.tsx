@@ -6,6 +6,7 @@ import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../../services/cloudSe
 import { createExpenseForCurrentUser, LedgerRow, updateLedgerTransaction } from '../../services/supabaseLedgerService';
 import { ReceiptShareModal } from '../ledger/ReceiptShareModal';
 import { canShareOfficialReceipt } from '../../utils/receiptShare';
+import { usePinVerification } from '../../contexts/PinVerificationContext';
 
 interface Props { onSuccess?: () => void; editTransaction?: ExpenseTransaction; onCancelEdit?: () => void; defaultDate?: string; }
 const categories = ['पूजा साहित्य','प्रसाद/भोजन','मंडप/सजावट','ध्वनी व्यवस्था','प्रवास','वीज/पाणी','छपाई','देणगी वितरण','इतर खर्च'];
@@ -28,6 +29,7 @@ export const ExpenseForm: React.FC<Props> = ({ onSuccess, editTransaction, onCan
   const [saving,setSaving]=useState(false);
   const [lastSavedRow,setLastSavedRow]=useState<LedgerRow|null>(null);
   const [shareModalOpen,setShareModalOpen]=useState(false);
+  const {requirePin}=usePinVerification();
 
   useEffect(()=>{let active=true;
     Promise.all([listCloudPrograms(),getCloudSettings().catch(()=>CLOUD_DEFAULT_SETTINGS)]).then(([p,s])=>{
@@ -45,6 +47,8 @@ export const ExpenseForm: React.FC<Props> = ({ onSuccess, editTransaction, onCan
     if(!Number.isFinite(Number(amount))||Number(amount)<=0)next.push('रक्कम शून्य किंवा नकारात्मक असू शकत नाही.');
     if(scope==='PROGRAM'&&!programId)next.push('कार्यक्रम निवडा.');
     if(next.length){setErrors(next);return;}
+    const pinOk=await requirePin({actionLabel:editTransaction?'खर्च नोंद अद्यतनित करा':'खर्च नोंद सादर करा'});
+    if(!pinOk)return;
     setSaving(true);setErrors([]);setLastSavedRow(null);
     try{
       const payload={date,category,description,amount:Number(amount),paymentMode,scope,programId:scope==='PROGRAM'?programId:undefined,notes:notes||undefined,vendor:vendor||undefined,voucherNumber:voucherNumber||undefined,documentRef:documentRef||undefined};

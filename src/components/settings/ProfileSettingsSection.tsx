@@ -6,8 +6,10 @@ import {
   requestProfileEmailChange,
   updateProfileIdentity,
 } from '../../services/cloudProfileService';
+import { usePinVerification } from '../../contexts/PinVerificationContext';
 
 type SectionNotice = { type: 'ok' | 'err'; text: string } | null;
+type ProfileSubtabKey = 'identity' | 'email' | 'password';
 
 interface ProfileSettingsSectionProps {
   isOpen: boolean;
@@ -15,6 +17,7 @@ interface ProfileSettingsSectionProps {
 }
 
 export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({ isOpen, onToggle }) => {
+  const [activeSubtab, setActiveSubtab] = useState<ProfileSubtabKey | null>(null);
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<'admin' | 'member' | null>(null);
   const [currentEmail, setCurrentEmail] = useState('');
@@ -37,6 +40,7 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({ 
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [passwordNotice, setPasswordNotice] = useState<SectionNotice>(null);
+  const { requirePin } = usePinVerification();
 
   useEffect(() => {
     let active = true;
@@ -64,10 +68,20 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({ 
     };
   }, []);
 
+  useEffect(() => {
+    if (!isOpen) setActiveSubtab(null);
+  }, [isOpen]);
+
+  const toggleSubtab = (key: ProfileSubtabKey) => {
+    setActiveSubtab((prev) => (prev === key ? null : key));
+  };
+
   const handleIdentitySave = async (e: FormEvent) => {
     e.preventDefault();
-    setIdentityBusy(true);
     setIdentityNotice(null);
+    const pinOk = await requirePin({ actionLabel: 'प्रोफाइल नाव व मोबाईल बदला' });
+    if (!pinOk) return;
+    setIdentityBusy(true);
     try {
       const updated = await updateProfileIdentity({ fullName, phone });
       setFullName(updated.fullName);
@@ -88,8 +102,10 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({ 
 
   const handleEmailChange = async (e: FormEvent) => {
     e.preventDefault();
-    setEmailBusy(true);
     setEmailNotice(null);
+    const pinOk = await requirePin({ actionLabel: 'लॉगिन ईमेल बदला' });
+    if (!pinOk) return;
+    setEmailBusy(true);
     try {
       const res = await requestProfileEmailChange(newEmail);
       setCurrentEmail(res.email);
@@ -111,8 +127,10 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({ 
 
   const handlePasswordChange = async (e: FormEvent) => {
     e.preventDefault();
-    setPasswordBusy(true);
     setPasswordNotice(null);
+    const pinOk = await requirePin({ actionLabel: 'लॉगिन पासवर्ड बदला' });
+    if (!pinOk) return;
+    setPasswordBusy(true);
     try {
       await changeProfilePassword({
         currentPassword,
@@ -190,171 +208,225 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({ 
       </button>
 
       {isOpen && (
-        <div id="profile-edit-panel" className="px-6 pb-6 pt-4 border-t space-y-6">
+        <div id="profile-edit-panel" className="px-6 pb-6 pt-4 border-t space-y-3">
           {loading ? (
-        <p className="text-sm text-gray-500">प्रोफाइल माहिती लोड होत आहे…</p>
-      ) : (
-        <div className="space-y-6">
-          {/* 1. Name & Mobile */}
-          <form onSubmit={handleIdentitySave} className="space-y-4">
-            <h4 className="text-sm font-semibold text-gray-800">वैयक्तिक माहिती (नाव व मोबाईल)</h4>
-            {renderNotice(identityNotice)}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="profile-full-name" className="block text-sm font-medium text-gray-700 mb-1">
-                  पूर्ण नाव *
-                </label>
-                <input
-                  id="profile-full-name"
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="आपले पूर्ण नाव"
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label htmlFor="profile-phone" className="block text-sm font-medium text-gray-700 mb-1">
-                  मोबाईल क्रमांक (ऐच्छिक)
-                </label>
-                <input
-                  id="profile-phone"
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="उदा. 9876543210 किंवा +919876543210"
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                />
-                <p className="mt-1 text-xs text-gray-500">
-                  १०-अंकी भारतीय (6–9) किंवा E.164 क्रमांक. Auth user_metadata मध्ये सुरक्षित जतन होतो.
-                </p>
-              </div>
-            </div>
-            <button
-              type="submit"
-              disabled={identityBusy}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-forest text-white rounded-lg hover:bg-amber-800 text-sm font-medium transition disabled:opacity-50"
-            >
-              <Save className="w-4 h-4" />
-              <span>{identityBusy ? 'जतन होत आहे…' : 'नाव व मोबाईल जतन करा'}</span>
-            </button>
-          </form>
-
-          {/* 2. Email Change */}
-          <form onSubmit={handleEmailChange} className="space-y-4 pt-5 border-t">
-            <h4 className="text-sm font-semibold text-gray-800 flex items-center gap-2">
-              <Mail className="w-4 h-4 text-gray-600" />
-              <span>ईमेल बदला</span>
-            </h4>
-            {renderNotice(emailNotice)}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="profile-current-email" className="block text-sm font-medium text-gray-700 mb-1">
-                  सध्याचा ईमेल
-                </label>
-                <input
-                  id="profile-current-email"
-                  type="email"
-                  readOnly
-                  value={currentEmail}
-                  className="w-full border rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-600"
-                />
-                {pendingEmail && pendingEmail !== currentEmail && (
-                  <p className="mt-1 text-xs text-amber-800">
-                    प्रलंबित ईमेल पडताळणी: {pendingEmail}
-                  </p>
+            <p className="text-sm text-gray-500">प्रोफाइल माहिती लोड होत आहे…</p>
+          ) : (
+            <div className="space-y-3">
+              {/* Subtab 1: Name & Mobile */}
+              <div className="rounded-lg border bg-gray-50/40 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleSubtab('identity')}
+                  aria-expanded={activeSubtab === 'identity'}
+                  aria-controls="profile-subtab-identity"
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50 transition"
+                >
+                  <span className="text-sm font-semibold text-gray-800 flex items-center gap-2">
+                    <User className="w-4 h-4 text-forest shrink-0" />
+                    <span>वैयक्तिक माहिती (नाव व मोबाईल)</span>
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-gray-500 shrink-0 transition-transform duration-200 ${
+                      activeSubtab === 'identity' ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {activeSubtab === 'identity' && (
+                  <form id="profile-subtab-identity" onSubmit={handleIdentitySave} className="space-y-4 border-t bg-white p-4">
+                    {renderNotice(identityNotice)}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label htmlFor="profile-full-name" className="block text-sm font-medium text-gray-700 mb-1">
+                          पूर्ण नाव *
+                        </label>
+                        <input
+                          id="profile-full-name"
+                          type="text"
+                          required
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          placeholder="आपले पूर्ण नाव"
+                          className="w-full border rounded-lg px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="profile-phone" className="block text-sm font-medium text-gray-700 mb-1">
+                          मोबाईल क्रमांक (ऐच्छिक)
+                        </label>
+                        <input
+                          id="profile-phone"
+                          type="tel"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="उदा. 9876543210 किंवा +919876543210"
+                          className="w-full border rounded-lg px-3 py-2 text-sm"
+                        />
+                        <p className="mt-1 text-xs text-gray-500">
+                          १०-अंकी भारतीय (6–9) किंवा E.164 क्रमांक. Auth user_metadata मध्ये सुरक्षित जतन होतो.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={identityBusy}
+                      className="inline-flex items-center gap-2 px-4 py-2 bg-forest text-white rounded-lg hover:bg-amber-800 text-sm font-medium transition disabled:opacity-50"
+                    >
+                      <Save className="w-4 h-4" />
+                      <span>{identityBusy ? 'जतन होत आहे…' : 'नाव व मोबाईल जतन करा'}</span>
+                    </button>
+                  </form>
                 )}
               </div>
-              <div>
-                <label htmlFor="profile-new-email" className="block text-sm font-medium text-gray-700 mb-1">
-                  नवीन ईमेल पत्ता *
-                </label>
-                <input
-                  id="profile-new-email"
-                  type="email"
-                  required
-                  value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
-                  placeholder="new-email@example.com"
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                />
-              </div>
-            </div>
-            <button
-              type="submit"
-              disabled={emailBusy}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-amber-700 text-white rounded-lg hover:bg-amber-800 text-sm font-medium transition disabled:opacity-50"
-            >
-              <Mail className="w-4 h-4" />
-              <span>{emailBusy ? 'पाठवत आहे…' : 'ईमेल बदल विनंती पाठवा'}</span>
-            </button>
-          </form>
 
-          {/* 3. Password Change */}
-          <form onSubmit={handlePasswordChange} className="space-y-4 pt-5 border-t">
-            <h4 className="text-sm font-semibold text-gray-800 flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-gray-600" />
-              <span>पासवर्ड बदला</span>
-            </h4>
-            {renderNotice(passwordNotice)}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label htmlFor="profile-current-password" className="block text-sm font-medium text-gray-700 mb-1">
-                  सध्याचा पासवर्ड *
-                </label>
-                <input
-                  id="profile-current-password"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                />
+              {/* Subtab 2: Email Change */}
+              <div className="rounded-lg border bg-gray-50/40 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleSubtab('email')}
+                  aria-expanded={activeSubtab === 'email'}
+                  aria-controls="profile-subtab-email"
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50 transition"
+                >
+                  <span className="text-sm font-semibold text-gray-800 flex items-center gap-2">
+                    <Mail className="w-4 h-4 text-gray-600 shrink-0" />
+                    <span>ईमेल बदला</span>
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-gray-500 shrink-0 transition-transform duration-200 ${
+                      activeSubtab === 'email' ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {activeSubtab === 'email' && (
+                  <form id="profile-subtab-email" onSubmit={handleEmailChange} className="space-y-4 border-t bg-white p-4">
+                    {renderNotice(emailNotice)}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label htmlFor="profile-current-email" className="block text-sm font-medium text-gray-700 mb-1">
+                          सध्याचा ईमेल
+                        </label>
+                        <input
+                          id="profile-current-email"
+                          type="email"
+                          readOnly
+                          value={currentEmail}
+                          className="w-full border rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-600"
+                        />
+                        {pendingEmail && pendingEmail !== currentEmail && (
+                          <p className="mt-1 text-xs text-amber-800">
+                            प्रलंबित ईमेल पडताळणी: {pendingEmail}
+                          </p>
+                        )}
+                      </div>
+                      <div>
+                        <label htmlFor="profile-new-email" className="block text-sm font-medium text-gray-700 mb-1">
+                          नवीन ईमेल पत्ता *
+                        </label>
+                        <input
+                          id="profile-new-email"
+                          type="email"
+                          required
+                          value={newEmail}
+                          onChange={(e) => setNewEmail(e.target.value)}
+                          placeholder="new-email@example.com"
+                          className="w-full border rounded-lg px-3 py-2 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={emailBusy}
+                      className="inline-flex items-center gap-2 px-4 py-2 bg-amber-700 text-white rounded-lg hover:bg-amber-800 text-sm font-medium transition disabled:opacity-50"
+                    >
+                      <Mail className="w-4 h-4" />
+                      <span>{emailBusy ? 'पाठवत आहे…' : 'ईमेल बदल विनंती पाठवा'}</span>
+                    </button>
+                  </form>
+                )}
               </div>
-              <div>
-                <label htmlFor="profile-new-password" className="block text-sm font-medium text-gray-700 mb-1">
-                  नवीन पासवर्ड *
-                </label>
-                <input
-                  id="profile-new-password"
-                  type="password"
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label htmlFor="profile-confirm-password" className="block text-sm font-medium text-gray-700 mb-1">
-                  पासवर्ड पुष्टी करा *
-                </label>
-                <input
-                  id="profile-confirm-password"
-                  type="password"
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                />
+
+              {/* Subtab 3: Password Change */}
+              <div className="rounded-lg border bg-gray-50/40 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleSubtab('password')}
+                  aria-expanded={activeSubtab === 'password'}
+                  aria-controls="profile-subtab-password"
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50 transition"
+                >
+                  <span className="text-sm font-semibold text-gray-800 flex items-center gap-2">
+                    <KeyRound className="w-4 h-4 text-gray-600 shrink-0" />
+                    <span>पासवर्ड बदला</span>
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-gray-500 shrink-0 transition-transform duration-200 ${
+                      activeSubtab === 'password' ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {activeSubtab === 'password' && (
+                  <form id="profile-subtab-password" onSubmit={handlePasswordChange} className="space-y-4 border-t bg-white p-4">
+                    {renderNotice(passwordNotice)}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label htmlFor="profile-current-password" className="block text-sm font-medium text-gray-700 mb-1">
+                          सध्याचा पासवर्ड *
+                        </label>
+                        <input
+                          id="profile-current-password"
+                          type="password"
+                          required
+                          autoComplete="current-password"
+                          value={currentPassword}
+                          onChange={(e) => setCurrentPassword(e.target.value)}
+                          className="w-full border rounded-lg px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="profile-new-password" className="block text-sm font-medium text-gray-700 mb-1">
+                          नवीन पासवर्ड *
+                        </label>
+                        <input
+                          id="profile-new-password"
+                          type="password"
+                          required
+                          minLength={8}
+                          autoComplete="new-password"
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          className="w-full border rounded-lg px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="profile-confirm-password" className="block text-sm font-medium text-gray-700 mb-1">
+                          पासवर्ड पुष्टी करा *
+                        </label>
+                        <input
+                          id="profile-confirm-password"
+                          type="password"
+                          required
+                          minLength={8}
+                          autoComplete="new-password"
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          className="w-full border rounded-lg px-3 py-2 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={passwordBusy}
+                      className="inline-flex items-center gap-2 px-4 py-2 bg-forest text-white rounded-lg hover:bg-amber-800 text-sm font-medium transition disabled:opacity-50"
+                    >
+                      <KeyRound className="w-4 h-4" />
+                      <span>{passwordBusy ? 'बदलत आहे…' : 'पासवर्ड बदला'}</span>
+                    </button>
+                  </form>
+                )}
               </div>
             </div>
-            <button
-              type="submit"
-              disabled={passwordBusy}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-forest text-white rounded-lg hover:bg-amber-800 text-sm font-medium transition disabled:opacity-50"
-            >
-              <KeyRound className="w-4 h-4" />
-              <span>{passwordBusy ? 'बदलत आहे…' : 'पासवर्ड बदला'}</span>
-            </button>
-          </form>
-        </div>
-      )}
+          )}
         </div>
       )}
     </section>

@@ -6,6 +6,7 @@ import { listCloudMembers, createCloudMember, updateCloudMember } from '../servi
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { createCloudInvitation, listCloudInvitations, revokeCloudInvitation, type CloudInvitation } from '../services/cloudInvitationService';
 import { listCloudAccessMembers, setCloudAccessMemberStatus, listCloudAdminApprovals, getCurrentAdminUserId, promoteInitialCoAdmin, requestAdminPromotion, requestAdminRemoval, approveAdminRoleChange, rejectAdminRoleChange, type CloudAccessMember, type CloudAdminApproval } from '../services/cloudMembershipService';
+import { usePinVerification } from '../contexts/PinVerificationContext';
 
 const ROLE_OPTIONS = [
   'सदस्य',
@@ -37,6 +38,7 @@ const Members: React.FC = () => {
   const [adminApprovals, setAdminApprovals] = useState<CloudAdminApproval[]>([]);
   const [currentUserId, setCurrentUserId] = useState('');
   const [roleBusyId, setRoleBusyId] = useState<string | null>(null);
+  const { requirePin } = usePinVerification();
 
   const [form, setForm] = useState({
     name: '',
@@ -77,6 +79,8 @@ const Members: React.FC = () => {
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
+    const pinOk = await requirePin({ actionLabel: 'नवीन सदस्य आमंत्रण तयार करा' });
+    if (!pinOk) return;
     setInviteBusy(true); setInviteMessage(''); setInviteLink('');
     try {
       const result = await createCloudInvitation(inviteEmail);
@@ -97,6 +101,10 @@ const Members: React.FC = () => {
       setInviteMessage('प्रवेश बंद करण्यासाठी कारण आवश्यक आहे.');
       return;
     }
+    const pinOk = await requirePin({
+      actionLabel: active ? 'सदस्याचा अॅप प्रवेश सुरू करा' : 'सदस्याचा अॅप प्रवेश बंद करा',
+    });
+    if (!pinOk) return;
     try {
       await setCloudAccessMemberStatus(member.user_id, active, reason ?? undefined);
       setAccessMembers(await listCloudAccessMembers());
@@ -116,6 +124,10 @@ const Members: React.FC = () => {
     if (!member.is_active || member.role !== 'member') return;
     const activeAdminCount = accessMembers.filter(row => row.is_active && row.role === 'admin').length;
     const reason = window.prompt('प्रशासक पदोन्नतीचे कारण (ऐच्छिक):') ?? '';
+    const pinOk = await requirePin({
+      actionLabel: activeAdminCount === 1 ? 'सह-Admin नियुक्त करा' : 'Admin पदोन्नती विनंती पाठवा',
+    });
+    if (!pinOk) return;
     setRoleBusyId(member.user_id);
     try {
       if (activeAdminCount === 1) {
@@ -135,6 +147,8 @@ const Members: React.FC = () => {
     const reason = window.prompt('या Admin ची भूमिका सदस्य म्हणून बदलण्याचे कारण लिहा:');
     if (reason === null) return;
     if (!reason.trim()) { setInviteMessage('Admin भूमिका बदलण्यासाठी कारण आवश्यक आहे.'); return; }
+    const pinOk = await requirePin({ actionLabel: 'Admin भूमिका बदल विनंती पाठवा' });
+    if (!pinOk) return;
     setRoleBusyId(member.user_id);
     try {
       await requestAdminRemoval(member.user_id, reason.trim());
@@ -150,6 +164,10 @@ const Members: React.FC = () => {
     const rejectionReason = approve ? undefined : window.prompt('विनंती नाकारण्याचे कारण लिहा:');
     if (!approve && rejectionReason === null) return;
     if (!approve && !rejectionReason?.trim()) { setInviteMessage('नकाराचे कारण आवश्यक आहे.'); return; }
+    const pinOk = await requirePin({
+      actionLabel: approve ? 'Admin भूमिका बदलास मंजुरी द्या' : 'Admin भूमिका बदल विनंती नाकारा',
+    });
+    if (!pinOk) return;
     setRoleBusyId(approval.id);
     try {
       if (approve) await approveAdminRoleChange(approval.id, approval.action_type);
@@ -162,6 +180,8 @@ const Members: React.FC = () => {
   };
 
   const handleRevokeInvite = async (id: string) => {
+    const pinOk = await requirePin({ actionLabel: 'सदस्य आमंत्रण रद्द करा' });
+    if (!pinOk) return;
     try {
       await revokeCloudInvitation(id);
       setInvitations(await listCloudInvitations());
@@ -227,6 +247,10 @@ const Members: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) { setErrors(['सभासदाचे नाव आवश्यक आहे.']); return; }
+    const pinOk = await requirePin({
+      actionLabel: editingMember ? 'सभासद माहिती अद्यतनित करा' : 'नवीन सभासद जोडा',
+    });
+    if (!pinOk) return;
     try {
       const res = editingMember
         ? await updateCloudMember(editingMember.id, form)
@@ -247,6 +271,10 @@ const Members: React.FC = () => {
   };
 
   const handleToggleStatus = async (member: Member) => {
+    const pinOk = await requirePin({
+      actionLabel: member.active ? 'सभासद निष्क्रिय करा' : 'सभासद सक्रिय करा',
+    });
+    if (!pinOk) return;
     try {
       const res = await updateCloudMember(member.id, { active: !member.active });
       setNotice({ type: 'ok', text: `${res.name} यांची स्थिती "${res.active ? 'सक्रिय' : 'निष्क्रिय'}" केली गेली.` });

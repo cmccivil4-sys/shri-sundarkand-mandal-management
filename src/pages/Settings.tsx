@@ -20,6 +20,7 @@ import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { clearAllAppData } from '../services/clearDataService';
 import { ProfileSettingsSection } from '../components/settings/ProfileSettingsSection';
 import AdminPinPreflight from '../components/AdminPinPreflight';
+import { usePinVerification } from '../contexts/PinVerificationContext';
 
 type SettingsSectionKey = 'profile' | 'admin' | 'mandal' | 'reset';
 
@@ -29,16 +30,21 @@ const Settings: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [errors, setErrors] = useState<string[]>([]);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const { requirePin } = usePinVerification();
 
-  const [openSections, setOpenSections] = useState<Record<SettingsSectionKey, boolean>>({
-    profile: false,
-    admin: false,
-    mandal: false,
-    reset: false,
-  });
+  const [activeSection, setActiveSection] = useState<SettingsSectionKey | null>(null);
+  const [activeResetSubtab, setActiveResetSubtab] = useState<'pin' | 'cache' | null>(null);
 
   const toggleSection = (key: SettingsSectionKey) => {
-    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+    setActiveSection((prev) => {
+      const next = prev === key ? null : key;
+      if (next !== 'reset') setActiveResetSubtab(null);
+      return next;
+    });
+  };
+
+  const toggleResetSubtab = (subtab: 'pin' | 'cache') => {
+    setActiveResetSubtab((prev) => (prev === subtab ? null : subtab));
   };
 
   // Option A Settings + Local Browser Cache Reset state
@@ -82,6 +88,8 @@ const Settings: React.FC = () => {
     e.preventDefault();
     if (!isAdmin) return;
     setSavedMsg(null);
+    const pinOk = await requirePin({ actionLabel: 'मंडळ व अहवाल सेटिंग्ज जतन करा' });
+    if (!pinOk) return;
     try {
       const res = await saveCloudSettings(form);
       setErrors([]);
@@ -94,6 +102,8 @@ const Settings: React.FC = () => {
 
   const handleResetDefaults = async () => {
     if (!isAdmin) return;
+    const pinOk = await requirePin({ actionLabel: 'डीफॉल्ट मंडळ सेटिंग्ज पुनर्संचयित करा' });
+    if (!pinOk) return;
     const defaults = {
       ...CLOUD_DEFAULT_SETTINGS,
       mandalName: form.mandalName,
@@ -116,6 +126,8 @@ const Settings: React.FC = () => {
   const handleFactoryReset = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canRunFactoryReset) return;
+    const pinOk = await requirePin({ actionLabel: 'सेटिंग्ज व स्थानिक कॅशे रीसेट करा' });
+    if (!pinOk) return;
     setResetBusy(true);
     setResetNotice(null);
     try {
@@ -161,7 +173,7 @@ const Settings: React.FC = () => {
 
       {/* Section 1: Profile Edit (Admin & Member) */}
       <ProfileSettingsSection
-        isOpen={openSections.profile}
+        isOpen={activeSection === 'profile'}
         onToggle={() => toggleSection('profile')}
       />
 
@@ -171,7 +183,7 @@ const Settings: React.FC = () => {
           <button
             type="button"
             onClick={() => toggleSection('admin')}
-            aria-expanded={openSections.admin}
+            aria-expanded={activeSection === 'admin'}
             aria-controls="admin-data-management-panel"
             className="w-full flex items-center justify-between gap-4 p-5 text-left hover:bg-gray-50 transition"
           >
@@ -186,12 +198,12 @@ const Settings: React.FC = () => {
             </div>
             <ChevronDown
               className={`w-5 h-5 text-gray-500 shrink-0 transition-transform duration-200 ${
-                openSections.admin ? 'rotate-180' : ''
+                activeSection === 'admin' ? 'rotate-180' : ''
               }`}
             />
           </button>
 
-          {openSections.admin && (
+          {activeSection === 'admin' && (
             <div id="admin-data-management-panel" className="px-6 pb-6 pt-4 border-t space-y-3">
               <div className="flex flex-wrap gap-3">
                 <Link
@@ -229,7 +241,7 @@ const Settings: React.FC = () => {
         <button
           type="button"
           onClick={() => toggleSection('mandal')}
-          aria-expanded={openSections.mandal}
+          aria-expanded={activeSection === 'mandal'}
           aria-controls="mandal-report-settings-panel"
           className="w-full flex items-center justify-between gap-4 p-5 text-left hover:bg-gray-50 transition"
         >
@@ -244,12 +256,12 @@ const Settings: React.FC = () => {
           </div>
           <ChevronDown
             className={`w-5 h-5 text-gray-500 shrink-0 transition-transform duration-200 ${
-              openSections.mandal ? 'rotate-180' : ''
+              activeSection === 'mandal' ? 'rotate-180' : ''
             }`}
           />
         </button>
 
-        {openSections.mandal && (
+        {activeSection === 'mandal' && (
           <form id="mandal-report-settings-panel" onSubmit={handleSave} className="px-6 pb-6 pt-4 border-t space-y-5">
             {loading && <p className="text-sm text-gray-500">सेटिंग्ज लोड होत आहेत…</p>}
             {!isAdmin && (
@@ -397,7 +409,7 @@ const Settings: React.FC = () => {
           <button
             type="button"
             onClick={() => toggleSection('reset')}
-            aria-expanded={openSections.reset}
+            aria-expanded={activeSection === 'reset'}
             aria-controls="factory-reset-panel"
             className="w-full flex items-center justify-between gap-4 p-5 text-left hover:bg-amber-50/40 transition"
           >
@@ -412,78 +424,115 @@ const Settings: React.FC = () => {
             </div>
             <ChevronDown
               className={`w-5 h-5 text-gray-500 shrink-0 transition-transform duration-200 ${
-                openSections.reset ? 'rotate-180' : ''
+                activeSection === 'reset' ? 'rotate-180' : ''
               }`}
             />
           </button>
 
-          {openSections.reset && (
-            <div id="factory-reset-panel" className="px-6 pb-6 pt-4 border-t border-amber-100 space-y-5">
-              <AdminPinPreflight />
-
-              <div className="rounded-xl border border-amber-200 bg-white p-5 space-y-4">
-                <div>
-                  <h4 className="font-semibold text-gray-900">सेटिंग्ज व स्थानिक कॅशे रीसेट</h4>
-                  <p className="text-sm text-gray-600 mt-1">
-                    हा पर्याय फक्त <strong>मंडळ सेटिंग्ज डीफॉल्टवर</strong> (नाव, नोंदणी क्र., पत्ता, पेमेंट मोड, खाते प्रकार व अहवाल पर्याय) आणि{' '}
-                    <strong>स्थानिक ब्राउझर कॅशे</strong> साफ करतो. Supabase cloud मधील कोणतेही व्यवहार, कार्यक्रम, सभासद यादी किंवा Audit Log delete केले जात नाहीत.
-                  </p>
-                </div>
-
-                {resetNotice && (
-                  <div
-                    role={resetNotice.type === 'err' ? 'alert' : 'status'}
-                    className={`p-3 rounded-lg border text-sm flex items-start gap-2 ${
-                      resetNotice.type === 'ok'
-                        ? 'bg-green-50 border-green-200 text-green-800'
-                        : 'bg-red-50 border-red-200 text-red-800'
+          {activeSection === 'reset' && (
+            <div id="factory-reset-panel" className="px-6 pb-6 pt-4 border-t border-amber-100 space-y-3">
+              {/* Subtab 1: Admin Security PIN */}
+              <div className="rounded-lg border border-amber-200 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleResetSubtab('pin')}
+                  aria-expanded={activeResetSubtab === 'pin'}
+                  aria-controls="factory-reset-subtab-pin"
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left bg-amber-50/30 hover:bg-amber-50/60 transition"
+                >
+                  <span className="text-sm font-semibold text-gray-900">Factory Reset सुरक्षा PIN</span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-gray-500 shrink-0 transition-transform duration-200 ${
+                      activeResetSubtab === 'pin' ? 'rotate-180' : ''
                     }`}
-                  >
-                    {resetNotice.type === 'ok' ? (
-                      <CheckCircle className="w-4 h-4 mt-0.5 shrink-0 text-green-600" />
-                    ) : (
-                      <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-red-600" />
-                    )}
-                    <span>{resetNotice.text}</span>
+                  />
+                </button>
+                {activeResetSubtab === 'pin' && (
+                  <div id="factory-reset-subtab-pin" className="border-t border-amber-100 p-4 bg-white">
+                    <AdminPinPreflight />
                   </div>
                 )}
+              </div>
 
-                <form onSubmit={handleFactoryReset} className="space-y-4">
-                  <label className="flex items-start gap-2 text-sm text-gray-700">
-                    <input
-                      type="checkbox"
-                      checked={resetAck}
-                      onChange={(e) => setResetAck(e.target.checked)}
-                      className="mt-0.5"
-                    />
-                    <span>
-                      मला समजले आहे की हे फक्त मंडळ सेटिंग्ज आणि स्थानिक ब्राउझर कॅशे डीफॉल्टवर रीसेट करेल (cloud व्यवहार सुरक्षित राहतील).
-                    </span>
-                  </label>
+              {/* Subtab 2: Option A Settings & Local Cache Reset */}
+              <div className="rounded-lg border border-amber-200 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleResetSubtab('cache')}
+                  aria-expanded={activeResetSubtab === 'cache'}
+                  aria-controls="factory-reset-subtab-cache"
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left bg-amber-50/30 hover:bg-amber-50/60 transition"
+                >
+                  <span className="text-sm font-semibold text-gray-900">सेटिंग्ज व स्थानिक कॅशे रीसेट</span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-gray-500 shrink-0 transition-transform duration-200 ${
+                      activeResetSubtab === 'cache' ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {activeResetSubtab === 'cache' && (
+                  <div id="factory-reset-subtab-cache" className="border-t border-amber-100 bg-white p-5 space-y-4">
+                    <p className="text-sm text-gray-600">
+                      हा पर्याय फक्त <strong>मंडळ सेटिंग्ज डीफॉल्टवर</strong> (नाव, नोंदणी क्र., पत्ता, पेमेंट मोड, खाते प्रकार व अहवाल पर्याय) आणि{' '}
+                      <strong>स्थानिक ब्राउझर कॅशे</strong> साफ करतो. Supabase cloud मधील कोणतेही व्यवहार, कार्यक्रम, सभासद यादी किंवा Audit Log delete केले जात नाहीत.
+                    </p>
 
-                  <div>
-                    <label htmlFor="factory-reset-phrase" className="block text-sm font-medium text-gray-700 mb-1">
-                      पुष्टीसाठी खाली <code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-semibold">RESET</code> टाइप करा
-                    </label>
-                    <input
-                      id="factory-reset-phrase"
-                      type="text"
-                      value={resetPhrase}
-                      onChange={(e) => setResetPhrase(e.target.value)}
-                      placeholder="RESET"
-                      className="w-full max-w-xs border rounded-lg px-3 py-2 text-sm"
-                    />
+                    {resetNotice && (
+                      <div
+                        role={resetNotice.type === 'err' ? 'alert' : 'status'}
+                        className={`p-3 rounded-lg border text-sm flex items-start gap-2 ${
+                          resetNotice.type === 'ok'
+                            ? 'bg-green-50 border-green-200 text-green-800'
+                            : 'bg-red-50 border-red-200 text-red-800'
+                        }`}
+                      >
+                        {resetNotice.type === 'ok' ? (
+                          <CheckCircle className="w-4 h-4 mt-0.5 shrink-0 text-green-600" />
+                        ) : (
+                          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-red-600" />
+                        )}
+                        <span>{resetNotice.text}</span>
+                      </div>
+                    )}
+
+                    <form onSubmit={handleFactoryReset} className="space-y-4">
+                      <label className="flex items-start gap-2 text-sm text-gray-700">
+                        <input
+                          type="checkbox"
+                          checked={resetAck}
+                          onChange={(e) => setResetAck(e.target.checked)}
+                          className="mt-0.5"
+                        />
+                        <span>
+                          मला समजले आहे की हे फक्त मंडळ सेटिंग्ज आणि स्थानिक ब्राउझर कॅशे डीफॉल्टवर रीसेट करेल (cloud व्यवहार सुरक्षित राहतील).
+                        </span>
+                      </label>
+
+                      <div>
+                        <label htmlFor="factory-reset-phrase" className="block text-sm font-medium text-gray-700 mb-1">
+                          पुष्टीसाठी खाली <code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-semibold">RESET</code> टाइप करा
+                        </label>
+                        <input
+                          id="factory-reset-phrase"
+                          type="text"
+                          value={resetPhrase}
+                          onChange={(e) => setResetPhrase(e.target.value)}
+                          placeholder="RESET"
+                          className="w-full max-w-xs border rounded-lg px-3 py-2 text-sm"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={!canRunFactoryReset || resetBusy}
+                        className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 transition disabled:opacity-50"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                        <span>{resetBusy ? 'रीसेट होत आहे…' : 'सेटिंग्ज व स्थानिक कॅशे रीसेट करा'}</span>
+                      </button>
+                    </form>
                   </div>
-
-                  <button
-                    type="submit"
-                    disabled={!canRunFactoryReset || resetBusy}
-                    className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 transition disabled:opacity-50"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                    <span>{resetBusy ? 'रीसेट होत आहे…' : 'सेटिंग्ज व स्थानिक कॅशे रीसेट करा'}</span>
-                  </button>
-                </form>
+                )}
               </div>
             </div>
           )}

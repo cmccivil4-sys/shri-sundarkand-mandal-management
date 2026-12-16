@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Download, ShieldCheck, AlertTriangle, RefreshCw, CloudUpload, History } from 'lucide-react';
 import { createVerifiedCloudBackup, downloadCloudBackup, downloadVerifiedCloudBackup, listVerifiedCloudBackups } from '../services/cloudBackupService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
+import { usePinVerification } from '../contexts/PinVerificationContext';
 
 type BackupRun = { id: string; file_name: string; sha256: string; file_size_bytes: number; created_at: string; record_counts: Record<string, number> };
 const Backup: React.FC = () => {
@@ -13,6 +14,7 @@ const Backup: React.FC = () => {
   const [isAdmin, setIsAdmin] = useState(false);
   const [history, setHistory] = useState<BackupRun[]>([]);
   const [loading, setLoading] = useState(true);
+  const { requirePin } = usePinVerification();
 
   const refresh = async () => {
     try { const ctx = await getActiveMandalContext(); setIsAdmin(ctx.role === 'admin'); if(ctx.role === 'admin') setHistory(await listVerifiedCloudBackups() as BackupRun[]); }
@@ -28,6 +30,8 @@ const Backup: React.FC = () => {
     finally { setBusy(false); }
   };
   const cloudBackup = async () => {
+    const pinOk = await requirePin({ actionLabel: 'Verified Cloud Backup तयार करा' });
+    if (!pinOk) return;
     setBusy(true); setError(''); setMessage(''); setCounts(null);
     try {
       const result = await createVerifiedCloudBackup();

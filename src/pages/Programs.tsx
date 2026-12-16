@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Modal } from '../components/common/Modal';
 import { listCloudPrograms, createCloudProgram, updateCloudProgram, deleteCloudProgram } from '../services/cloudProgramService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
+import { usePinVerification } from '../contexts/PinVerificationContext';
 
 interface Program {
   id: string;
@@ -26,6 +27,7 @@ const Programs: React.FC = () => {
   const [error, setError] = useState<string>('');
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const { requirePin } = usePinVerification();
 
   const loadPrograms = async () => {
     try { setPrograms(await listCloudPrograms()); }
@@ -55,6 +57,10 @@ const Programs: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim() || !form.date) { setError('कार्यक्रमाचे नाव आणि तारीख आवश्यक आहे.'); return; }
+    const pinOk = await requirePin({
+      actionLabel: editingProgram ? 'कार्यक्रम माहिती अद्यतनित करा' : 'नवीन कार्यक्रम जोडा',
+    });
+    if (!pinOk) return;
     try {
       if (editingProgram) await updateCloudProgram(editingProgram.id, form);
       else await createCloudProgram(form);
@@ -64,6 +70,8 @@ const Programs: React.FC = () => {
 
   const handleDelete = async () => {
     if (!pendingDeleteId) return;
+    const pinOk = await requirePin({ actionLabel: 'कार्यक्रम हटवा' });
+    if (!pinOk) return;
     try {
       await deleteCloudProgram(pendingDeleteId); setPendingDeleteId(null);
       setNotice({ type: 'ok', text: 'कार्यक्रम यशस्वीरीत्या हटवला.' }); await loadPrograms();

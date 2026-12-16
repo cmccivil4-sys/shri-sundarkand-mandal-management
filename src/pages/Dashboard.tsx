@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { CalendarDays, Wallet, RefreshCw, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
 import { loadCloudFinancialSnapshot, buildCloudMonthSummary, buildCloudLifetimeSummary, type CloudFinancialSnapshot, type CloudScopedSummary } from '../services/cloudReportingService';
 import { getMonthKey } from '../utils/date';
+import { useMandalRole } from '../hooks/useMandalRole';
 
 const money = (value: number, symbol = '₹') => `${symbol}${value.toLocaleString('mr-IN', { maximumFractionDigits: 2 })}`;
 const monthTitle = (key: string) => {
@@ -36,6 +37,7 @@ const Dashboard: React.FC = () => {
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState('');
   const [view,setView] = useState<'month'|'all'>('month');
+  const { role } = useMandalRole();
   const currentMonth = useMemo(()=>getMonthKey(new Date()),[]);
   const load = async () => {
     setLoading(true); setError('');
@@ -62,7 +64,7 @@ const Dashboard: React.FC = () => {
       <section className="rounded-xl border bg-white p-4"><h3 className="mb-3 font-semibold">मंजुरी स्थिती</h3><div className="grid grid-cols-3 gap-2 text-center"><div className="rounded bg-amber-50 p-3"><p className="text-xl font-bold text-amber-700">{shown.pendingCount}</p><p className="text-xs text-gray-600">प्रलंबित</p></div><div className="rounded bg-green-50 p-3"><p className="text-xl font-bold text-green-700">{shown.activeCount}</p><p className="text-xs text-gray-600">मंजूर / सक्रिय</p></div><div className="rounded bg-red-50 p-3"><p className="text-xl font-bold text-red-700">{shown.rejectedCount}</p><p className="text-xs text-gray-600">नामंजूर</p></div></div><p className="mt-3 text-xs text-gray-500">फक्त मंजूर व रद्द न केलेले व्यवहार आर्थिक एकूण रकमेत समाविष्ट आहेत.</p></section>
       <section className="rounded-xl border bg-white p-4"><div className="mb-3 flex items-center justify-between"><h3 className="font-semibold">कार्यक्रम</h3><Link to="/programs" className="text-sm text-blue-700">सर्व पहा</Link></div>{snapshot.programs.length===0?<p className="text-sm text-gray-500">कार्यक्रम उपलब्ध नाहीत.</p>:snapshot.programs.slice(0,6).map(p=><div key={p.id} className="flex justify-between border-b py-2 text-sm"><span>{p.name}</span><span className="text-gray-500">{p.status==='COMPLETED'?'पूर्ण':p.status==='ONGOING'?'चालू':'नियोजित'}</span></div>)}</section>
     </div>
-    <section className="rounded-xl border bg-white p-4"><div className="mb-3 flex items-center justify-between"><h3 className="font-semibold">अलीकडील व्यवहार</h3><Link to="/reports" className="text-sm text-blue-700">अहवाल पहा</Link></div>{recent.length===0?<p className="text-sm text-gray-500">व्यवहार उपलब्ध नाहीत.</p>:<div className="overflow-x-auto"><table className="min-w-full text-sm"><thead className="bg-gray-50"><tr><th className="p-2 text-left">तारीख</th><th className="p-2 text-left">प्रकार</th><th className="p-2 text-left">वर्णन</th><th className="p-2 text-right">रक्कम</th><th className="p-2 text-left">स्थिती</th></tr></thead><tbody>{recent.map(tx=><tr key={tx.id} className="border-t"><td className="p-2">{tx.date}</td><td className="p-2">{tx.txType==='INCOME'?'जमा':'खर्च'}</td><td className="p-2">{tx.description}</td><td className="p-2 text-right">{money(tx.amount,snapshot.settings.currencySymbol)}</td><td className="p-2">{tx.approvalStatus==='APPROVED'?'मंजूर':tx.approvalStatus==='PENDING'?'प्रलंबित':'नामंजूर'}</td></tr>)}</tbody></table></div>}</section>
+    <section className="rounded-xl border bg-white p-4"><div className="mb-3 flex items-center justify-between"><h3 className="font-semibold">अलीकडील व्यवहार</h3>{role==='admin'&&<Link to="/reports" className="text-sm text-blue-700">अहवाल पहा</Link>}</div>{recent.length===0?<p className="text-sm text-gray-500">व्यवहार उपलब्ध नाहीत.</p>:<div className="overflow-x-auto"><table className="min-w-full text-sm"><thead className="bg-gray-50"><tr><th className="p-2 text-left">तारीख</th><th className="p-2 text-left">प्रकार</th><th className="p-2 text-left">वर्णन</th><th className="p-2 text-right">रक्कम</th><th className="p-2 text-left">स्थिती</th></tr></thead><tbody>{recent.map(tx=><tr key={tx.id} className="border-t"><td className="p-2">{tx.date}</td><td className="p-2">{tx.txType==='INCOME'?'जमा':'खर्च'}</td><td className="p-2">{tx.description}</td><td className="p-2 text-right">{money(tx.amount,snapshot.settings.currencySymbol)}</td><td className="p-2">{tx.approvalStatus==='APPROVED'?'मंजूर':tx.approvalStatus==='PENDING'?'प्रलंबित':'नामंजूर'}</td></tr>)}</tbody></table></div>}</section>
   </div>;
 };
 export default Dashboard;
