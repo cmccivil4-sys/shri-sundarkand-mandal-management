@@ -158,19 +158,34 @@ Deno.serve(async (req: Request) => {
 
     const { error: deleteError } = await admin.auth.admin.deleteUser(targetUserId);
     if (deleteError) {
-      await admin.from("admin_audit_log").update({
+      await admin.from("admin_audit_log").insert({
+        mandal_id: mandalId,
+        actor_user_id: actorId,
+        target_user_id: targetUserId,
+        actor_email: authData.user.email ?? null,
+        target_email: targetEmail,
         action: "USER_ACCOUNT_DELETE_FAILED",
         details: { previous_role: targetMembership?.role ?? "user", error: deleteError.message },
-      }).eq("id", audit.id);
+      });
       return json({ error: deleteError.message || "Could not remove the account." }, 500);
     }
 
-    await admin.from("admin_audit_log").update({
+    // Audit records are append-only: record completion as a new event, never update history.
+    const { error: completionAuditError } = await admin.from("admin_audit_log").insert({
+      mandal_id: mandalId,
+      actor_user_id: actorId,
+      target_user_id: null,
+      actor_email: authData.user.email ?? null,
+      target_email: targetEmail,
       action: "USER_ACCOUNT_DELETED",
-      details: { previous_role: targetMembership?.role ?? "user" },
-    }).eq("id", audit.id);
+      details: { target_user_id: targetUserId, previous_role: targetMembership?.role ?? "user" },
+    });
 
-    return json({ success: true, deletedUserId: targetUserId });
+    return json({
+      success: true,
+      deletedUserId: targetUserId,
+      auditWarning: !!completionAuditError,
+    });
   }
 
   return json({ error: "Unsupported action." }, 400);
