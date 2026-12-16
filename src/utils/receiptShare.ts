@@ -48,3 +48,11 @@ export function getWhatsAppShareUrl(phone: string, message: string): string {
 export function getSmsShareUrl(phone: string, message: string): string {
   return `sms:+${phone}?body=${encodeURIComponent(message)}`;
 }
+
+export function isValidEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
+
+export function getEmailShareUrl(email: string, subject: string, message: string): string {
+  return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
+}
