@@ -25,6 +25,10 @@ export const ReceiptShareModal: React.FC<Props> = ({ isOpen, onClose, row, kind 
     if (!isOpen) return;
     let active = true;
     setLoading(true);
+    setError('');
+    setNotice('');
+    setPhone('');
+    setSelectedMember('');
     Promise.all([listCloudMembers(), getCloudSettings()]).then(([directory, settings]) => {
       if (!active) return;
       setMembers(directory.filter(member => member.active));
@@ -40,7 +44,7 @@ export const ReceiptShareModal: React.FC<Props> = ({ isOpen, onClose, row, kind 
   const chooseMember = (id: string) => {
     setSelectedMember(id);
     const member = members.find(item => item.id === id);
-    if (member?.phone) setPhone(member.phone);
+    setPhone(member?.phone || '');
     setNotice('');
   };
   const openShare = (url: string, label: string) => {
