@@ -4,6 +4,7 @@ import { usePinVerification } from '../contexts/PinVerificationContext';
 import {
   CloudUserAccount,
   listCloudUserAccounts,
+  getCurrentUserAccountId,
   removeCloudUserAccount,
   setCloudUserAccountRole,
   UserAccountRole,
@@ -25,6 +26,7 @@ const ROLE_LABELS: Record<UserAccountRole, string> = {
 
 export const UserAccountsPanel: React.FC = () => {
   const [accounts, setAccounts] = useState<CloudUserAccount[]>([]);
+  const [currentUserId, setCurrentUserId] = useState('');
   const [pendingRoles, setPendingRoles] = useState<Record<string, UserAccountRole>>({});
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<'all' | UserAccountRole>('all');
@@ -39,8 +41,9 @@ export const UserAccountsPanel: React.FC = () => {
     if (!quiet) setLoading(true);
     else setRefreshing(true);
     try {
-      const rows = await listCloudUserAccounts();
+      const [rows, userId] = await Promise.all([listCloudUserAccounts(), getCurrentUserAccountId()]);
       setAccounts(rows);
+      setCurrentUserId(userId);
       setPendingRoles(Object.fromEntries(rows.map(row => [row.user_id, row.role])));
       setNotice(null);
     } catch (error) {
@@ -196,12 +199,12 @@ export const UserAccountsPanel: React.FC = () => {
                   <td className="p-3 min-w-[155px]">
                     <select value={pendingRoles[account.user_id] ?? account.role}
                       onChange={event => setPendingRoles(current => ({ ...current, [account.user_id]: event.target.value as UserAccountRole }))}
-                      disabled={busyId === account.user_id || account.user_id === ''}
+                      disabled={busyId === account.user_id || account.user_id === currentUserId}
                       className="w-full rounded-lg border px-2 py-1.5 text-sm bg-white">
                       {ROLE_OPTIONS.map(role => <option key={role.value} value={role.value}>{role.label}</option>)}
                     </select>
                     <span className="mt-1 inline-flex items-center gap-1 text-[10px] text-gray-400">
-                      <ShieldCheck className="h-3 w-3" /> बदल त्वरित लागू होईल
+                      <ShieldCheck className="h-3 w-3" /> {account.user_id === currentUserId ? "स्वतःची भूमिका बदलता येणार नाही" : "बदल त्वरित लागू होईल"}
                     </span>
                   </td>
                   <td className="p-3 whitespace-nowrap">
@@ -211,12 +214,12 @@ export const UserAccountsPanel: React.FC = () => {
                   </td>
                   <td className="p-3 text-center whitespace-nowrap">
                     <div className="inline-flex flex-col sm:flex-row gap-2">
-                      <button type="button" disabled={busyId === account.user_id || (pendingRoles[account.user_id] ?? account.role) === account.role}
+                      <button type="button" disabled={busyId === account.user_id || account.user_id === currentUserId || (pendingRoles[account.user_id] ?? account.role) === account.role}
                         onClick={() => void handleRoleSave(account)}
                         className="rounded-lg bg-forest px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-800 disabled:opacity-40">
                         {busyId === account.user_id ? 'प्रक्रिया…' : 'Save'}
                       </button>
-                      <button type="button" disabled={busyId === account.user_id}
+                      <button type="button" disabled={busyId === account.user_id || account.user_id === currentUserId}
                         onClick={() => void handleRemove(account)}
                         className="inline-flex items-center justify-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs text-red-700 hover:bg-red-50 disabled:opacity-40">
                         <Trash2 className="h-3.5 w-3.5" /> Remove
