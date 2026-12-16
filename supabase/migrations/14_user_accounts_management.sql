@@ -51,6 +51,7 @@ DECLARE
   v_actor_email text;
   v_target_email text;
   v_previous_role text;
+  v_target_active boolean := false;
   v_active_admin_count integer;
 BEGIN
   IF auth.uid() IS NULL THEN
@@ -65,7 +66,7 @@ BEGIN
     RAISE EXCEPTION 'You cannot change your own account designation.';
   END IF;
 
-  IF p_role NOT IN ('user', 'member', 'sub_admin', 'admin') THEN
+  IF p_role IS NULL OR p_role NOT IN ('user', 'member', 'sub_admin', 'admin') THEN
     RAISE EXCEPTION 'Invalid designation.';
   END IF;
 
@@ -81,12 +82,12 @@ BEGIN
     RAISE EXCEPTION 'User account not found.';
   END IF;
 
-  SELECT role INTO v_previous_role
+  SELECT role, is_active INTO v_previous_role, v_target_active
   FROM public.mandal_members
   WHERE mandal_id = p_mandal_id AND user_id = p_target_user_id
   FOR UPDATE;
 
-  IF v_previous_role = 'admin' AND p_role <> 'admin' THEN
+  IF v_previous_role = 'admin' AND v_target_active = true AND p_role <> 'admin' THEN
     SELECT count(*) INTO v_active_admin_count
     FROM public.mandal_members
     WHERE mandal_id = p_mandal_id AND role = 'admin' AND is_active = true;
