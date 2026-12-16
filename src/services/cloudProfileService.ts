@@ -9,7 +9,7 @@ export interface UserProfileData {
   pendingEmail: string;
   fullName: string;
   phone: string;
-  role: 'admin' | 'member' | null;
+  role: 'admin' | 'sub_admin' | 'member' | null;
 }
 
 function client() {
@@ -25,7 +25,7 @@ export async function getCurrentUserProfile(): Promise<UserProfileData> {
   }
   const user = userData.user;
 
-  let role: 'admin' | 'member' | null = null;
+  let role: 'admin' | 'sub_admin' | 'member' | null = null;
   try {
     const ctx = await getActiveMandalContext();
     role = ctx.role;

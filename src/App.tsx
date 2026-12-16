@@ -42,6 +42,19 @@ const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return <>{children}</>;
 };
 
+const AccountManagerRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { role, loading } = useMandalRole();
+  if (loading) return <div className="p-6 text-sm text-gray-500">प्रवेश तपासत आहे…</div>;
+  if (role !== 'admin' && role !== 'sub_admin') {
+    return <div className="mx-auto max-w-lg rounded-xl border border-amber-200 bg-white p-6 shadow-sm">
+      <h2 className="text-lg font-bold text-amber-800">प्रवेश प्रतिबंधित</h2>
+      <p className="mt-2 text-sm text-gray-700">सभासद व्यवस्थापन आणि User Accounts विभाग फक्त Admin व Sub-Admin साठी उपलब्ध आहे.</p>
+      <Link to="/dashboard" className="mt-4 inline-block rounded-lg bg-forest px-4 py-2 text-sm font-medium text-white">डॅशबोर्डवर परत जा</Link>
+    </div>;
+  }
+  return <>{children}</>;
+};
+
 const ProtectedApp: React.FC = () => (
   <AuthGate>
     <PinVerificationProvider>
@@ -51,7 +64,7 @@ const ProtectedApp: React.FC = () => (
         <Route path="/income" element={<Income />} />
         <Route path="/expenses" element={<Expenses />} />
         <Route path="/programs" element={<Programs />} />
-        <Route path="/members" element={<AdminRoute><Members /></AdminRoute>} />
+        <Route path="/members" element={<AccountManagerRoute><Members /></AccountManagerRoute>} />
         <Route path="/reports" element={<AdminRoute><Reports /></AdminRoute>} />
         <Route path="/backup" element={<AdminRoute><Backup /></AdminRoute>} />
         <Route path="/settings" element={<AdminRoute><Settings /></AdminRoute>} />

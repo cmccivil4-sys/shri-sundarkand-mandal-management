@@ -3,13 +3,13 @@ import { supabase } from '../lib/supabase';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 
 export interface MandalRoleState {
-  role: 'admin' | 'member' | null;
+  role: 'admin' | 'sub_admin' | 'member' | null;
   loading: boolean;
   error: string;
 }
 
 export function useMandalRole(): MandalRoleState {
-  const [role, setRole] = useState<'admin' | 'member' | null>(null);
+  const [role, setRole] = useState<'admin' | 'sub_admin' | 'member' | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 

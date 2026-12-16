@@ -16,7 +16,7 @@ function isMissingRpcError(err: unknown): boolean {
   );
 }
 
-export async function getUserPinStatus(): Promise<{ configured: boolean; role: 'admin' | 'member' }> {
+export async function getUserPinStatus(): Promise<{ configured: boolean; role: 'admin' | 'sub_admin' | 'member' }> {
   const { mandalId, role } = await getActiveMandalContext();
   const { data, error } = await client().rpc('get_user_security_pin_status', { p_mandal_id: mandalId });
   if (!error) {
