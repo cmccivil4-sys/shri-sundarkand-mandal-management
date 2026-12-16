@@ -19,52 +19,66 @@ export function canShareOfficialReceipt(row: LedgerRow): boolean {
 }
 
 /**
- * Normalizes user-entered phone numbers for WhatsApp (`wa.me`) and SMS (`sms:`).
- * - Empty input returns empty string (allows choosing contact inside the messaging app).
- * - 10-digit numbers default to India (+91).
- * - 11-digit numbers starting with 0 strip the leading 0 and prepend +91.
- * - Numbers with explicit country code (with or without +) keep digits only.
+ * Strictly validates and normalizes a mandatory recipient phone number:
+ * - Empty input returns valid: false with required Marathi prompt.
+ * - Accepts 10-digit Indian mobile numbers starting with 6-9 (normalized to +91XXXXXXXXXX).
+ * - Accepts international numbers in valid E.164 format (+ followed by 8-15 digits; +91 requires 6-9 + 9 digits).
  */
 export function normalizePhoneForMessaging(rawPhone: string): {
   valid: boolean;
+  isEmpty: boolean;
   waDigits: string;
   smsTarget: string;
   error?: string;
 } {
-  const trimmed = rawPhone.trim();
-  if (!trimmed) {
-    return { valid: true, waDigits: '', smsTarget: '' };
-  }
-
-  const hasPlus = trimmed.startsWith('+');
-  const digitsOnly = trimmed.replace(/\D/g, '');
-
-  if (!digitsOnly) {
-    return { valid: false, waDigits: '', smsTarget: '', error: 'कृपया वैध मोबाईल क्रमांक टाका.' };
-  }
-
-  let waDigits = digitsOnly;
-  if (!hasPlus) {
-    if (digitsOnly.length === 10) {
-      waDigits = `91${digitsOnly}`;
-    } else if (digitsOnly.length === 11 && digitsOnly.startsWith('0')) {
-      waDigits = `91${digitsOnly.slice(1)}`;
-    }
-  }
-
-  if (waDigits.length < 10 || waDigits.length > 15) {
+  const cleaned = rawPhone.trim().replace(/[\s\-()]/g, '');
+  if (!cleaned) {
     return {
       valid: false,
+      isEmpty: true,
       waDigits: '',
       smsTarget: '',
-      error: 'मोबाईल क्रमांक १० ते १५ अंकांचा असावा (उदा. 9876543210).',
+      error: 'कृपया मोबाईल क्रमांक प्रविष्ट करा.',
+    };
+  }
+
+  // 10-digit Indian mobile number starting with 6-9
+  if (/^[6-9]\d{9}$/.test(cleaned)) {
+    const waDigits = `91${cleaned}`;
+    return {
+      valid: true,
+      isEmpty: false,
+      waDigits,
+      smsTarget: `+${waDigits}`,
+    };
+  }
+
+  // International E.164 format (+<country code><subscriber>, 8 to 15 digits total)
+  if (/^\+[1-9]\d{7,14}$/.test(cleaned)) {
+    const waDigits = cleaned.slice(1);
+    if (waDigits.startsWith('91') && !/^91[6-9]\d{9}$/.test(waDigits)) {
+      return {
+        valid: false,
+        isEmpty: false,
+        waDigits: '',
+        smsTarget: '',
+        error: 'कृपया वैध मोबाईल क्रमांक प्रविष्ट करा.',
+      };
+    }
+    return {
+      valid: true,
+      isEmpty: false,
+      waDigits,
+      smsTarget: cleaned,
     };
   }
 
   return {
-    valid: true,
-    waDigits,
-    smsTarget: `+${waDigits}`,
+    valid: false,
+    isEmpty: false,
+    waDigits: '',
+    smsTarget: '',
+    error: 'कृपया वैध मोबाईल क्रमांक प्रविष्ट करा.',
   };
 }
 
@@ -105,9 +119,7 @@ export function formatReceiptMessage({ row, settings, programs, recipientName }:
       ? programs?.find((p) => p.id === row.program_id)?.name ?? 'कार्यक्रम'
       : null;
 
-  const lines: string[] = [
-    `🙏 *${mandalName}*`,
-  ];
+  const lines: string[] = [`🙏 *${mandalName}*`];
 
   if (headerMeta.length > 0) {
     lines.push(headerMeta.join(' | '));
@@ -167,22 +179,20 @@ export function formatReceiptMessage({ row, settings, programs, recipientName }:
   return lines.join('\n');
 }
 
-export function buildWhatsAppUrl(message: string, rawPhone = ''): string {
+export function buildWhatsAppUrl(message: string, rawPhone: string): string {
   const normalized = normalizePhoneForMessaging(rawPhone);
-  const encoded = encodeURIComponent(message);
-  if (normalized.valid && normalized.waDigits) {
-    return `https://wa.me/${normalized.waDigits}?text=${encoded}`;
+  if (!normalized.valid || !normalized.waDigits) {
+    return '';
   }
-  return `https://wa.me/?text=${encoded}`;
+  return `https://wa.me/${normalized.waDigits}?text=${encodeURIComponent(message)}`;
 }
 
-export function buildSmsUrl(message: string, rawPhone = ''): string {
+export function buildSmsUrl(message: string, rawPhone: string): string {
   const normalized = normalizePhoneForMessaging(rawPhone);
-  const encoded = encodeURIComponent(message);
-  if (normalized.valid && normalized.smsTarget) {
-    return `sms:${normalized.smsTarget}?body=${encoded}`;
+  if (!normalized.valid || !normalized.smsTarget) {
+    return '';
   }
-  return `sms:?body=${encoded}`;
+  return `sms:${normalized.smsTarget}?body=${encodeURIComponent(message)}`;
 }
 
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { setPersistedRecoveryFlag, validateNewPasswordPair } from '../utils/passwordRecovery';
 
 const UpdatePassword: React.FC = () => {
   const navigate = useNavigate();
@@ -29,17 +30,22 @@ const UpdatePassword: React.FC = () => {
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!supabase || password.length < 8 || password !== confirm) {
-      setMessage(password !== confirm ? 'दोन्ही पासवर्ड जुळत नाहीत.' : 'पासवर्ड किमान 8 अक्षरांचा असावा.');
+    if (!supabase) return;
+    const validationError = validateNewPasswordPair(password, confirm);
+    if (validationError) {
+      setMessage(validationError);
       return;
     }
     setBusy(true);
     const { error } = await supabase.auth.updateUser({ password });
     setBusy(false);
     if (error) { setMessage(error.message); return; }
+    setPersistedRecoveryFlag(false);
+    setPassword('');
+    setConfirm('');
     setMessage('पासवर्ड यशस्वीरीत्या बदलला. आता पुन्हा sign in करा.');
     await supabase.auth.signOut();
-    window.setTimeout(() => navigate('/'), 1000);
+    navigate('/', { replace: true });
   };
 
   return <div className="min-h-screen bg-gray-50 grid place-items-center p-4">
