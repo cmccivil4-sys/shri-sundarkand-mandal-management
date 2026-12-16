@@ -210,7 +210,7 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
 
           <div>
             <label htmlFor="receipt-phone-input" className="block text-xs font-medium text-gray-700 mb-1">
-              प्राप्तकर्ता मोबाईल क्रमांक (ऐच्छिक)
+              प्राप्तकर्ता मोबाईल क्रमांक (आवश्यक)
             </label>
             <input
               id="receipt-phone-input"
@@ -220,7 +220,7 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
                 setSelectedMemberId('');
                 setPhone(e.target.value);
               }}
-              placeholder="उदा. 9876543210 (रिकामे ठेवल्यास अॅपमध्ये संपर्क निवडता येईल)"
+              placeholder="उदा. 9876543210 किंवा +919876543210"
               className="w-full rounded-lg border px-3 py-2 text-sm"
             />
             {!phoneCheck.valid ? (
@@ -229,7 +229,7 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
               <p className="mt-1 text-xs text-green-700">लक्ष्य क्रमांक: {phoneCheck.smsTarget}</p>
             ) : (
               <p className="mt-1 text-xs text-gray-500">
-                क्रमांक न टाकता थेट बटण दाबल्यास WhatsApp/SMS मध्ये संपर्क निवडता येईल.
+                WhatsApp किंवा SMS साठी वैध मोबाईल क्रमांक आवश्यक आहे.
               </p>
             )}
           </div>
