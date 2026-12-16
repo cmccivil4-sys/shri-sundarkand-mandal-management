@@ -108,8 +108,8 @@ export const UserAccountsPanel: React.FC = () => {
 
     setBusyId(account.user_id);
     try {
-      await removeCloudUserAccount(account.user_id);
-      setNotice({ type: 'ok', text: `${account.full_name} यांचे User Account कायमचे हटवले.` });
+      const result = await removeCloudUserAccount(account.user_id);
+      setNotice({ type: 'ok', text: result.auditWarning ? `${account.full_name} यांचे User Account हटवले; अंतिम audit नोंद तपासणे आवश्यक आहे.` : `${account.full_name} यांचे User Account कायमचे हटवले.` });
       await loadAccounts(true);
     } catch (error) {
       setNotice({ type: 'error', text: error instanceof Error ? error.message : 'User Account हटवता आले नाही.' });
