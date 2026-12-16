@@ -22,6 +22,8 @@ BEGIN
 END;
 $function$;
 
+REVOKE ALL ON FUNCTION public.reset_expired_admin_pin_failure_window() FROM PUBLIC, anon, authenticated;
+
 DROP TRIGGER IF EXISTS trg_reset_expired_admin_pin_failure_window
   ON public.admin_security_pins;
 
