@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Copy, MessageCircle, MessageSquare, Share2 } from 'lucide-react';
+import { Check, Copy, Mail, MessageCircle, MessageSquare, Share2 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { listCloudMembers } from '../../services/cloudDirectoryService';
 import { listCloudPrograms } from '../../services/cloudProgramService';
@@ -12,6 +12,8 @@ import {
   canShareOfficialReceipt,
   formatReceiptMessage,
   normalizePhoneForMessaging,
+  getEmailShareUrl,
+  isValidEmail,
 } from '../../utils/receiptShare';
 
 interface ReceiptShareModalProps {
@@ -30,6 +32,8 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
   programs: initialPrograms,
 }) => {
   const [phone, setPhone] = useState('');
+  const [recipientName, setRecipientName] = useState('');
+  const [email, setEmail] = useState('');
   const [selectedMemberId, setSelectedMemberId] = useState('');
   const [members, setMembers] = useState<Member[]>([]);
   const [settings, setSettings] = useState<MandalSettings>(initialSettings ?? CLOUD_DEFAULT_SETTINGS);
@@ -48,6 +52,8 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
   useEffect(() => {
     if (!isOpen || !row) return;
     setPhone('');
+    setRecipientName(row.tx_type === 'INCOME' ? row.payer ?? '' : row.vendor ?? '');
+    setEmail('');
     setSelectedMemberId('');
     setCopied(false);
     setShareError('');
@@ -55,7 +61,7 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
     let active = true;
     void listCloudMembers()
       .then((rows) => {
-        if (active) setMembers(rows.filter((m) => m.active && !!m.phone?.trim()));
+        if (active) setMembers(rows.filter((m) => m.active && (!!m.phone?.trim() || !!m.email?.trim())));
       })
       .catch(() => {
         if (active) setMembers([]);
@@ -90,11 +96,16 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
 
   const receiptText = useMemo(() => {
     if (!row) return '';
-    return formatReceiptMessage({ row, settings, programs });
-  }, [row, settings, programs]);
+    return formatReceiptMessage({ row, settings, programs, recipientName });
+  }, [row, settings, programs, recipientName]);
 
   const whatsAppUrl = useMemo(() => buildWhatsAppUrl(receiptText, phone), [receiptText, phone]);
   const smsUrl = useMemo(() => buildSmsUrl(receiptText, phone), [receiptText, phone]);
+  const emailValid = isValidEmail(email);
+  const emailUrl = useMemo(
+    () => getEmailShareUrl(email, row?.tx_type === 'INCOME' ? 'जमा पावती' : 'खर्च पावती', receiptText),
+    [email, receiptText, row?.tx_type]
+  );
 
   if (!row) return null;
 
@@ -105,9 +116,9 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
     setSelectedMemberId(memberId);
     if (!memberId) return;
     const found = members.find((m) => m.id === memberId);
-    if (found?.phone) {
-      setPhone(found.phone);
-    }
+    setRecipientName(found?.name ?? '');
+    setPhone(found?.phone ?? '');
+    setEmail(found?.email ?? '');
   };
 
   const handleCopy = async () => {
@@ -165,7 +176,7 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
           {members.length > 0 && (
             <div>
               <label htmlFor="receipt-member-select" className="block text-xs font-medium text-gray-700 mb-1">
-                सभासद निर्देशिकेतून मोबाईल निवडा (ऐच्छिक)
+                मंडळातील संपर्क निवडा (मोबाईल / ईमेल)
               </label>
               <select
                 id="receipt-member-select"
@@ -176,12 +187,26 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
                 <option value="">-- मॅन्युअल क्रमांक टाका किंवा संपर्क अॅपमध्ये निवडा --</option>
                 {members.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.name} ({m.phone})
+                    {m.name} ({m.phone?.trim() || 'मोबाईल नाही'}{m.email?.trim() ? ` · ${m.email}` : ' · ईमेल नाही'})
                   </option>
                 ))}
               </select>
             </div>
           )}
+
+          <div>
+            <label htmlFor="receipt-recipient-name" className="block text-xs font-medium text-gray-700 mb-1">
+              प्राप्तकर्त्याचे नाव
+            </label>
+            <input
+              id="receipt-recipient-name"
+              type="text"
+              value={recipientName}
+              onChange={(e) => setRecipientName(e.target.value)}
+              placeholder="व्यक्तीचे नाव"
+              className="w-full rounded-lg border px-3 py-2 text-sm"
+            />
+          </div>
 
           <div>
             <label htmlFor="receipt-phone-input" className="block text-xs font-medium text-gray-700 mb-1">
@@ -206,6 +231,25 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
               <p className="mt-1 text-xs text-gray-500">
                 क्रमांक न टाकता थेट बटण दाबल्यास WhatsApp/SMS मध्ये संपर्क निवडता येईल.
               </p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="receipt-email-input" className="block text-xs font-medium text-gray-700 mb-1">
+              प्राप्तकर्त्याचा ईमेल पत्ता (ऐच्छिक)
+            </label>
+            <input
+              id="receipt-email-input"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="उदा. member@example.com"
+              className="w-full rounded-lg border px-3 py-2 text-sm"
+            />
+            {email.trim() && !emailValid && (
+              <p className="mt-1 text-xs text-red-600">कृपया वैध ईमेल पत्ता टाका.</p>
             )}
           </div>
 
@@ -255,6 +299,16 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
             >
               <MessageSquare className="h-4 w-4" />
               <span>SMS / Text अॅप</span>
+            </a>
+
+            <a
+              href={emailValid ? emailUrl : '#'}
+              onClick={(e) => { if (!emailValid) e.preventDefault(); }}
+              aria-disabled={!emailValid}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium text-white transition ${emailValid ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-indigo-300 cursor-not-allowed'}`}
+            >
+              <Mail className="h-4 w-4" />
+              <span>Email अॅप</span>
             </a>
 
             <button
