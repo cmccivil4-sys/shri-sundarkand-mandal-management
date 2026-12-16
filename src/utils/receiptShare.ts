@@ -5,6 +5,7 @@ export interface ReceiptFormatParams {
   row: LedgerRow;
   settings?: MandalSettings;
   programs?: Program[];
+  recipientName?: string;
 }
 
 const PAYMENT_MODE_LABELS: Record<string, string> = {
@@ -86,7 +87,7 @@ function formatCurrencyAmount(amount: number | string, symbol = '₹'): string {
   })}`;
 }
 
-export function formatReceiptMessage({ row, settings, programs }: ReceiptFormatParams): string {
+export function formatReceiptMessage({ row, settings, programs, recipientName }: ReceiptFormatParams): string {
   const mandalName = settings?.mandalName?.trim() || 'श्री सुंदरकांड मंडळ';
   const currency = settings?.currencySymbol?.trim() || '₹';
   const isIncome = row.tx_type === 'INCOME';
@@ -146,11 +147,9 @@ export function formatReceiptMessage({ row, settings, programs }: ReceiptFormatP
     `वर्ग: ${row.category}`
   );
 
-  if (isIncome && row.payer) {
-    lines.push(`देणेकर्ता / दाते: ${row.payer}`);
-  }
-  if (!isIncome && row.vendor) {
-    lines.push(`विक्रेता / लाभार्थी: ${row.vendor}`);
+  const personName = recipientName?.trim() || (isIncome ? row.payer : row.vendor);
+  if (personName) {
+    lines.push(isIncome ? `देणेकर्ता / दाते: ${personName}` : `विक्रेता / लाभार्थी: ${personName}`);
   }
 
   lines.push(`वर्णन: ${row.description}`);
@@ -184,4 +183,15 @@ export function buildSmsUrl(message: string, rawPhone = ''): string {
     return `sms:${normalized.smsTarget}?body=${encoded}`;
   }
   return `sms:?body=${encoded}`;
+}
+
+
+/** Returns true for a basic, usable email address. */
+export function isValidEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
+
+/** Opens the user's default email app with the receipt prepared; it does not send automatically. */
+export function getEmailShareUrl(email: string, subject: string, message: string): string {
+  return `mailto:${email.trim()}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
 }
