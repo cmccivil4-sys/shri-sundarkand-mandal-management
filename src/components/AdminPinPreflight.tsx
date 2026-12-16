@@ -112,7 +112,7 @@ const AdminPinPreflight: React.FC = () => {
             <p className="font-semibold">सुरक्षित राहील</p>
             <p>Admin/Login Accounts, Profiles, Admin व सभासद Roles, सभासद Directory, Mandal Settings, Invitations, PIN आणि Security Audit.</p>
             <p className="font-semibold pt-2">Reset मध्ये हटविण्यास प्रस्तावित</p>
-            <p>Transactions, Programs आणि Monthly Archives. Receipt Counter पुन्हा 1 करण्याचा प्रस्ताव.</p>
+            <p>Transactions, Programs आणि Monthly Archives हटविण्यास प्रस्तावित. Receipt Counter आणि मंडळाची इतर मूलभूत माहिती सुरक्षित राहील.</p>
           </div>
           <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-1">
             <p className="font-semibold text-amber-900">Reset सध्या सुरक्षिततेसाठी लॉक आहे</p>
