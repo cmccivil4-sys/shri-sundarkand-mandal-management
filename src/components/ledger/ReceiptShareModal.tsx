@@ -1,120 +1,338 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Check, Copy, Mail, MessageCircle, MessageSquare, Share2 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { listCloudMembers } from '../../services/cloudDirectoryService';
+import { listCloudPrograms } from '../../services/cloudProgramService';
 import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../../services/cloudSettingsService';
-import type { Member } from '../../types/Transaction';
 import type { LedgerRow } from '../../services/supabaseLedgerService';
-import { buildMarathiReceipt, getEmailShareUrl, getSmsShareUrl, getWhatsAppShareUrl, normalizeIndianMobile, isValidEmail, type ReceiptKind } from '../../utils/receiptShare';
+import type { MandalSettings, Member, Program } from '../../types/Transaction';
+import {
+  buildSmsUrl,
+  buildWhatsAppUrl,
+  canShareOfficialReceipt,
+  formatReceiptMessage,
+  normalizePhoneForMessaging,
+  getEmailShareUrl,
+  isValidEmail,
+} from '../../utils/receiptShare';
 
-interface Props {
+interface ReceiptShareModalProps {
   isOpen: boolean;
   onClose: () => void;
-  row: LedgerRow;
-  kind: ReceiptKind;
+  row: LedgerRow | null;
+  settings?: MandalSettings;
+  programs?: Program[];
 }
-export const ReceiptShareModal: React.FC<Props> = ({ isOpen, onClose, row, kind }) => {
-  const [members, setMembers] = useState<Member[]>([]);
-  const [mandalName, setMandalName] = useState(CLOUD_DEFAULT_SETTINGS.mandalName);
-  const [selectedMember, setSelectedMember] = useState('');
-  const [recipientName, setRecipientName] = useState(kind === 'INCOME' ? row.payer || '' : row.vendor || '');
+
+export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
+  isOpen,
+  onClose,
+  row,
+  settings: initialSettings,
+  programs: initialPrograms,
+}) => {
   const [phone, setPhone] = useState('');
+  const [recipientName, setRecipientName] = useState('');
   const [email, setEmail] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [selectedMemberId, setSelectedMemberId] = useState('');
+  const [members, setMembers] = useState<Member[]>([]);
+  const [settings, setSettings] = useState<MandalSettings>(initialSettings ?? CLOUD_DEFAULT_SETTINGS);
+  const [programs, setPrograms] = useState<Program[]>(initialPrograms ?? []);
+  const [copied, setCopied] = useState(false);
+  const [shareError, setShareError] = useState('');
 
   useEffect(() => {
-    if (!isOpen) return;
-    let active = true;
-    setLoading(true);
-    setError('');
-    setNotice('');
+    if (initialSettings) setSettings(initialSettings);
+  }, [initialSettings]);
+
+  useEffect(() => {
+    if (initialPrograms) setPrograms(initialPrograms);
+  }, [initialPrograms]);
+
+  useEffect(() => {
+    if (!isOpen || !row) return;
     setPhone('');
+    setRecipientName(row.tx_type === 'INCOME' ? row.payer ?? '' : row.vendor ?? '');
     setEmail('');
-    setSelectedMember('');
-    setRecipientName(kind === 'INCOME' ? row.payer || '' : row.vendor || '');
-    Promise.all([listCloudMembers(), getCloudSettings()]).then(([directory, settings]) => {
-      if (!active) return;
-      setMembers(directory.filter(member => member.active));
-      setMandalName(settings.mandalName || CLOUD_DEFAULT_SETTINGS.mandalName);
-    }).catch(() => {
-      if (active) setError('संपर्क यादी किंवा मंडळाची माहिती लोड करता आली नाही. मोबाईल क्रमांक स्वतः टाकू शकता.');
-    }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [isOpen]);
+    setSelectedMemberId('');
+    setCopied(false);
+    setShareError('');
 
-  const message = useMemo(() => buildMarathiReceipt(row, kind, mandalName, recipientName), [row, kind, mandalName, recipientName]);
-  const normalizedPhone = normalizeIndianMobile(phone);
-  const validEmail = isValidEmail(email);
-  const openEmail = () => {
-    if (!validEmail) return;
-    window.location.href = getEmailShareUrl(email.trim(), kind === 'INCOME' ? 'जमा पावती' : 'खर्च पावती', message);
-    setNotice('ईमेल अॅप उघडण्याचा प्रयत्न केला आहे. पाठवण्यापूर्वी पावती तपासा.');
+    let active = true;
+    void listCloudMembers()
+      .then((rows) => {
+        if (active) setMembers(rows.filter((m) => m.active && (!!m.phone?.trim() || !!m.email?.trim())));
+      })
+      .catch(() => {
+        if (active) setMembers([]);
+      });
+
+    if (!initialSettings) {
+      void getCloudSettings()
+        .then((s) => {
+          if (active) setSettings(s);
+        })
+        .catch(() => {
+          if (active) setSettings(CLOUD_DEFAULT_SETTINGS);
+        });
+    }
+
+    if (!initialPrograms) {
+      void listCloudPrograms()
+        .then((p) => {
+          if (active) setPrograms(p);
+        })
+        .catch(() => {
+          if (active) setPrograms([]);
+        });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, row?.id, initialSettings, initialPrograms]);
+
+  const phoneCheck = useMemo(() => normalizePhoneForMessaging(phone), [phone]);
+
+  const receiptText = useMemo(() => {
+    if (!row) return '';
+    return formatReceiptMessage({ row, settings, programs, recipientName });
+  }, [row, settings, programs, recipientName]);
+
+  const whatsAppUrl = useMemo(() => buildWhatsAppUrl(receiptText, phone), [receiptText, phone]);
+  const smsUrl = useMemo(() => buildSmsUrl(receiptText, phone), [receiptText, phone]);
+  const emailValid = isValidEmail(email);
+  const emailUrl = useMemo(
+    () => getEmailShareUrl(email, row?.tx_type === 'INCOME' ? 'जमा पावती' : 'खर्च पावती', receiptText),
+    [email, receiptText, row?.tx_type]
+  );
+
+  if (!row) return null;
+
+  const eligible = canShareOfficialReceipt(row);
+  const canUseWebShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+  const handleMemberSelect = (memberId: string) => {
+    setSelectedMemberId(memberId);
+    if (!memberId) return;
+    const found = members.find((m) => m.id === memberId);
+    setRecipientName(found?.name ?? '');
+    setPhone(found?.phone ?? '');
+    setEmail(found?.email ?? '');
   };
-  const chooseMember = (id: string) => {
-    setSelectedMember(id);
-    const member = members.find(item => item.id === id);
-    setPhone(member?.phone || '');
-    setEmail(member?.email || '');
-    if (member?.name) setRecipientName(member.name);
-    setNotice('');
-  };
-  const openShare = (url: string, label: string) => {
-    window.open(url, '_blank', 'noopener,noreferrer');
-    setNotice(`${label} उघडले आहे. संदेश पाठवण्यापूर्वी तपासा; पाठवला गेल्याची पुष्टी येथे मिळत नाही.`);
-  };
-  const copyMessage = async () => {
+
+  const handleCopy = async () => {
+    setShareError('');
     try {
-      await navigator.clipboard.writeText(message);
-      setNotice('पावतीचा मजकूर कॉपी झाला.');
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(receiptText);
+      } else {
+        const el = document.createElement('textarea');
+        el.value = receiptText;
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError('कॉपी करता आली नाही. मजकूर निवडून स्वतः कॉपी करा.');
-    }
-  };
-  const nativeShare = async () => {
-    if (!navigator.share) { setError('या डिव्हाइसवर Native Share उपलब्ध नाही. WhatsApp किंवा SMS वापरा.'); return; }
-    try {
-      await navigator.share({ title: kind === 'INCOME' ? 'जमा पावती' : 'खर्च पावती', text: message });
-      setNotice('Share शीट उघडली. वितरणाची पुष्टी उपलब्ध नाही.');
-    } catch (e) {
-      if (e instanceof Error && e.name !== 'AbortError') setError('Share करता आले नाही.');
+      setShareError('मजकूर कॉपी करता आला नाही. कृपया वरील पावती मजकूर मॅन्युअली निवडा.');
     }
   };
 
-  return <Modal isOpen={isOpen} onClose={onClose} title={kind === 'INCOME' ? 'जमा पावती पाठवा' : 'खर्च पावती पाठवा'}>
-    <div className="space-y-3">
-      <p className="text-sm text-gray-600">संदेश WhatsApp/SMS मध्ये उघडेल. पाठवण्यापूर्वी तपासा. प्रणाली संदेश पाठवला किंवा प्राप्त झाला असे दर्शवत नाही.</p>
-      <label className="block text-sm">मंडळातील संपर्क निवडा
-        <select value={selectedMember} onChange={e => chooseMember(e.target.value)} className="mt-1 w-full border rounded px-2 py-2">
-          <option value="">-- संपर्क निवडा किंवा खाली क्रमांक टाका --</option>
-          {members.map(member => <option key={member.id} value={member.id}>{member.name}{member.phone ? ` — ${member.phone}` : ' — मोबाईल नाही'}{member.email ? ` — ${member.email}` : ' — ईमेल नाही'}</option>)}
-        </select>
-      </label>
-      <label className="block text-sm">पावतीवरील व्यक्तीचे नाव
-        <input type="text" value={recipientName} onChange={e => setRecipientName(e.target.value)} placeholder="व्यक्तीचे नाव" className="mt-1 w-full border rounded px-3 py-2" />
-      </label>
-      <label className="block text-sm">मोबाईल क्रमांक (आवश्यक)
-        <input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={e => { setPhone(e.target.value); setSelectedMember(''); setNotice(''); }} placeholder="10 अंकी मोबाईल क्रमांक" className="mt-1 w-full border rounded px-3 py-2" />
-      </label>
-      {phone && !normalizedPhone && <p className="text-xs text-red-600">वैध भारतीय मोबाईल क्रमांक टाका (10 अंक, 6 ते 9 ने सुरू होणारा).</p>}
-      <label className="block text-sm">ईमेल पत्ता
-        <input type="email" inputMode="email" autoComplete="email" value={email} onChange={e => { setEmail(e.target.value); setNotice(''); }} placeholder="name@example.com" className="mt-1 w-full border rounded px-3 py-2" />
-      </label>
-      {email && !validEmail && <p className="text-xs text-red-600">वैध ईमेल पत्ता टाका.</p>}
-      {loading && <p className="text-xs text-gray-500">संपर्क यादी लोड होत आहे…</p>}
-      <div className="rounded border bg-gray-50 p-3">
-        <p className="font-semibold text-sm mb-2">पावतीचा संदेश पूर्वावलोकन</p>
-        <pre className="whitespace-pre-wrap break-words text-sm font-sans">{message}</pre>
-      </div>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {notice && <p role="status" className="text-sm text-green-700">{notice}</p>}
-      <div className="grid grid-cols-2 gap-2">
-        <button disabled={!normalizedPhone} onClick={() => normalizedPhone && openShare(getWhatsAppShareUrl(normalizedPhone, message), 'WhatsApp')} className="rounded bg-green-600 text-white px-3 py-2 disabled:opacity-40">WhatsApp</button>
-        <button disabled={!normalizedPhone} onClick={() => normalizedPhone && openShare(getSmsShareUrl(normalizedPhone, message), 'SMS')} className="rounded bg-blue-600 text-white px-3 py-2 disabled:opacity-40">SMS</button>
-        <button disabled={!validEmail} onClick={openEmail} className="rounded bg-indigo-600 text-white px-3 py-2 disabled:opacity-40">Email</button>
-        <button onClick={() => void copyMessage()} className="rounded bg-gray-200 px-3 py-2">मजकूर कॉपी</button>
-        <button onClick={() => void nativeShare()} className="rounded bg-amber-500 text-white px-3 py-2">Share</button>
-      </div>
-    </div>
-  </Modal>;
+  const handleNativeShare = async () => {
+    if (!canUseWebShare) return;
+    setShareError('');
+    try {
+      await navigator.share({
+        title: row.tx_type === 'INCOME' ? 'जमा पावती' : 'खर्च पावती',
+        text: receiptText,
+      });
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') return;
+      setShareError('या डिव्हाइसवर थेट शेअर करता आले नाही. कृपया WhatsApp, SMS किंवा कॉपी पर्याय वापरा.');
+    }
+  };
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={row.tx_type === 'INCOME' ? 'जमा पावती पाठवा (WhatsApp / SMS)' : 'खर्च पावती पाठवा (WhatsApp / SMS)'}
+    >
+      {!eligible ? (
+        <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          {row.cancelled
+            ? 'रद्द केलेल्या व्यवहाराची अधिकृत पावती शेअर करता येत नाही.'
+            : row.approval_status === 'REJECTED'
+            ? 'नामंजूर केलेल्या खर्चाची अधिकृत पावती शेअर करता येत नाही.'
+            : 'हा खर्च सध्या मंजुरीसाठी प्रलंबित आहे. प्रशासकाच्या मंजुरीनंतरच अधिकृत पावती शेअर करता येईल.'}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {members.length > 0 && (
+            <div>
+              <label htmlFor="receipt-member-select" className="block text-xs font-medium text-gray-700 mb-1">
+                मंडळातील संपर्क निवडा (मोबाईल / ईमेल)
+              </label>
+              <select
+                id="receipt-member-select"
+                value={selectedMemberId}
+                onChange={(e) => handleMemberSelect(e.target.value)}
+                className="w-full rounded-lg border bg-white px-3 py-2 text-sm"
+              >
+                <option value="">-- मॅन्युअल क्रमांक टाका किंवा संपर्क अॅपमध्ये निवडा --</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.phone?.trim() || 'मोबाईल नाही'}{m.email?.trim() ? ` · ${m.email}` : ' · ईमेल नाही'})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="receipt-recipient-name" className="block text-xs font-medium text-gray-700 mb-1">
+              प्राप्तकर्त्याचे नाव
+            </label>
+            <input
+              id="receipt-recipient-name"
+              type="text"
+              value={recipientName}
+              onChange={(e) => setRecipientName(e.target.value)}
+              placeholder="व्यक्तीचे नाव"
+              className="w-full rounded-lg border px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="receipt-phone-input" className="block text-xs font-medium text-gray-700 mb-1">
+              प्राप्तकर्ता मोबाईल क्रमांक (ऐच्छिक)
+            </label>
+            <input
+              id="receipt-phone-input"
+              type="tel"
+              value={phone}
+              onChange={(e) => {
+                setSelectedMemberId('');
+                setPhone(e.target.value);
+              }}
+              placeholder="उदा. 9876543210 (रिकामे ठेवल्यास अॅपमध्ये संपर्क निवडता येईल)"
+              className="w-full rounded-lg border px-3 py-2 text-sm"
+            />
+            {!phoneCheck.valid ? (
+              <p className="mt-1 text-xs text-red-600">{phoneCheck.error}</p>
+            ) : phoneCheck.smsTarget ? (
+              <p className="mt-1 text-xs text-green-700">लक्ष्य क्रमांक: {phoneCheck.smsTarget}</p>
+            ) : (
+              <p className="mt-1 text-xs text-gray-500">
+                क्रमांक न टाकता थेट बटण दाबल्यास WhatsApp/SMS मध्ये संपर्क निवडता येईल.
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="receipt-email-input" className="block text-xs font-medium text-gray-700 mb-1">
+              प्राप्तकर्त्याचा ईमेल पत्ता (ऐच्छिक)
+            </label>
+            <input
+              id="receipt-email-input"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="उदा. member@example.com"
+              className="w-full rounded-lg border px-3 py-2 text-sm"
+            />
+            {email.trim() && !emailValid && (
+              <p className="mt-1 text-xs text-red-600">कृपया वैध ईमेल पत्ता टाका.</p>
+            )}
+          </div>
+
+          <div>
+            <p className="text-xs font-medium text-gray-700 mb-1">पावती पूर्वदृश्य (Message Preview)</p>
+            <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs text-gray-800 whitespace-pre-wrap leading-relaxed select-all">
+              {receiptText}
+            </div>
+          </div>
+
+          {shareError && (
+            <p role="alert" className="rounded bg-red-50 border border-red-200 p-2 text-xs text-red-700">
+              {shareError}
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-2 pt-1">
+            <a
+              href={phoneCheck.valid ? whatsAppUrl : '#'}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => {
+                if (!phoneCheck.valid) e.preventDefault();
+              }}
+              aria-disabled={!phoneCheck.valid}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium text-white transition ${
+                phoneCheck.valid
+                  ? 'bg-green-600 hover:bg-green-700'
+                  : 'bg-green-300 cursor-not-allowed'
+              }`}
+            >
+              <MessageCircle className="h-4 w-4" />
+              <span>WhatsApp वर पाठवा</span>
+            </a>
+
+            <a
+              href={phoneCheck.valid ? smsUrl : '#'}
+              onClick={(e) => {
+                if (!phoneCheck.valid) e.preventDefault();
+              }}
+              aria-disabled={!phoneCheck.valid}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium text-white transition ${
+                phoneCheck.valid
+                  ? 'bg-blue-600 hover:bg-blue-700'
+                  : 'bg-blue-300 cursor-not-allowed'
+              }`}
+            >
+              <MessageSquare className="h-4 w-4" />
+              <span>SMS / Text अॅप</span>
+            </a>
+
+            <a
+              href={emailValid ? emailUrl : '#'}
+              onClick={(e) => { if (!emailValid) e.preventDefault(); }}
+              aria-disabled={!emailValid}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium text-white transition ${emailValid ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-indigo-300 cursor-not-allowed'}`}
+            >
+              <Mail className="h-4 w-4" />
+              <span>Email अॅप</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={() => void handleCopy()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
+            >
+              {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
+              <span>{copied ? 'कॉपी झाले!' : 'मजकूर कॉपी करा'}</span>
+            </button>
+
+            {canUseWebShare && (
+              <button
+                type="button"
+                onClick={() => void handleNativeShare()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 transition"
+              >
+                <Share2 className="h-4 w-4" />
+                <span>इतर अॅप (Share)</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
 };
