@@ -3,7 +3,7 @@ import { getActiveMandalContext } from './supabaseLedgerService';
 
 export type CloudAccessMember = {
   user_id: string;
-  role: 'admin' | 'member';
+  role: 'admin' | 'sub_admin' | 'member';
   is_active: boolean;
   full_name: string | null;
   email: string;
