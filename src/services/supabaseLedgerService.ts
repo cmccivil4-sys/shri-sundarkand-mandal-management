@@ -18,14 +18,14 @@ function client() {
   return supabase;
 }
 
-export async function getActiveMandalContext(): Promise<{ mandalId: string; role: 'admin' | 'member' }> {
+export async function getActiveMandalContext(): Promise<{ mandalId: string; role: 'admin' | 'sub_admin' | 'member' }> {
   const db = client();
   const { data: userData, error: userError } = await db.auth.getUser();
   if (userError || !userData.user) throw new Error('Please sign in.');
   const { data, error } = await db.from('mandal_members').select('mandal_id, role')
     .eq('user_id', userData.user.id).eq('is_active', true).single();
   if (error) throw error;
-  return { mandalId: data.mandal_id, role: data.role === 'admin' ? 'admin' : 'member' };
+  return { mandalId: data.mandal_id, role: data.role === 'admin' ? 'admin' : data.role === 'sub_admin' ? 'sub_admin' : 'member' };
 }
 
 export async function getActiveMandalId(): Promise<string> {
