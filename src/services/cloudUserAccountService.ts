@@ -55,3 +55,9 @@ export async function removeCloudUserAccount(userId: string): Promise<void> {
   if (data?.error) throw new Error(data.error);
   if (!data?.success) throw new Error('User Account हटवण्याची पुष्टी मिळाली नाही.');
 }
+
+export async function getCurrentUserAccountId(): Promise<string> {
+  const { data, error } = await client().auth.getUser();
+  if (error || !data.user) throw error ?? new Error('Please sign in.');
+  return data.user.id;
+}
