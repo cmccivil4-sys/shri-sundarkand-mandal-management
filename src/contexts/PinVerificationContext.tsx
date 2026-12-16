@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
-import { LockKeyhole, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { Modal } from '../components/common/Modal';
 import { getUserPinStatus, setUserPin, verifyUserPin } from '../services/adminSecurityPinService';
 import { isValidSixDigitPin, normalizePinInput } from '../utils/pinInput';
@@ -21,7 +21,6 @@ export const PinVerificationProvider: React.FC<{ children: React.ReactNode }> = 
   const [isOpen, setIsOpen] = useState(false);
   const [mode, setMode] = useState<ModalMode>('loading');
   const [actionLabel, setActionLabel] = useState('');
-  const [role, setRole] = useState<'admin' | 'member' | null>(null);
   const [pin, setPin] = useState('');
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
@@ -65,8 +64,7 @@ export const PinVerificationProvider: React.FC<{ children: React.ReactNode }> = 
     return new Promise<boolean>((resolve) => {
       resolverRef.current = resolve;
       getUserPinStatus()
-        .then(({ configured, role: userRole }) => {
-          setRole(userRole);
+        .then(({ configured }) => {
           setMode(configured ? 'verify' : 'setup');
         })
         .catch((err) => {
@@ -85,8 +83,7 @@ export const PinVerificationProvider: React.FC<{ children: React.ReactNode }> = 
     setIsOpen(true);
 
     getUserPinStatus()
-      .then(({ configured, role: userRole }) => {
-        setRole(userRole);
+      .then(({ configured }) => {
         setMode(configured ? 'manage' : 'setup');
       })
       .catch((err) => {
@@ -106,7 +103,7 @@ export const PinVerificationProvider: React.FC<{ children: React.ReactNode }> = 
     try {
       const ok = await verifyUserPin(pin);
       if (!ok) {
-        setError('PIN चुकीचा आहे किंवा ५ चुकीच्या प्रयत्नांनंतर १५ मिनिटांचा लॉक लागू झाला आहे.');
+        setError('PIN चुकीचा आहे किंवा तात्पुरता लॉक लागू झाला आहे.');
         setPin('');
         return;
       }
@@ -165,14 +162,12 @@ export const PinVerificationProvider: React.FC<{ children: React.ReactNode }> = 
 
   const modalTitle =
     mode === 'verify'
-      ? 'वैयक्तिक सुरक्षा PIN पडताळणी'
+      ? 'सुरक्षा PIN पडताळणी'
       : mode === 'setup'
-        ? 'वैयक्तिक ६ अंकी PIN सेट करा'
+        ? '६ अंकी PIN सेट करा'
         : mode === 'manage'
           ? 'माझा सुरक्षा PIN बदला'
           : 'सुरक्षा PIN';
-
-  const roleLabel = role === 'admin' ? 'प्रशासक (Admin)' : role === 'member' ? 'सभासद (Member)' : '';
 
   return (
     <PinVerificationContext.Provider value={{ requirePin, openManagePinModal }}>
@@ -185,18 +180,12 @@ export const PinVerificationProvider: React.FC<{ children: React.ReactNode }> = 
         <div className="space-y-4">
           {actionLabel && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              <span className="font-medium">नियोजित बदल:</span> {actionLabel}
+              {actionLabel}
             </div>
           )}
 
-          {roleLabel && (
-            <p className="text-xs text-gray-500">
-              खाते भूमिका: <span className="font-medium text-gray-700">{roleLabel}</span> · प्रत्येक सभासदाचा स्वतंत्र ६ अंकी PIN आहे.
-            </p>
-          )}
-
           {mode === 'loading' && (
-            <p className="text-sm text-gray-600">आपली सुरक्षा PIN स्थिती तपासत आहे…</p>
+            <p className="text-sm text-gray-600">PIN स्थिती तपासत आहे…</p>
           )}
 
           {mode === 'error' && (
@@ -211,7 +200,7 @@ export const PinVerificationProvider: React.FC<{ children: React.ReactNode }> = 
                   onClick={() => closeWithResult(false)}
                   className="rounded-lg border px-4 py-2 text-sm hover:bg-gray-50"
                 >
-                  बंद करा
+                  रद्द करा
                 </button>
               </div>
             </div>
@@ -219,10 +208,6 @@ export const PinVerificationProvider: React.FC<{ children: React.ReactNode }> = 
 
           {mode === 'verify' && (
             <form noValidate onSubmit={handleVerifySubmit} className="space-y-3">
-              <div className="flex items-start gap-2 text-xs text-gray-600">
-                <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-                <span>कोणताही बदल जतन करण्यापूर्वी आपला स्वतंत्र ६ अंकी सुरक्षा PIN टाकणे आवश्यक आहे.</span>
-              </div>
               {error && (
                 <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-sm text-red-800">
                   {error}
@@ -230,7 +215,7 @@ export const PinVerificationProvider: React.FC<{ children: React.ReactNode }> = 
               )}
               <div>
                 <label htmlFor="action-pin-verify" className="mb-1 block text-sm font-medium text-gray-700">
-                  आपला ६ अंकी PIN *
+                  ६ अंकी PIN *
                 </label>
                 <input
                   id="action-pin-verify"
@@ -244,10 +229,6 @@ export const PinVerificationProvider: React.FC<{ children: React.ReactNode }> = 
                   className="w-full rounded-lg border px-3 py-2 text-sm tracking-widest"
                 />
               </div>
-              <p className="flex items-center gap-1.5 text-xs text-gray-500">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                <span>५ चुकीच्या प्रयत्नांनंतर १५ मिनिटांचा लॉक लागू होतो.</span>
-              </p>
               <div className="flex justify-end gap-2 pt-1">
                 <button
                   type="button"
@@ -269,11 +250,6 @@ export const PinVerificationProvider: React.FC<{ children: React.ReactNode }> = 
 
           {(mode === 'setup' || mode === 'manage') && (
             <form noValidate onSubmit={handleSetupOrManageSubmit} className="space-y-3">
-              <p className="text-xs text-gray-600">
-                {mode === 'setup'
-                  ? 'आपल्या खात्यासाठी अद्याप ६ अंकी सुरक्षा PIN सेट केलेला नाही. पुढे जाण्यासाठी आपला स्वतंत्र PIN तयार करा.'
-                  : 'येथून आपण आपला स्वतःचा ६ अंकी सुरक्षा PIN बदलू शकता.'}
-              </p>
               {statusMessage && (
                 <p role="status" className="rounded-lg border border-green-200 bg-green-50 p-2.5 text-sm text-green-800">
                   {statusMessage}
@@ -329,14 +305,13 @@ export const PinVerificationProvider: React.FC<{ children: React.ReactNode }> = 
                   className="w-full rounded-lg border px-3 py-2 text-sm tracking-widest"
                 />
               </div>
-              <p className="text-xs text-gray-500">मराठी (०–९) किंवा इंग्रजी (0–9) अंक वापरू शकता.</p>
               <div className="flex justify-end gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => closeWithResult(false)}
                   className="rounded-lg border px-4 py-2 text-sm hover:bg-gray-50"
                 >
-                  {statusMessage ? 'बंद करा' : 'रद्द करा'}
+                  रद्द करा
                 </button>
                 <button
                   type="submit"

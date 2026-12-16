@@ -221,7 +221,7 @@ const Settings: React.FC = () => {
                   <span>प्रलंबित खर्च मंजुरी</span>
                 </Link>
                 <Link
-                  to="/members"
+                  to="/members#access-control"
                   className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
                 >
                   <Users className="h-4 w-4" />
@@ -229,7 +229,7 @@ const Settings: React.FC = () => {
                 </Link>
               </div>
               <p className="text-xs text-amber-800">
-                संपूर्ण cloud डेटा हटविणे सुरक्षेसाठी बंद आहे. Backup पडताळणी ही restore चाचणी नाही.
+                मुख्य प्रशासक (Main Admin) यांना &quot;सभासद व प्रवेश नियंत्रण&quot; आणि &quot;सभासद व्यवस्थापन&quot; मधून कोणताही सभासद हटवण्याची पूर्ण परवानगी आहे. संपूर्ण cloud व्यवहार डेटा हटविणे सुरक्षेसाठी बंद आहे.
               </p>
             </div>
           )}

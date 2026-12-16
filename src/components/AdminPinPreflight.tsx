@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { LockKeyhole, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { LockKeyhole, AlertTriangle } from 'lucide-react';
 import { getAdminPinStatus, setAdminPin, verifyAdminPin } from '../services/adminSecurityPinService';
 
 // Convert Marathi/Arabic-Indic numerals to ASCII digits and ignore non-digit input.
@@ -65,7 +65,6 @@ const AdminPinPreflight: React.FC = () => {
 
   return <section className="rounded-xl border border-amber-200 bg-white p-5 space-y-4">
     <div className="flex items-center gap-2"><LockKeyhole className="h-5 w-5 text-amber-700"/><h3 className="font-semibold text-gray-900">Factory Reset सुरक्षा PIN</h3></div>
-    <p className="text-sm text-gray-600">प्रत्येक Admin साठी स्वतंत्र ६ अंकी PIN. मराठी (०–९) किंवा इंग्रजी (0–9) अंक वापरू शकता. PIN चा फक्त सुरक्षित hash Supabase मध्ये साठवला जातो; PIN browser storage मध्ये ठेवला जात नाही.</p>
     {loading ? <p className="text-sm text-gray-500">PIN स्थिती तपासत आहे…</p> : <>
       <form noValidate onSubmit={handleSave} className="space-y-3">
         {configured && <div><label className="mb-1 block text-sm font-medium">सध्याचा PIN</label><input type="password" inputMode="numeric" autoComplete="off" value={currentPin} onChange={e=>setCurrentPin(normalizePinInput(e.target.value))} className="w-full rounded-lg border px-3 py-2" /></div>}
@@ -101,15 +100,14 @@ const AdminPinPreflight: React.FC = () => {
             <p className="text-sm text-amber-900">Backup तयार झाला आहे; पण स्वतंत्र Restore चाचणी पूर्ण झालेली नाही. त्यामुळे या बटणातून अद्याप कोणताही डेटा हटवता येणार नाही.</p>
           </div>
           <button type="button" disabled className="cursor-not-allowed rounded-lg bg-gray-300 px-4 py-2 text-sm font-semibold text-gray-600">Factory Reset — Restore Test आवश्यक</button>
-          <button type="button" onClick={() => { setResetOpen(false); setResetVerified(false); }} className="rounded-lg border px-4 py-2 text-sm">बंद करा</button>
+          <button type="button" onClick={() => { setResetOpen(false); setResetVerified(false); }} className="rounded-lg border px-4 py-2 text-sm">मागे</button>
         </div>}
       </>}
     </div>}
     <div className="rounded-lg bg-amber-50 p-3 space-y-1">
       <p className="flex items-center gap-2 text-sm font-semibold text-amber-900"><AlertTriangle className="h-4 w-4"/>Factory Reset अद्याप बंद आहे</p>
-      <p className="text-sm text-amber-900">PIN सेट व पडताळणी करता येते; यामुळे कोणताही डेटा हटवला जाणार नाही. Backup Restore प्रक्रिया स्वतंत्र चाचणी वातावरणात यशस्वीरीत्या तपासल्यानंतरच Reset सुविधा विकसित व सक्रिय केली जाईल.</p>
+      <p className="text-sm text-amber-900">PIN सेट व पडताळणी करता येते; यामुळे कोणताही डेटा हटवला जाणार नाही.</p>
     </div>
-    <p className="flex items-center gap-2 text-xs text-gray-500"><ShieldCheck className="h-4 w-4"/>५ चुकीच्या प्रयत्नांनंतर १५ मिनिटांचा लॉक लागू होतो.</p>
   </section>;
 };
 

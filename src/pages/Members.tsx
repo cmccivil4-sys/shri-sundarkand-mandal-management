@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Users, UserPlus, Edit2, UserCheck, UserX, Search, Mail, Copy, Ban } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { Users, UserPlus, Edit2, UserCheck, UserX, Search, Mail, Copy, Ban, Trash2, ShieldCheck } from 'lucide-react';
 import { Modal } from '../components/common/Modal';
 import { Member } from '../types/Transaction';
-import { listCloudMembers, createCloudMember, updateCloudMember } from '../services/cloudDirectoryService';
+import { listCloudMembers, createCloudMember, updateCloudMember, deleteCloudMember } from '../services/cloudDirectoryService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { createCloudInvitation, listCloudInvitations, revokeCloudInvitation, type CloudInvitation } from '../services/cloudInvitationService';
-import { listCloudAccessMembers, setCloudAccessMemberStatus, listCloudAdminApprovals, getCurrentAdminUserId, promoteInitialCoAdmin, requestAdminPromotion, requestAdminRemoval, approveAdminRoleChange, rejectAdminRoleChange, type CloudAccessMember, type CloudAdminApproval } from '../services/cloudMembershipService';
+import { listCloudAccessMembers, setCloudAccessMemberStatus, listCloudAdminApprovals, getCurrentAdminUserId, getMainAdminUserId, deleteCloudAccessMember, promoteInitialCoAdmin, requestAdminPromotion, requestAdminRemoval, approveAdminRoleChange, rejectAdminRoleChange, type CloudAccessMember, type CloudAdminApproval } from '../services/cloudMembershipService';
 import { usePinVerification } from '../contexts/PinVerificationContext';
 
 const ROLE_OPTIONS = [
@@ -19,6 +20,7 @@ const ROLE_OPTIONS = [
 ];
 
 const Members: React.FC = () => {
+  const location = useLocation();
   const [refreshKey, setRefreshKey] = useState(0);
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,7 +39,16 @@ const Members: React.FC = () => {
   const [accessMembers, setAccessMembers] = useState<CloudAccessMember[]>([]);
   const [adminApprovals, setAdminApprovals] = useState<CloudAdminApproval[]>([]);
   const [currentUserId, setCurrentUserId] = useState('');
+  const [mainAdminUserId, setMainAdminUserId] = useState<string | null>(null);
   const [roleBusyId, setRoleBusyId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<
+    | { kind: 'access'; member: CloudAccessMember }
+    | { kind: 'directory'; member: Member }
+    | null
+  >(null);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const { requirePin } = usePinVerification();
 
   const [form, setForm] = useState({
@@ -69,13 +80,28 @@ const Members: React.FC = () => {
         const [rows, accessRows, approvalRows, userId] = await Promise.all([
           listCloudInvitations(), listCloudAccessMembers(), listCloudAdminApprovals(), getCurrentAdminUserId()
         ]);
+        const primaryAdminId = await getMainAdminUserId(accessRows);
         if (active) {
-          setInvitations(rows); setAccessMembers(accessRows); setAdminApprovals(approvalRows); setCurrentUserId(userId);
+          setInvitations(rows);
+          setAccessMembers(accessRows);
+          setAdminApprovals(approvalRows);
+          setCurrentUserId(userId);
+          setMainAdminUserId(primaryAdminId);
         }
       }
     }).catch(() => { if (active) setIsAdmin(false); });
     return () => { active = false; };
   }, [refreshKey]);
+
+  useEffect(() => {
+    if (!location.hash) return;
+    const id = location.hash.replace(/^#/, '');
+    const timer = window.setTimeout(() => {
+      const target = document.getElementById(id);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+    return () => window.clearTimeout(timer);
+  }, [location.hash, isAdmin, loading]);
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,8 +142,10 @@ const Members: React.FC = () => {
 
   const refreshAdminManagement = async () => {
     const [rows, approvalRows] = await Promise.all([listCloudAccessMembers(), listCloudAdminApprovals()]);
+    const primaryAdminId = await getMainAdminUserId(rows);
     setAccessMembers(rows);
     setAdminApprovals(approvalRows);
+    setMainAdminUserId(primaryAdminId);
   };
 
   const handlePromoteAccessMember = async (member: CloudAccessMember) => {
@@ -284,7 +312,60 @@ const Members: React.FC = () => {
     }
   };
 
+  const isMainAdmin = Boolean(isAdmin && currentUserId && mainAdminUserId === currentUserId);
   const activeAdminCount = accessMembers.filter(member => member.is_active && member.role === 'admin').length;
+
+  const openDeleteAccessModal = (member: CloudAccessMember) => {
+    if (!isMainAdmin || member.user_id === currentUserId) return;
+    setDeleteReason('');
+    setDeleteError('');
+    setDeleteTarget({ kind: 'access', member });
+  };
+
+  const openDeleteDirectoryModal = (member: Member) => {
+    if (!isMainAdmin) return;
+    setDeleteReason('');
+    setDeleteError('');
+    setDeleteTarget({ kind: 'directory', member });
+  };
+
+  const handleConfirmDelete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteTarget || !isMainAdmin) return;
+    setDeleteError('');
+
+    const targetLabel =
+      deleteTarget.kind === 'access'
+        ? deleteTarget.member.full_name || deleteTarget.member.email
+        : deleteTarget.member.name;
+
+    const pinOk = await requirePin({
+      actionLabel:
+        deleteTarget.kind === 'access'
+          ? `अॅप सदस्य कायमचा हटवा: ${targetLabel}`
+          : `सभासद निर्देशिकेतून कायमचा हटवा: ${targetLabel}`,
+    });
+    if (!pinOk) return;
+
+    setDeleteBusy(true);
+    try {
+      if (deleteTarget.kind === 'access') {
+        await deleteCloudAccessMember(deleteTarget.member.user_id, deleteReason);
+        await refreshAdminManagement();
+        setInviteMessage(`${targetLabel} यांचे मंडळ अॅप सदस्यत्व कायमचे हटवले गेले.`);
+      } else {
+        await deleteCloudMember(deleteTarget.member.id, deleteReason);
+        setNotice({ type: 'ok', text: `${targetLabel} यांना सभासद यादीतून कायमचे हटवले गेले.` });
+        setRefreshKey((k) => k + 1);
+      }
+      setDeleteTarget(null);
+      setDeleteReason('');
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'सभासद हटवता आला नाही.');
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -353,17 +434,25 @@ const Members: React.FC = () => {
       )}
 
       {isAdmin && (
-        <section className="rounded-xl border bg-white p-5 space-y-3">
+        <section id="access-control" className="rounded-xl border bg-white p-5 space-y-3">
           <div><h3 className="font-semibold text-gray-900">अॅप वापरकर्ता प्रवेश नियंत्रण</h3><p className="mt-1 text-sm text-gray-500">येथील सदस्य हे प्रत्यक्ष sign-in करू शकणारे खातेधारक आहेत; सभासद निर्देशिका स्वतंत्र आहे.</p></div>
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <span className="rounded-full bg-amber-50 px-3 py-1 text-amber-900">सक्रिय Admin: {activeAdminCount}</span>
             <span className="text-gray-500">प्रारंभिक सह-Admin नियुक्ती थेट; त्यानंतर प्रत्येक भूमिका बदलासाठी दुसऱ्या Admin ची मंजुरी आवश्यक.</span>
           </div>
-          {accessMembers.length===0?<p className="text-sm text-gray-500">अद्याप कोणतेही अॅप वापरकर्ता सदस्य नाहीत.</p>:<div className="overflow-x-auto"><table className="min-w-full text-sm"><thead><tr className="border-b text-left text-gray-500"><th className="p-2">नाव / ईमेल</th><th className="p-2">भूमिका</th><th className="p-2">प्रवेश</th><th className="p-2">प्रशासक भूमिका</th><th className="p-2">प्रवेश नियंत्रण</th></tr></thead><tbody>{accessMembers.map(member=><tr key={member.user_id} className="border-b"><td className="p-2"><div className="font-medium">{member.full_name||'नाव उपलब्ध नाही'}</div><div className="text-xs text-gray-500">{member.email}</div></td><td className="p-2">{member.role==='admin'?'प्रशासक':'सदस्य'}</td><td className="p-2">{member.is_active?'सक्रिय':'निष्क्रिय'}</td><td className="p-2 whitespace-nowrap">
+          {isMainAdmin ? (
+            <div className="flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-900">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-green-700" />
+              <span>आपण मुख्य प्रशासक (Main Admin) आहात — आपण इतर कोणताही सदस्य किंवा सह-प्रशासक कायमचा हटवू शकता.</span>
+            </div>
+          ) : (
+            <p className="text-xs text-gray-500">फक्त मुख्य प्रशासक (Main Admin) अॅप वापरकर्ता सदस्य किंवा निर्देशिका सभासद कायमचे हटवू शकतात.</p>
+          )}
+          {accessMembers.length===0?<p className="text-sm text-gray-500">अद्याप कोणतेही अॅप वापरकर्ता सदस्य नाहीत.</p>:<div className="overflow-x-auto"><table className="min-w-full text-sm"><thead><tr className="border-b text-left text-gray-500"><th className="p-2">नाव / ईमेल</th><th className="p-2">भूमिका</th><th className="p-2">प्रवेश</th><th className="p-2">प्रशासक भूमिका</th><th className="p-2">प्रवेश नियंत्रण</th>{isMainAdmin && <th className="p-2">हटवा</th>}</tr></thead><tbody>{accessMembers.map(member=><tr key={member.user_id} className="border-b"><td className="p-2"><div className="font-medium flex flex-wrap items-center gap-1.5"><span>{member.full_name||'नाव उपलब्ध नाही'}</span>{member.user_id===mainAdminUserId && <span className="rounded bg-green-100 px-1.5 py-0.5 text-[11px] font-medium text-green-800">मुख्य प्रशासक</span>}</div><div className="text-xs text-gray-500">{member.email}</div></td><td className="p-2">{member.role==='admin'?'प्रशासक':'सदस्य'}</td><td className="p-2">{member.is_active?'सक्रिय':'निष्क्रिय'}</td><td className="p-2 whitespace-nowrap">
             {member.role==='member' && member.is_active && <button type="button" disabled={!!roleBusyId} onClick={()=>void handlePromoteAccessMember(member)} className="rounded border px-2 py-1 text-xs text-forest disabled:opacity-50">{roleBusyId===member.user_id?'प्रक्रिया…':activeAdminCount===1?'सह-Admin नियुक्त करा':'पदोन्नती विनंती'}</button>}
             {member.role==='admin' && member.is_active && member.user_id!==currentUserId && activeAdminCount>1 && <button type="button" disabled={!!roleBusyId} onClick={()=>void handleRequestAdminRemoval(member)} className="rounded border border-red-200 px-2 py-1 text-xs text-red-700 disabled:opacity-50">{roleBusyId===member.user_id?'प्रक्रिया…':'Admin भूमिका बदल विनंती'}</button>}
             {member.role==='admin' && member.user_id===currentUserId && <span className="text-xs text-gray-400">आपले खाते</span>}
-          </td><td className="p-2">{member.role==='member'&&<button onClick={()=>handleToggleAccess(member)} className={member.is_active?'text-red-700':'text-green-700'}>{member.is_active?'प्रवेश बंद करा':'प्रवेश सुरू करा'}</button>}</td></tr>)}</tbody></table></div>}
+          </td><td className="p-2">{member.role==='member'&&<button onClick={()=>handleToggleAccess(member)} className={member.is_active?'text-red-700':'text-green-700'}>{member.is_active?'प्रवेश बंद करा':'प्रवेश सुरू करा'}</button>}</td>{isMainAdmin && <td className="p-2 whitespace-nowrap">{member.user_id!==currentUserId ? <button type="button" onClick={()=>openDeleteAccessModal(member)} className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100"><Trash2 className="h-3.5 w-3.5"/><span>हटवा</span></button> : <span className="text-xs text-gray-400">-</span>}</td>}</tr>)}</tbody></table></div>}
           {adminApprovals.length>0 && <div className="space-y-3 border-t pt-4">
             <h4 className="font-semibold text-gray-900">प्रलंबित Admin मंजुरी</h4>
             {adminApprovals.map(approval=>{
@@ -407,7 +496,7 @@ const Members: React.FC = () => {
       </div>
 
       {/* Members Table */}
-      <div className="bg-white rounded-xl border shadow-xs overflow-hidden">
+      <div id="member-directory" className="bg-white rounded-xl border shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           {loading ? <div className="p-8 text-center text-gray-500">सभासद माहिती लोड होत आहे…</div> : filteredMembers.length === 0 ? (
             <div className="p-8 text-center text-gray-500 text-sm">
@@ -484,6 +573,16 @@ const Members: React.FC = () => {
                           </>
                         )}
                       </button>
+                      {isMainAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => openDeleteDirectoryModal(m)}
+                          className="inline-flex items-center px-2.5 py-1 bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 rounded text-xs font-medium"
+                        >
+                          <Trash2 className="w-3 h-3 mr-1" />
+                          हटवा
+                        </button>
+                      )}
                     </td>}
                   </tr>
                 ))}
@@ -617,6 +716,81 @@ const Members: React.FC = () => {
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Main Admin Permanent Delete Confirmation Modal */}
+      <Modal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => {
+          if (!deleteBusy) {
+            setDeleteTarget(null);
+            setDeleteError('');
+          }
+        }}
+        title={
+          deleteTarget?.kind === 'access'
+            ? 'अॅप सदस्य कायमचा हटवा'
+            : 'सभासद नोंदीतून कायमचा हटवा'
+        }
+      >
+        {deleteTarget && (
+          <form onSubmit={handleConfirmDelete} className="space-y-4">
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+              {deleteTarget.kind === 'access' ? (
+                <>
+                  <strong>{deleteTarget.member.full_name || deleteTarget.member.email}</strong> (
+                  {deleteTarget.member.email}) यांचे मंडळ अॅप सदस्यत्व आणि त्यांचा सुरक्षा PIN कायमचा हटवला जाईल. जुन्या आर्थिक नोंदी व audit इतिहास सुरक्षित राहतील.
+                </>
+              ) : (
+                <>
+                  <strong>{deleteTarget.member.name}</strong> यांची नोंद सभासद निर्देशिकेतून कायमची हटवली जाईल. ही क्रिया मागे घेता येणार नाही.
+                </>
+              )}
+            </div>
+
+            {deleteError && (
+              <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-sm text-red-800">
+                {deleteError}
+              </p>
+            )}
+
+            <div>
+              <label htmlFor="delete-member-reason" className="block text-sm font-medium text-gray-700 mb-1">
+                हटवण्याचे कारण (ऐच्छिक)
+              </label>
+              <input
+                id="delete-member-reason"
+                type="text"
+                value={deleteReason}
+                onChange={(e) => setDeleteReason(e.target.value)}
+                placeholder="उदा. सदस्यत्व समाप्त / चुकीची नोंद"
+                className="w-full border rounded-lg px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={() => {
+                  setDeleteTarget(null);
+                  setDeleteError('');
+                }}
+                className="px-4 py-2 bg-gray-200 text-gray-800 rounded text-sm hover:bg-gray-300 disabled:opacity-50"
+              >
+                रद्द करा
+              </button>
+              <button
+                type="submit"
+                disabled={deleteBusy}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-red-700 text-white rounded text-sm font-medium hover:bg-red-800 disabled:opacity-50"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{deleteBusy ? 'हटवत आहे…' : 'कायमचा हटवा'}</span>
+              </button>
+            </div>
+          </form>
+        )}
       </Modal>
     </div>
   );

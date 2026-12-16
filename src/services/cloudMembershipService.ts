@@ -100,3 +100,37 @@ export async function rejectAdminRoleChange(approvalId: string, reason: string):
   const { error } = await client().rpc('reject_admin_approval', { p_approval_id: approvalId, p_reason: reason });
   if (error) throw error;
 }
+
+function isMissingRpcError(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  return error.code === 'PGRST202' || (error.message ?? '').includes('Could not find the function');
+}
+
+export async function getMainAdminUserId(accessMembers?: CloudAccessMember[]): Promise<string | null> {
+  const { mandalId } = await adminContext();
+  const { data, error } = await client().rpc('get_main_admin_user_id', { p_mandal_id: mandalId });
+  if (!error) {
+    return typeof data === 'string' && data ? data : null;
+  }
+  if (!isMissingRpcError(error)) {
+    throw error;
+  }
+  const rows = accessMembers ?? (await listCloudAccessMembers());
+  return rows.find((row) => row.is_active && row.role === 'admin')?.user_id ?? null;
+}
+
+export async function deleteCloudAccessMember(userId: string, reason?: string): Promise<void> {
+  const { mandalId } = await adminContext();
+  const { error } = await client().rpc('delete_mandal_access_member', {
+    p_mandal_id: mandalId,
+    p_target_user_id: userId,
+    p_reason: reason?.trim() || null,
+  });
+  if (error) {
+    if (isMissingRpcError(error)) {
+      throw new Error('सदस्य कायमचा हटवण्याची सुविधा सुरू करण्यासाठी Supabase मध्ये migration 13_main_admin_delete_member.sql लागू करणे आवश्यक आहे.');
+    }
+    throw error;
+  }
+}
+

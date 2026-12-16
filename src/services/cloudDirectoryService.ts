@@ -52,3 +52,30 @@ export async function updateCloudMember(id:string,updates:Partial<Member>):Promi
   if(error) throw error;
   return mapMember(data as DirectoryRow);
 }
+
+export async function deleteCloudMember(id: string, reason?: string): Promise<void> {
+  const { db, mandalId } = await context();
+  const { error } = await db.rpc('delete_mandal_directory_member', {
+    p_mandal_id: mandalId,
+    p_member_id: id,
+    p_reason: reason?.trim() || null,
+  });
+  if (!error) return;
+  if (error.code === 'PGRST202' || (error.message ?? '').includes('Could not find the function')) {
+    const { data: deletedRows, error: deleteError } = await db
+      .from('mandal_directory_members')
+      .delete()
+      .eq('id', id)
+      .eq('mandal_id', mandalId)
+      .select('id');
+    if (deleteError) {
+      throw new Error('सभासद हटवण्यासाठी मुख्य प्रशासक परवानगी आणि Supabase migration 13_main_admin_delete_member.sql लागू असणे आवश्यक आहे.');
+    }
+    if (!deletedRows || deletedRows.length === 0) {
+      throw new Error('फक्त मुख्य प्रशासक (Main Admin) सभासद कायमचे हटवू शकतात किंवा हा सभासद आढळला नाही.');
+    }
+    return;
+  }
+  throw error;
+}
+
