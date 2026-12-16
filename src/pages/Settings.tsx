@@ -179,7 +179,7 @@ const Settings: React.FC = () => {
 
       {/* Section 2: Admin Data Management (Admin Only) */}
       {isAdmin && (
-        <section id="admin-data-management" className="rounded-xl border bg-white shadow-xs overflow-hidden">
+        <section id="admin-data-management" className="rounded-xl border bg-white shadow-sm overflow-hidden">
           <button
             type="button"
             onClick={() => toggleSection('admin')}
@@ -237,7 +237,7 @@ const Settings: React.FC = () => {
       )}
 
       {/* Section 3: मंडळ व अहवाल सेटिंग्ज */}
-      <section id="mandal-report-settings" className="bg-white rounded-xl border shadow-xs overflow-hidden">
+      <section id="mandal-report-settings" className="bg-white rounded-xl border shadow-sm overflow-hidden">
         <button
           type="button"
           onClick={() => toggleSection('mandal')}
@@ -362,16 +362,6 @@ const Settings: React.FC = () => {
                 <input
                   type="checkbox"
                   disabled={!isAdmin}
-                  checked={form.showCancelledInReports}
-                  onChange={(e) => setForm({ ...form, showCancelledInReports: e.target.checked })}
-                  className="mr-2"
-                />
-                PDF व Excel व्यवहार तपशीलात रद्द केलेल्या नोंदी (रद्द कारणासह) दर्शवा (एकूण रकमेतून वगळून)
-              </label>
-              <label className="flex items-center text-sm text-gray-700">
-                <input
-                  type="checkbox"
-                  disabled={!isAdmin}
                   checked={form.includePaymentBreakdownInExport}
                   onChange={(e) => setForm({ ...form, includePaymentBreakdownInExport: e.target.checked })}
                   className="mr-2"
@@ -405,7 +395,7 @@ const Settings: React.FC = () => {
 
       {/* Section 4: फॅक्टरी डेटा रीसेट (Admin Only — Collapsible: PIN Preflight + Option A Settings/Cache Reset) */}
       {isAdmin && (
-        <section id="factory-reset" className="bg-white rounded-xl border border-amber-200 shadow-xs overflow-hidden">
+        <section id="factory-reset" className="bg-white rounded-xl border border-amber-200 shadow-sm overflow-hidden">
           <button
             type="button"
             onClick={() => toggleSection('reset')}

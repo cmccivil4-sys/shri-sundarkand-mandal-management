@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { LockKeyhole, ShieldCheck, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { LockKeyhole, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import {
   getAdminPinStatus,
   resetMandalTransactions,
@@ -130,10 +130,6 @@ const AdminPinPreflight: React.FC = () => {
         <LockKeyhole className="h-5 w-5 text-amber-700" />
         <h3 className="font-semibold text-gray-900">Factory Reset सुरक्षा PIN</h3>
       </div>
-      <p className="text-sm text-gray-600">
-        प्रत्येक Admin साठी स्वतंत्र ६ अंकी PIN. मराठी (०–९) किंवा इंग्रजी (0–9) अंक वापरू शकता.
-        PIN चा फक्त सुरक्षित hash Supabase मध्ये साठवला जातो; PIN browser storage मध्ये ठेवला जात नाही.
-      </p>
 
       {loading ? <p className="text-sm text-gray-500">PIN स्थिती तपासत आहे…</p> : (
         <form noValidate onSubmit={handleSave} className="space-y-3">
@@ -281,11 +277,6 @@ const AdminPinPreflight: React.FC = () => {
           )}
         </div>
       )}
-
-      <p className="flex items-center gap-2 text-xs text-gray-500">
-        <ShieldCheck className="h-4 w-4" />
-        पाच चुकीच्या PIN प्रयत्नांनंतर १५ मिनिटांचा लॉक लागू होतो. PIN व Admin अधिकारांची अंतिम पडताळणी सर्व्हरवर होते.
-      </p>
     </section>
   );
 };

@@ -82,7 +82,7 @@ const Programs: React.FC = () => {
     <div className="space-y-4">
       <h2 className="text-xl font-semibold text-gray-800">कार्यक्रम व उत्सव</h2>
       {loading && <p className="text-sm text-gray-500">कार्यक्रम लोड होत आहेत…</p>}
-      {isAdmin && <button onClick={openAddModal} className="px-4 py-2 bg-forest text-white rounded hover:bg-forest-600">
+      {isAdmin && <button onClick={openAddModal} className="px-4 py-2 bg-forest text-white rounded hover:bg-amber-800 transition">
         नवीन कार्यक्रम जोडा
       </button>}
       {notice && (
@@ -124,7 +124,7 @@ const Programs: React.FC = () => {
                   <td className="px-4 py-2">{p.status === 'PLANNED' ? 'योजनाबद्ध' : p.status === 'ONGOING' ? 'सध्या चालू' : 'पूर्ण'}
                   </td>
                   {isAdmin && <td className="px-4 py-2 space-x-2">
-                    <button onClick={() => openEditModal(p)} className="px-2 py-1 bg-saffron text-white rounded hover:bg-saffron-600">
+                    <button onClick={() => openEditModal(p)} className="px-2 py-1 bg-saffron text-white rounded hover:bg-amber-600 transition">
                       संपादित करा
                     </button>
                     <button onClick={() => { setNotice(null); setPendingDeleteId(p.id); }} className="px-2 py-1 bg-gray-300 text-gray-800 rounded hover:bg-gray-400">
@@ -185,7 +185,7 @@ const Programs: React.FC = () => {
             <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 bg-gray-300 text-gray-800 rounded hover:bg-gray-400">
               रद्द करा
             </button>
-            <button type="submit" className="px-4 py-2 bg-forest text-white rounded hover:bg-forest-600">
+            <button type="submit" className="px-4 py-2 bg-forest text-white rounded hover:bg-amber-800 transition">
               {editingProgram ? 'अपडेट करा' : 'जोडा'}
             </button>
           </div>

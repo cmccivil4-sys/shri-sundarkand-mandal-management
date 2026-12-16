@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Users, UserPlus, Edit2, UserCheck, UserX, Search, Mail, Copy, Ban, Trash2, ShieldCheck } from 'lucide-react';
+import { Users, UserPlus, Edit2, UserCheck, UserX, Search, Mail, Copy, Ban, Trash2, ShieldCheck, ChevronDown } from 'lucide-react';
 import { Modal } from '../components/common/Modal';
 import { Member } from '../types/Transaction';
 import { listCloudMembers, createCloudMember, updateCloudMember, deleteCloudMember } from '../services/cloudDirectoryService';
@@ -49,6 +49,8 @@ const Members: React.FC = () => {
   const [deleteReason, setDeleteReason] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [approvalsOpen, setApprovalsOpen] = useState(false);
   const { requirePin } = usePinVerification();
 
   const [form, setForm] = useState({
@@ -96,6 +98,9 @@ const Members: React.FC = () => {
   useEffect(() => {
     if (!location.hash) return;
     const id = location.hash.replace(/^#/, '');
+    if (id === 'invite' || id === 'invite-member') {
+      setInviteOpen(true);
+    }
     const timer = window.setTimeout(() => {
       const target = document.getElementById(id);
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -128,7 +133,7 @@ const Members: React.FC = () => {
       return;
     }
     const pinOk = await requirePin({
-      actionLabel: active ? 'सदस्याचा अॅप प्रवेश सुरू करा' : 'सदस्याचा अॅप प्रवेश बंद करा',
+      actionLabel: active ? 'सदस्याचा ॲप प्रवेश सुरू करा' : 'सदस्याचा ॲप प्रवेश बंद करा',
     });
     if (!pinOk) return;
     try {
@@ -342,7 +347,7 @@ const Members: React.FC = () => {
     const pinOk = await requirePin({
       actionLabel:
         deleteTarget.kind === 'access'
-          ? `अॅप सदस्य कायमचा हटवा: ${targetLabel}`
+          ? `ॲप सदस्य कायमचा हटवा: ${targetLabel}`
           : `सभासद निर्देशिकेतून कायमचा हटवा: ${targetLabel}`,
     });
     if (!pinOk) return;
@@ -352,7 +357,7 @@ const Members: React.FC = () => {
       if (deleteTarget.kind === 'access') {
         await deleteCloudAccessMember(deleteTarget.member.user_id, deleteReason);
         await refreshAdminManagement();
-        setInviteMessage(`${targetLabel} यांचे मंडळ अॅप सदस्यत्व कायमचे हटवले गेले.`);
+        setInviteMessage(`${targetLabel} यांचे मंडळ ॲप सदस्यत्व कायमचे हटवले गेले.`);
       } else {
         await deleteCloudMember(deleteTarget.member.id, deleteReason);
         setNotice({ type: 'ok', text: `${targetLabel} यांना सभासद यादीतून कायमचे हटवले गेले.` });
@@ -383,7 +388,7 @@ const Members: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {isAdmin && <button
             onClick={openAddModal}
-            className="inline-flex items-center space-x-2 px-4 py-2 bg-forest text-white rounded-lg hover:bg-green-800 transition text-sm font-medium"
+            className="inline-flex items-center space-x-2 px-4 py-2 bg-forest text-white rounded-lg hover:bg-amber-800 transition text-sm font-medium"
           >
             <UserPlus className="w-4 h-4" />
             <span>नवीन सभासद जोडा</span>
@@ -393,15 +398,15 @@ const Members: React.FC = () => {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white p-4 rounded-xl border shadow-xs">
+        <div className="bg-white p-4 rounded-xl border shadow-sm">
           <span className="text-xs font-medium text-gray-500">एकूण सभासद</span>
           <p className="mt-1 text-2xl font-bold text-gray-900">{counts.total}</p>
         </div>
-        <div className="bg-white p-4 rounded-xl border border-green-200 shadow-xs">
+        <div className="bg-white p-4 rounded-xl border border-green-200 shadow-sm">
           <span className="text-xs font-medium text-green-700">सक्रिय सभासद</span>
           <p className="mt-1 text-2xl font-bold text-green-800">{counts.active}</p>
         </div>
-        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
+        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
           <span className="text-xs font-medium text-gray-600">निष्क्रिय सभासद</span>
           <p className="mt-1 text-2xl font-bold text-gray-700">{counts.inactive}</p>
         </div>
@@ -421,53 +426,102 @@ const Members: React.FC = () => {
       )}
 
       {isAdmin && (
-        <section className="rounded-xl border bg-white p-5 space-y-4">
-          <div><h3 className="flex items-center gap-2 font-semibold text-gray-900"><Mail className="h-5 w-5"/>अॅप प्रवेशासाठी सदस्य आमंत्रित करा</h3><p className="mt-1 text-sm text-gray-500">ही सुविधा login access देते; वरील सभासद निर्देशिका ही स्वतंत्र नोंदवही आहे.</p></div>
-          <form onSubmit={handleInvite} className="flex flex-col sm:flex-row gap-2">
-            <input type="email" required value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="सदस्याचा ईमेल पत्ता" className="min-w-0 flex-1 rounded-lg border px-3 py-2"/>
-            <button disabled={inviteBusy} className="rounded-lg bg-forest px-4 py-2 text-white disabled:opacity-50">{inviteBusy?'तयार होत आहे…':'Invitation तयार करा'}</button>
-          </form>
-          {inviteMessage && <p role="status" className="text-sm text-gray-700">{inviteMessage}</p>}
-          {inviteLink && <div className="flex flex-col sm:flex-row gap-2"><input readOnly value={inviteLink} className="min-w-0 flex-1 rounded border bg-gray-50 px-3 py-2 text-xs"/><button type="button" onClick={()=>navigator.clipboard.writeText(inviteLink)} className="inline-flex items-center justify-center gap-2 rounded border px-3 py-2 text-sm"><Copy className="h-4 w-4"/>लिंक कॉपी</button></div>}
-          {invitations.length>0 && <div className="overflow-x-auto"><table className="min-w-full text-sm"><thead><tr className="border-b text-left text-gray-500"><th className="p-2">ईमेल</th><th className="p-2">स्थिती</th><th className="p-2">वैधता</th><th className="p-2">क्रिया</th></tr></thead><tbody>{invitations.map(inv=>{const status=inv.used?'स्वीकारले':inv.revoked_at?'रद्द':new Date(inv.expires_at)<=new Date()?'कालबाह्य':'प्रलंबित';return <tr key={inv.id} className="border-b"><td className="p-2">{inv.email}</td><td className="p-2">{status}</td><td className="p-2">{new Date(inv.expires_at).toLocaleString('mr-IN')}</td><td className="p-2">{status==='प्रलंबित'&&<button onClick={()=>handleRevokeInvite(inv.id)} className="inline-flex items-center gap-1 text-red-700"><Ban className="h-4 w-4"/>रद्द</button>}</td></tr>;})}</tbody></table></div>}
+        <section id="invite-member" className="rounded-xl border bg-white shadow-sm overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setInviteOpen((prev) => !prev)}
+            aria-expanded={inviteOpen}
+            aria-controls="invite-member-panel"
+            className="w-full flex items-center justify-between gap-4 p-5 text-left hover:bg-gray-50 transition"
+          >
+            <div className="min-w-0">
+              <h3 className="flex items-center gap-2 font-semibold text-gray-900">
+                <Mail className="h-5 w-5 text-forest shrink-0" />
+                <span>ॲप प्रवेशासाठी सदस्य आमंत्रित करा</span>
+              </h3>
+              <p className="mt-0.5 text-sm text-gray-500">
+                नवीन सदस्य आमंत्रण लिंक तयार करा व प्रलंबित आमंत्रणे पहा.
+              </p>
+            </div>
+            <ChevronDown
+              className={`w-5 h-5 text-gray-500 shrink-0 transition-transform duration-200 ${
+                inviteOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          {inviteOpen && (
+            <div id="invite-member-panel" className="px-5 pb-5 pt-4 border-t space-y-4">
+              <form onSubmit={handleInvite} className="flex flex-col sm:flex-row gap-2">
+                <input type="email" required value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="सदस्याचा ईमेल पत्ता" className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm"/>
+                <button disabled={inviteBusy} className="rounded-lg bg-forest px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 transition disabled:opacity-50">{inviteBusy?'तयार होत आहे…':'Invitation तयार करा'}</button>
+              </form>
+              {inviteMessage && <p role="status" className="text-sm text-gray-700">{inviteMessage}</p>}
+              {inviteLink && <div className="flex flex-col sm:flex-row gap-2"><input readOnly value={inviteLink} className="min-w-0 flex-1 rounded border bg-gray-50 px-3 py-2 text-xs"/><button type="button" onClick={()=>navigator.clipboard.writeText(inviteLink)} className="inline-flex items-center justify-center gap-2 rounded border px-3 py-2 text-sm hover:bg-gray-50"><Copy className="h-4 w-4"/>लिंक कॉपी</button></div>}
+              {invitations.length>0 && <div className="overflow-x-auto"><table className="min-w-full text-sm"><thead><tr className="border-b text-left text-gray-500"><th className="p-2">ईमेल</th><th className="p-2">स्थिती</th><th className="p-2">वैधता</th><th className="p-2">क्रिया</th></tr></thead><tbody>{invitations.map(inv=>{const status=inv.used?'स्वीकारले':inv.revoked_at?'रद्द':new Date(inv.expires_at)<=new Date()?'कालबाह्य':'प्रलंबित';return <tr key={inv.id} className="border-b"><td className="p-2">{inv.email}</td><td className="p-2">{status}</td><td className="p-2">{new Date(inv.expires_at).toLocaleString('mr-IN')}</td><td className="p-2">{status==='प्रलंबित'&&<button onClick={()=>handleRevokeInvite(inv.id)} className="inline-flex items-center gap-1 text-red-700"><Ban className="h-4 w-4"/>रद्द</button>}</td></tr>;})}</tbody></table></div>}
+            </div>
+          )}
         </section>
       )}
 
       {isAdmin && (
-        <section id="access-control" className="rounded-xl border bg-white p-5 space-y-3">
-          <div><h3 className="font-semibold text-gray-900">अॅप वापरकर्ता प्रवेश नियंत्रण</h3><p className="mt-1 text-sm text-gray-500">येथील सदस्य हे प्रत्यक्ष sign-in करू शकणारे खातेधारक आहेत; सभासद निर्देशिका स्वतंत्र आहे.</p></div>
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            <span className="rounded-full bg-amber-50 px-3 py-1 text-amber-900">सक्रिय Admin: {activeAdminCount}</span>
-            <span className="text-gray-500">प्रारंभिक सह-Admin नियुक्ती थेट; त्यानंतर प्रत्येक भूमिका बदलासाठी दुसऱ्या Admin ची मंजुरी आवश्यक.</span>
+        <section id="access-control" className="rounded-xl border bg-white shadow-sm p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-semibold text-gray-900">प्रशासक व ॲप वापरकर्ता यादी</h3>
+              <p className="mt-0.5 text-sm text-gray-500">मंडळाचे सक्रिय Admin आणि sign-in प्रवेश असलेले सदस्य.</p>
+            </div>
+            <span className="rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-medium text-amber-900">
+              सक्रिय Admin: {activeAdminCount}
+            </span>
           </div>
-          {isMainAdmin ? (
+          {isMainAdmin && (
             <div className="flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-900">
               <ShieldCheck className="h-4 w-4 shrink-0 text-green-700" />
-              <span>आपण मुख्य प्रशासक (Main Admin) आहात — आपण इतर कोणताही सदस्य किंवा सह-प्रशासक कायमचा हटवू शकता.</span>
+              <span>मुख्य प्रशासक (Main Admin) — आपण कोणताही सदस्य किंवा सह-प्रशासक हटवू शकता.</span>
             </div>
-          ) : (
-            <p className="text-xs text-gray-500">फक्त मुख्य प्रशासक (Main Admin) अॅप वापरकर्ता सदस्य किंवा निर्देशिका सभासद कायमचे हटवू शकतात.</p>
           )}
-          {accessMembers.length===0?<p className="text-sm text-gray-500">अद्याप कोणतेही अॅप वापरकर्ता सदस्य नाहीत.</p>:<div className="overflow-x-auto"><table className="min-w-full text-sm"><thead><tr className="border-b text-left text-gray-500"><th className="p-2">नाव / ईमेल</th><th className="p-2">भूमिका</th><th className="p-2">प्रवेश</th><th className="p-2">प्रशासक भूमिका</th><th className="p-2">प्रवेश नियंत्रण</th>{isMainAdmin && <th className="p-2">हटवा</th>}</tr></thead><tbody>{accessMembers.map(member=><tr key={member.user_id} className="border-b"><td className="p-2"><div className="font-medium flex flex-wrap items-center gap-1.5"><span>{member.full_name||'नाव उपलब्ध नाही'}</span>{member.user_id===mainAdminUserId && <span className="rounded bg-green-100 px-1.5 py-0.5 text-[11px] font-medium text-green-800">मुख्य प्रशासक</span>}</div><div className="text-xs text-gray-500">{member.email}</div></td><td className="p-2">{member.role==='admin'?'प्रशासक':'सदस्य'}</td><td className="p-2">{member.is_active?'सक्रिय':'निष्क्रिय'}</td><td className="p-2 whitespace-nowrap">
+          {accessMembers.length===0?<p className="text-sm text-gray-500">अद्याप कोणतेही ॲप वापरकर्ता सदस्य नाहीत.</p>:<div className="overflow-x-auto"><table className="min-w-full text-sm"><thead><tr className="border-b text-left text-gray-500"><th className="p-2">नाव / ईमेल</th><th className="p-2">भूमिका</th><th className="p-2">प्रवेश</th><th className="p-2">प्रशासक भूमिका</th><th className="p-2">प्रवेश नियंत्रण</th>{isMainAdmin && <th className="p-2">हटवा</th>}</tr></thead><tbody>{accessMembers.map(member=><tr key={member.user_id} className="border-b"><td className="p-2"><div className="font-medium flex flex-wrap items-center gap-1.5"><span>{member.full_name||'नाव उपलब्ध नाही'}</span>{member.user_id===mainAdminUserId && <span className="rounded bg-green-100 px-1.5 py-0.5 text-[11px] font-medium text-green-800">मुख्य प्रशासक</span>}</div><div className="text-xs text-gray-500">{member.email}</div></td><td className="p-2">{member.role==='admin'?'प्रशासक':'सदस्य'}</td><td className="p-2">{member.is_active?'सक्रिय':'निष्क्रिय'}</td><td className="p-2 whitespace-nowrap">
             {member.role==='member' && member.is_active && <button type="button" disabled={!!roleBusyId} onClick={()=>void handlePromoteAccessMember(member)} className="rounded border px-2 py-1 text-xs text-forest disabled:opacity-50">{roleBusyId===member.user_id?'प्रक्रिया…':activeAdminCount===1?'सह-Admin नियुक्त करा':'पदोन्नती विनंती'}</button>}
             {member.role==='admin' && member.is_active && member.user_id!==currentUserId && activeAdminCount>1 && <button type="button" disabled={!!roleBusyId} onClick={()=>void handleRequestAdminRemoval(member)} className="rounded border border-red-200 px-2 py-1 text-xs text-red-700 disabled:opacity-50">{roleBusyId===member.user_id?'प्रक्रिया…':'Admin भूमिका बदल विनंती'}</button>}
             {member.role==='admin' && member.user_id===currentUserId && <span className="text-xs text-gray-400">आपले खाते</span>}
           </td><td className="p-2">{member.role==='member'&&<button onClick={()=>handleToggleAccess(member)} className={member.is_active?'text-red-700':'text-green-700'}>{member.is_active?'प्रवेश बंद करा':'प्रवेश सुरू करा'}</button>}</td>{isMainAdmin && <td className="p-2 whitespace-nowrap">{member.user_id!==currentUserId ? <button type="button" onClick={()=>openDeleteAccessModal(member)} className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100"><Trash2 className="h-3.5 w-3.5"/><span>हटवा</span></button> : <span className="text-xs text-gray-400">-</span>}</td>}</tr>)}</tbody></table></div>}
-          {adminApprovals.length>0 && <div className="space-y-3 border-t pt-4">
-            <h4 className="font-semibold text-gray-900">प्रलंबित Admin मंजुरी</h4>
-            {adminApprovals.map(approval=>{
-              const target=accessMembers.find(member=>member.user_id===approval.target_user_id);
-              const requester=accessMembers.find(member=>member.user_id===approval.requested_by);
-              const actionLabel=approval.action_type==='PROMOTE_ADMIN'?'सदस्याला Admin करणे':'Admin भूमिका सदस्यात बदलणे';
-              const canReview=approval.requested_by!==currentUserId;
-              return <div key={approval.id} className="rounded-lg border p-3 space-y-2">
-                <div className="font-medium">{target?.full_name||target?.email||'वापरकर्ता'} — {actionLabel}</div>
-                <div className="text-xs text-gray-500">विनंतीकर्ता: {requester?.full_name||requester?.email||'Admin'} · {new Date(approval.created_at).toLocaleString('mr-IN')}</div>
-                {approval.reason&&<p className="text-sm text-gray-600">कारण: {approval.reason}</p>}
-                {canReview?<div className="flex flex-wrap gap-2"><button type="button" disabled={!!roleBusyId} onClick={()=>void handleAdminApproval(approval,true)} className="rounded bg-forest px-3 py-1.5 text-sm text-white disabled:opacity-50">{roleBusyId===approval.id?'प्रक्रिया…':'मंजूर करा'}</button><button type="button" disabled={!!roleBusyId} onClick={()=>void handleAdminApproval(approval,false)} className="rounded border border-red-200 px-3 py-1.5 text-sm text-red-700 disabled:opacity-50">नाकारा</button></div>:<p className="text-xs text-amber-700">ही विनंती आपण केली आहे. दुसऱ्या सक्रिय Admin ची मंजुरी आवश्यक आहे.</p>}
-              </div>;
-            })}
-          </div>}
+          {adminApprovals.length>0 && (
+            <div className="rounded-lg border border-amber-200 overflow-hidden mt-3">
+              <button
+                type="button"
+                onClick={() => setApprovalsOpen((prev) => !prev)}
+                aria-expanded={approvalsOpen}
+                aria-controls="pending-admin-approvals-panel"
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left bg-amber-50/40 hover:bg-amber-50 transition"
+              >
+                <span className="text-sm font-semibold text-gray-900">
+                  प्रलंबित Admin मंजुरी ({adminApprovals.length})
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-gray-500 shrink-0 transition-transform duration-200 ${
+                    approvalsOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+              {approvalsOpen && (
+                <div id="pending-admin-approvals-panel" className="border-t border-amber-100 p-4 space-y-3 bg-white">
+                  {adminApprovals.map(approval=>{
+                    const target=accessMembers.find(member=>member.user_id===approval.target_user_id);
+                    const requester=accessMembers.find(member=>member.user_id===approval.requested_by);
+                    const actionLabel=approval.action_type==='PROMOTE_ADMIN'?'सदस्याला Admin करणे':'Admin भूमिका सदस्यात बदलणे';
+                    const canReview=approval.requested_by!==currentUserId;
+                    return <div key={approval.id} className="rounded-lg border p-3 space-y-2">
+                      <div className="font-medium">{target?.full_name||target?.email||'वापरकर्ता'} — {actionLabel}</div>
+                      <div className="text-xs text-gray-500">विनंतीकर्ता: {requester?.full_name||requester?.email||'Admin'} · {new Date(approval.created_at).toLocaleString('mr-IN')}</div>
+                      {approval.reason&&<p className="text-sm text-gray-600">कारण: {approval.reason}</p>}
+                      {canReview?<div className="flex flex-wrap gap-2"><button type="button" disabled={!!roleBusyId} onClick={()=>void handleAdminApproval(approval,true)} className="rounded bg-forest px-3 py-1.5 text-sm text-white hover:bg-amber-800 disabled:opacity-50">{roleBusyId===approval.id?'प्रक्रिया…':'मंजूर करा'}</button><button type="button" disabled={!!roleBusyId} onClick={()=>void handleAdminApproval(approval,false)} className="rounded border border-red-200 px-3 py-1.5 text-sm text-red-700 disabled:opacity-50">नाकारा</button></div>:<p className="text-xs text-amber-700">ही विनंती आपण केली आहे. दुसऱ्या सक्रिय Admin ची मंजुरी आवश्यक आहे.</p>}
+                    </div>;
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </section>
       )}
 
@@ -496,7 +550,7 @@ const Members: React.FC = () => {
       </div>
 
       {/* Members Table */}
-      <div id="member-directory" className="bg-white rounded-xl border shadow-xs overflow-hidden">
+      <div id="member-directory" className="bg-white rounded-xl border shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           {loading ? <div className="p-8 text-center text-gray-500">सभासद माहिती लोड होत आहे…</div> : filteredMembers.length === 0 ? (
             <div className="p-8 text-center text-gray-500 text-sm">
@@ -708,38 +762,38 @@ const Members: React.FC = () => {
             >
               रद्द करा
             </button>
-            <button
-              type="submit"
-              className="px-4 py-2 bg-forest text-white rounded text-sm hover:bg-green-800"
-            >
-              {editingMember ? 'अद्यतनित करा' : 'जतन करा'}
-            </button>
-          </div>
-        </form>
-      </Modal>
+                    <button
+                      type="submit"
+                      className="px-4 py-2 bg-forest text-white rounded text-sm hover:bg-amber-800"
+                    >
+                      {editingMember ? 'अद्यतनित करा' : 'जतन करा'}
+                    </button>
+                  </div>
+                </form>
+              </Modal>
 
-      {/* Main Admin Permanent Delete Confirmation Modal */}
-      <Modal
-        isOpen={Boolean(deleteTarget)}
-        onClose={() => {
-          if (!deleteBusy) {
-            setDeleteTarget(null);
-            setDeleteError('');
-          }
-        }}
-        title={
-          deleteTarget?.kind === 'access'
-            ? 'अॅप सदस्य कायमचा हटवा'
-            : 'सभासद नोंदीतून कायमचा हटवा'
-        }
-      >
-        {deleteTarget && (
-          <form onSubmit={handleConfirmDelete} className="space-y-4">
-            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
-              {deleteTarget.kind === 'access' ? (
-                <>
-                  <strong>{deleteTarget.member.full_name || deleteTarget.member.email}</strong> (
-                  {deleteTarget.member.email}) यांचे मंडळ अॅप सदस्यत्व आणि त्यांचा सुरक्षा PIN कायमचा हटवला जाईल. जुन्या आर्थिक नोंदी व audit इतिहास सुरक्षित राहतील.
+              {/* Main Admin Permanent Delete Confirmation Modal */}
+              <Modal
+                isOpen={Boolean(deleteTarget)}
+                onClose={() => {
+                  if (!deleteBusy) {
+                    setDeleteTarget(null);
+                    setDeleteError('');
+                  }
+                }}
+                title={
+                  deleteTarget?.kind === 'access'
+                    ? 'ॲप सदस्य कायमचा हटवा'
+                    : 'सभासद नोंदीतून कायमचा हटवा'
+                }
+              >
+                {deleteTarget && (
+                  <form onSubmit={handleConfirmDelete} className="space-y-4">
+                    <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+                      {deleteTarget.kind === 'access' ? (
+                        <>
+                          <strong>{deleteTarget.member.full_name || deleteTarget.member.email}</strong> (
+                          {deleteTarget.member.email}) यांचे मंडळ ॲप सदस्यत्व आणि त्यांचा सुरक्षा PIN कायमचा हटवला जाईल. जुन्या आर्थिक नोंदी व audit इतिहास सुरक्षित राहतील.
                 </>
               ) : (
                 <>

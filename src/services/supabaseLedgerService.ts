@@ -141,3 +141,51 @@ export async function cancelLedgerTransaction(transactionId: string, reason: str
   if (error) throw error;
   return rowFromRpc(data);
 }
+
+export interface DeleteCancelledResult {
+  success: boolean;
+  deleted_total: number;
+  deleted_income: number;
+  deleted_expense: number;
+}
+
+export async function deleteCancelledTransactions(options: {
+  transactionIds?: string[];
+  deleteAll?: boolean;
+}): Promise<DeleteCancelledResult> {
+  const { mandalId, role } = await getActiveMandalContext();
+  if (role !== 'admin') {
+    throw new Error('फक्त सक्रिय प्रशासक रद्द व्यवहार हटवू शकतात.');
+  }
+
+  const deleteAll = Boolean(options.deleteAll);
+  const transactionIds = deleteAll ? null : (options.transactionIds ?? []);
+  if (!deleteAll && (!transactionIds || transactionIds.length === 0)) {
+    throw new Error('कृपया किमान एक रद्द व्यवहार निवडा.');
+  }
+
+  const { data, error } = await client().rpc('delete_cancelled_transactions', {
+    p_mandal_id: mandalId,
+    p_transaction_ids: transactionIds,
+    p_delete_all: deleteAll,
+  });
+
+  if (error) {
+    const code = (error as { code?: string }).code;
+    if (code === 'PGRST202' || /delete_cancelled_transactions/i.test(error.message)) {
+      throw new Error(
+        'रद्द व्यवहार हटवण्यासाठी Supabase migration 14_delete_cancelled_transactions.sql लागू असणे आवश्यक आहे.'
+      );
+    }
+    throw error;
+  }
+
+  const payload = (data ?? {}) as Partial<DeleteCancelledResult>;
+  return {
+    success: Boolean(payload.success),
+    deleted_total: Number(payload.deleted_total ?? 0),
+    deleted_income: Number(payload.deleted_income ?? 0),
+    deleted_expense: Number(payload.deleted_expense ?? 0),
+  };
+}
+

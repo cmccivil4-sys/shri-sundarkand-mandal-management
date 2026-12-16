@@ -22,7 +22,7 @@ const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   }
   if (role !== 'admin') {
     return (
-      <div className="mx-auto max-w-lg rounded-xl border border-amber-200 bg-white p-6 shadow-xs space-y-4">
+      <div className="mx-auto max-w-lg rounded-xl border border-amber-200 bg-white p-6 shadow-sm space-y-4">
         <div className="flex items-center gap-2 text-amber-800">
           <ShieldAlert className="h-5 w-5 shrink-0" />
           <h2 className="text-lg font-bold">प्रवेश प्रतिबंधित</h2>
@@ -32,7 +32,7 @@ const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         </p>
         <Link
           to="/dashboard"
-          className="inline-block rounded-lg bg-forest px-4 py-2 text-sm font-medium text-white hover:bg-green-800"
+          className="inline-block rounded-lg bg-forest px-4 py-2 text-sm font-medium text-white hover:bg-amber-800"
         >
           डॅशबोर्डवर परत जा
         </Link>

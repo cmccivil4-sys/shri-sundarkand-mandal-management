@@ -184,7 +184,7 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
                 onChange={(e) => handleMemberSelect(e.target.value)}
                 className="w-full rounded-lg border bg-white px-3 py-2 text-sm"
               >
-                <option value="">-- मॅन्युअल क्रमांक टाका किंवा संपर्क अॅपमध्ये निवडा --</option>
+                <option value="">-- मॅन्युअल क्रमांक टाका किंवा संपर्क ॲपमध्ये निवडा --</option>
                 {members.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name} ({m.phone?.trim() || 'मोबाईल नाही'}{m.email?.trim() ? ` · ${m.email}` : ' · ईमेल नाही'})
@@ -298,7 +298,7 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
               }`}
             >
               <MessageSquare className="h-4 w-4" />
-              <span>SMS / Text अॅप</span>
+              <span>SMS / Text ॲप</span>
             </a>
 
             <a
@@ -308,7 +308,7 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium text-white transition ${emailValid ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-indigo-300 cursor-not-allowed'}`}
             >
               <Mail className="h-4 w-4" />
-              <span>Email अॅप</span>
+              <span>Email ॲप</span>
             </a>
 
             <button
@@ -327,7 +327,7 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 transition"
               >
                 <Share2 className="h-4 w-4" />
-                <span>इतर अॅप (Share)</span>
+                <span>इतर ॲप (Share)</span>
               </button>
             )}
           </div>

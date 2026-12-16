@@ -57,8 +57,10 @@ const Backup: React.FC = () => {
     <div><h2 className="text-2xl font-bold text-gray-900">Cloud Backup व Export</h2><p className="mt-1 text-sm text-gray-500">Supabase मधील प्रत्यक्ष मंडळ डेटा सुरक्षित JSON फाइलमध्ये निर्यात करा.</p></div>
     {isAdmin && <section className="rounded-xl border bg-white p-6 shadow-sm space-y-4">
       <div className="flex items-center gap-3"><CloudUpload className="h-7 w-7 text-amber-700"/><div><h3 className="font-semibold">Verified Cloud Backup</h3><p className="text-sm text-gray-500">Private Supabase Storage मध्ये अपलोड; डाउनलोड करून SHA-256 checksum व byte-for-byte पडताळणी.</p></div></div>
-      <button disabled={busy || loading || !!downloadingId} onClick={cloudBackup} className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2.5 text-white disabled:opacity-50">{busy?<RefreshCw className="h-4 w-4 animate-spin"/>:<ShieldCheck className="h-4 w-4"/>}{busy?'Backup पडताळत आहे…':'Cloud मध्ये Backup तयार करा'}</button>
-      <button disabled={busy || !!downloadingId} onClick={download} className="ml-2 inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 disabled:opacity-50"><Download className="h-4 w-4"/>सध्याचा डेटा डाउनलोड करा</button>
+      <div className="flex flex-wrap gap-2">
+        <button disabled={busy || loading || !!downloadingId} onClick={cloudBackup} className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2.5 text-white hover:bg-amber-800 transition disabled:opacity-50">{busy?<RefreshCw className="h-4 w-4 animate-spin"/>:<ShieldCheck className="h-4 w-4"/>}{busy?'Backup पडताळत आहे…':'Cloud मध्ये Backup तयार करा'}</button>
+        <button disabled={busy || !!downloadingId} onClick={download} className="inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 hover:bg-gray-50 transition disabled:opacity-50"><Download className="h-4 w-4"/>सध्याचा डेटा डाउनलोड करा</button>
+      </div>
       {message&&<p role="status" className="rounded bg-green-50 p-3 text-sm text-green-800">{message}</p>}
       {error&&<p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {counts&&<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{Object.entries(counts).map(([k,v])=><div key={k} className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">{k}</p><p className="text-xl font-bold">{v}</p></div>)}</div>}

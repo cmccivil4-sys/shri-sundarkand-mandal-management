@@ -2,4 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Noto Sans Devanagari font is imported in index.html */
+@layer base {
+  html,
+  body {
+    font-family: "Noto Sans Devanagari", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.5;
+    font-feature-settings: "kern" 1;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+}

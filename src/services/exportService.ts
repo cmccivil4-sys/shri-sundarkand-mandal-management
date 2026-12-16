@@ -1079,7 +1079,7 @@ export function buildMonthlyExcelWorkbook(
     : monthData.transactions.filter((t) => !t.cancelled);
 
   const txRows: any[][] = [
-    ['तारीख', 'प्रकार', 'विभाग', 'कार्यक्रम', 'वर्ग', 'पेमेंट मोड', 'वर्णन', 'रक्कम', 'स्थिति', 'पावती / व्हाउचर क्र.'],
+    ['तारीख', 'प्रकार', 'विभाग', 'कार्यक्रम', 'वर्ग', 'पेमेंट मोड', 'वर्णन', 'रक्कम', 'स्थिती', 'पावती / व्हाउचर क्र.'],
   ];
   visibleTxs.forEach((tx) => {
     const isIncome = (tx as IncomeTransaction).receiptRequired !== undefined;

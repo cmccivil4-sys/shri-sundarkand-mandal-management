@@ -240,7 +240,7 @@ export const PinVerificationProvider: React.FC<{ children: React.ReactNode }> = 
                 <button
                   type="submit"
                   disabled={busy}
-                  className="rounded-lg bg-forest px-4 py-2 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-50"
+                  className="rounded-lg bg-forest px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 disabled:opacity-50"
                 >
                   {busy ? 'पडताळत आहे…' : 'PIN पडताळा व पुढे जा'}
                 </button>

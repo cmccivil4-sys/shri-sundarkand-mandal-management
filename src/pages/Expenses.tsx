@@ -7,7 +7,7 @@ const Expenses: React.FC = () => {
   const handleRefresh = () => setRefreshKey(prev => prev + 1);
 
   return (
-    <div className="space-y-4 p-4">
+    <div className="space-y-4">
       <h2 className="text-xl font-semibold text-gray-800">खर्च व्यवस्थापन</h2>
       <ExpenseForm onSuccess={handleRefresh} />
       <ExpenseTable key={refreshKey} onRefresh={handleRefresh} />

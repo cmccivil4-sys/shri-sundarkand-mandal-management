@@ -176,7 +176,7 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({ 
   };
 
   return (
-    <section id="profile-edit" className="bg-white rounded-xl border shadow-xs overflow-hidden">
+    <section id="profile-edit" className="bg-white rounded-xl border shadow-sm overflow-hidden">
       <button
         type="button"
         onClick={onToggle}
