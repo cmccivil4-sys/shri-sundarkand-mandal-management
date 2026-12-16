@@ -188,7 +188,7 @@ export function buildSmsUrl(message: string, rawPhone = ''): string {
 
 /** Returns true for a basic, usable email address. */
 export function isValidEmail(value: string): boolean {
-  return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value.trim());
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
 /** Opens the user's default email app with the receipt prepared; it does not send automatically. */
