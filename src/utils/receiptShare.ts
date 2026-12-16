@@ -17,11 +17,11 @@ export function getReceiptNumber(row: LedgerRow, kind: ReceiptKind): string {
   return (kind === 'INCOME' ? row.receipt_number : row.voucher_number || row.receipt_number) || 'उपलब्ध नाही';
 }
 
-export function buildMarathiReceipt(row: LedgerRow, kind: ReceiptKind, mandalName: string): string {
+export function buildMarathiReceipt(row: LedgerRow, kind: ReceiptKind, mandalName: string, recipientName?: string): string {
   const title = kind === 'INCOME' ? 'जमा पावती' : 'खर्च पावती';
   const numberLabel = kind === 'INCOME' ? 'पावती क्रमांक' : 'व्हाउचर क्रमांक';
   const personLabel = kind === 'INCOME' ? 'देणगीदार' : 'देयक प्राप्तकर्ता';
-  const person = kind === 'INCOME' ? row.payer : row.vendor;
+  const person = recipientName?.trim() || (kind === 'INCOME' ? row.payer : row.vendor);
   const lines = [
     mandalName || 'श्री सुंदरकांड मंडळ',
     '------------------------------',
