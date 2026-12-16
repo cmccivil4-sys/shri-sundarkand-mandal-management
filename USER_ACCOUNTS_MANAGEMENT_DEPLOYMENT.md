@@ -22,13 +22,13 @@
 - src/services/cloudProfileService.ts
 - src/components/layout/Sidebar.tsx
 - src/App.tsx
-- supabase/migrations/15_user_accounts_management.sql
+- supabase/migrations/14_user_accounts_management.sql
 - supabase/functions/manage-user-accounts/index.ts
 
 ## Deployment — NOT executed by this change
 
 1. Take and verify a restorable Supabase backup before any database change.
-2. Apply supabase/migrations/15_user_accounts_management.sql to the staging project only after the backup and migration review are complete.
+2. Apply supabase/migrations/14_user_accounts_management.sql to the staging project only after the backup and migration review are complete.
 3. Deploy the Edge Function to staging:
    supabase functions deploy manage-user-accounts --project-ref STAGING_PROJECT_REF
 4. Confirm the Edge Function environment contains SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY. Never add the Service Role Key to any VITE_ variable or frontend file.
