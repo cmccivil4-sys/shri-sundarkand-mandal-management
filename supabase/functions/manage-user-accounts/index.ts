@@ -53,6 +53,13 @@ Deno.serve(async (req: Request) => {
   if (actorMemberships.length !== 1) return json({ error: "Ambiguous Mandal access; contact the system administrator." }, 403);
 
   const mandalId = actorMemberships[0].mandal_id;
+  const { count: mandalCount, error: mandalCountError } = await admin
+    .from("mandals")
+    .select("id", { count: "exact", head: true });
+  if (mandalCountError || mandalCount !== 1) {
+    return json({ error: "Global account listing is enabled only for this single-Mandal deployment." }, 403);
+  }
+
   let payload: { action?: string; targetUserId?: string };
   try {
     payload = await req.json();
@@ -103,7 +110,7 @@ Deno.serve(async (req: Request) => {
     });
 
     accounts.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-    return json({ accounts, mandalId });
+    return json({ accounts, mandalId, currentUserId: actorId });
   }
 
   if (payload.action === "delete") {
