@@ -3,9 +3,9 @@ import type { LedgerRow } from '../services/supabaseLedgerService';
 export type ReceiptKind = 'INCOME' | 'EXPENSE';
 
 export function normalizeIndianMobile(value: string): string | null {
-  const digits = value.replace(/\\D/g, '');
+  const digits = value.replace(/\D/g, '');
   const national = digits.startsWith('91') && digits.length === 12 ? digits.slice(2) : digits;
-  return /^[6-9]\\d{9}$/.test(national) ? `91${national}` : null;
+  return /^[6-9]\d{9}$/.test(national) ? `91${national}` : null;
 }
 
 export function formatReceiptDate(value: string): string {
@@ -38,7 +38,7 @@ export function buildMarathiReceipt(row: LedgerRow, kind: ReceiptKind, mandalNam
     '------------------------------',
     'ही पावती मंडळाच्या हिशोब व्यवस्थापन प्रणालीतून तयार केली आहे.'
   ];
-  return lines.filter(Boolean).join('\\n');
+  return lines.filter(Boolean).join('\n');
 }
 
 export function getWhatsAppShareUrl(phone: string, message: string): string {
