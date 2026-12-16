@@ -54,5 +54,5 @@ export function isValidEmail(value: string): boolean {
 }
 
 export function getEmailShareUrl(email: string, subject: string, message: string): string {
-  return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
+  return `mailto:${email.trim()}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
 }
