@@ -46,7 +46,7 @@ export async function setCloudUserAccountRole(userId: string, role: UserAccountR
   if (error) throw error;
 }
 
-export async function removeCloudUserAccount(userId: string): Promise<void> {
+export async function removeCloudUserAccount(userId: string): Promise<{ auditWarning: boolean }> {
   await accountManagerContext();
   const { data, error } = await client().functions.invoke('manage-user-accounts', {
     body: { action: 'delete', targetUserId: userId },
@@ -54,6 +54,7 @@ export async function removeCloudUserAccount(userId: string): Promise<void> {
   if (error) throw new Error(error.message || 'User Account हटवता आले नाही.');
   if (data?.error) throw new Error(data.error);
   if (!data?.success) throw new Error('User Account हटवण्याची पुष्टी मिळाली नाही.');
+  return { auditWarning: !!data.auditWarning };
 }
 
 export async function getCurrentUserAccountId(): Promise<string> {
