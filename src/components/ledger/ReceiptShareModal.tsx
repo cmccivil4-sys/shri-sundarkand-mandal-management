@@ -4,7 +4,7 @@ import { listCloudMembers } from '../../services/cloudDirectoryService';
 import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../../services/cloudSettingsService';
 import type { Member } from '../../types/Transaction';
 import type { LedgerRow } from '../../services/supabaseLedgerService';
-import { buildMarathiReceipt, getSmsShareUrl, getWhatsAppShareUrl, normalizeIndianMobile, type ReceiptKind } from '../../utils/receiptShare';
+import { buildMarathiReceipt, getEmailShareUrl, getSmsShareUrl, getWhatsAppShareUrl, normalizeIndianMobile, isValidEmail, type ReceiptKind } from '../../utils/receiptShare';
 
 interface Props {
   isOpen: boolean;
@@ -18,6 +18,7 @@ export const ReceiptShareModal: React.FC<Props> = ({ isOpen, onClose, row, kind 
   const [selectedMember, setSelectedMember] = useState('');
   const [recipientName, setRecipientName] = useState(kind === 'INCOME' ? row.payer || '' : row.vendor || '');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -29,6 +30,7 @@ export const ReceiptShareModal: React.FC<Props> = ({ isOpen, onClose, row, kind 
     setError('');
     setNotice('');
     setPhone('');
+    setEmail('');
     setSelectedMember('');
     setRecipientName(kind === 'INCOME' ? row.payer || '' : row.vendor || '');
     Promise.all([listCloudMembers(), getCloudSettings()]).then(([directory, settings]) => {
@@ -43,10 +45,17 @@ export const ReceiptShareModal: React.FC<Props> = ({ isOpen, onClose, row, kind 
 
   const message = useMemo(() => buildMarathiReceipt(row, kind, mandalName, recipientName), [row, kind, mandalName, recipientName]);
   const normalizedPhone = normalizeIndianMobile(phone);
+  const validEmail = isValidEmail(email);
+  const openEmail = () => {
+    if (!validEmail) return;
+    window.location.href = getEmailShareUrl(email.trim(), kind === 'INCOME' ? 'जमा पावती' : 'खर्च पावती', message);
+    setNotice('ईमेल अॅप उघडण्याचा प्रयत्न केला आहे. पाठवण्यापूर्वी पावती तपासा.');
+  };
   const chooseMember = (id: string) => {
     setSelectedMember(id);
     const member = members.find(item => item.id === id);
     setPhone(member?.phone || '');
+    setEmail(member?.email || '');
     if (member?.name) setRecipientName(member.name);
     setNotice('');
   };
@@ -78,7 +87,7 @@ export const ReceiptShareModal: React.FC<Props> = ({ isOpen, onClose, row, kind 
       <label className="block text-sm">मंडळातील संपर्क निवडा
         <select value={selectedMember} onChange={e => chooseMember(e.target.value)} className="mt-1 w-full border rounded px-2 py-2">
           <option value="">-- संपर्क निवडा किंवा खाली क्रमांक टाका --</option>
-          {members.map(member => <option key={member.id} value={member.id}>{member.name}{member.phone ? ` — ${member.phone}` : ' — मोबाईल उपलब्ध नाही'}</option>)}
+          {members.map(member => <option key={member.id} value={member.id}>{member.name}{member.phone ? ` — ${member.phone}` : ' — मोबाईल नाही'}{member.email ? ` — ${member.email}` : ' — ईमेल नाही'}</option>)}
         </select>
       </label>
       <label className="block text-sm">पावतीवरील व्यक्तीचे नाव
@@ -88,6 +97,10 @@ export const ReceiptShareModal: React.FC<Props> = ({ isOpen, onClose, row, kind 
         <input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={e => { setPhone(e.target.value); setSelectedMember(''); setNotice(''); }} placeholder="10 अंकी मोबाईल क्रमांक" className="mt-1 w-full border rounded px-3 py-2" />
       </label>
       {phone && !normalizedPhone && <p className="text-xs text-red-600">वैध भारतीय मोबाईल क्रमांक टाका (10 अंक, 6 ते 9 ने सुरू होणारा).</p>}
+      <label className="block text-sm">ईमेल पत्ता
+        <input type="email" inputMode="email" autoComplete="email" value={email} onChange={e => { setEmail(e.target.value); setNotice(''); }} placeholder="name@example.com" className="mt-1 w-full border rounded px-3 py-2" />
+      </label>
+      {email && !validEmail && <p className="text-xs text-red-600">वैध ईमेल पत्ता टाका.</p>}
       {loading && <p className="text-xs text-gray-500">संपर्क यादी लोड होत आहे…</p>}
       <div className="rounded border bg-gray-50 p-3">
         <p className="font-semibold text-sm mb-2">पावतीचा संदेश पूर्वावलोकन</p>
@@ -98,6 +111,7 @@ export const ReceiptShareModal: React.FC<Props> = ({ isOpen, onClose, row, kind 
       <div className="grid grid-cols-2 gap-2">
         <button disabled={!normalizedPhone} onClick={() => normalizedPhone && openShare(getWhatsAppShareUrl(normalizedPhone, message), 'WhatsApp')} className="rounded bg-green-600 text-white px-3 py-2 disabled:opacity-40">WhatsApp</button>
         <button disabled={!normalizedPhone} onClick={() => normalizedPhone && openShare(getSmsShareUrl(normalizedPhone, message), 'SMS')} className="rounded bg-blue-600 text-white px-3 py-2 disabled:opacity-40">SMS</button>
+        <button disabled={!validEmail} onClick={openEmail} className="rounded bg-indigo-600 text-white px-3 py-2 disabled:opacity-40">Email</button>
         <button onClick={() => void copyMessage()} className="rounded bg-gray-200 px-3 py-2">मजकूर कॉपी</button>
         <button onClick={() => void nativeShare()} className="rounded bg-amber-500 text-white px-3 py-2">Share</button>
       </div>
