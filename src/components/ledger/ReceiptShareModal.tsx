@@ -16,6 +16,7 @@ export const ReceiptShareModal: React.FC<Props> = ({ isOpen, onClose, row, kind 
   const [members, setMembers] = useState<Member[]>([]);
   const [mandalName, setMandalName] = useState(CLOUD_DEFAULT_SETTINGS.mandalName);
   const [selectedMember, setSelectedMember] = useState('');
+  const [recipientName, setRecipientName] = useState(kind === 'INCOME' ? row.payer || '' : row.vendor || '');
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -29,6 +30,7 @@ export const ReceiptShareModal: React.FC<Props> = ({ isOpen, onClose, row, kind 
     setNotice('');
     setPhone('');
     setSelectedMember('');
+    setRecipientName(kind === 'INCOME' ? row.payer || '' : row.vendor || '');
     Promise.all([listCloudMembers(), getCloudSettings()]).then(([directory, settings]) => {
       if (!active) return;
       setMembers(directory.filter(member => member.active));
@@ -39,12 +41,13 @@ export const ReceiptShareModal: React.FC<Props> = ({ isOpen, onClose, row, kind 
     return () => { active = false; };
   }, [isOpen]);
 
-  const message = useMemo(() => buildMarathiReceipt(row, kind, mandalName), [row, kind, mandalName]);
+  const message = useMemo(() => buildMarathiReceipt(row, kind, mandalName, recipientName), [row, kind, mandalName, recipientName]);
   const normalizedPhone = normalizeIndianMobile(phone);
   const chooseMember = (id: string) => {
     setSelectedMember(id);
     const member = members.find(item => item.id === id);
     setPhone(member?.phone || '');
+    if (member?.name) setRecipientName(member.name);
     setNotice('');
   };
   const openShare = (url: string, label: string) => {
@@ -77,6 +80,9 @@ export const ReceiptShareModal: React.FC<Props> = ({ isOpen, onClose, row, kind 
           <option value="">-- संपर्क निवडा किंवा खाली क्रमांक टाका --</option>
           {members.map(member => <option key={member.id} value={member.id}>{member.name}{member.phone ? ` — ${member.phone}` : ' — मोबाईल उपलब्ध नाही'}</option>)}
         </select>
+      </label>
+      <label className="block text-sm">पावतीवरील व्यक्तीचे नाव
+        <input type="text" value={recipientName} onChange={e => setRecipientName(e.target.value)} placeholder="व्यक्तीचे नाव" className="mt-1 w-full border rounded px-3 py-2" />
       </label>
       <label className="block text-sm">मोबाईल क्रमांक (आवश्यक)
         <input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={e => { setPhone(e.target.value); setSelectedMember(''); setNotice(''); }} placeholder="10 अंकी मोबाईल क्रमांक" className="mt-1 w-full border rounded px-3 py-2" />
