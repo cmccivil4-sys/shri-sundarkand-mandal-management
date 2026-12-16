@@ -110,3 +110,33 @@ export async function verifyAdminPin(pin: string): Promise<boolean> {
   if (error) throw error;
   return data === true;
 }
+
+export interface TransactionFactoryResetResult {
+  success: boolean;
+  code?: 'PIN_NOT_CONFIGURED' | 'PIN_LOCKED' | 'INVALID_PIN';
+  locked_until?: string;
+  deleted_transactions?: number;
+  deleted_income_transactions?: number;
+  deleted_expense_transactions?: number;
+  deleted_other_type_transactions?: number;
+  previous_receipt_next_counter?: number | null;
+  new_receipt_next_counter?: number;
+}
+
+export async function resetMandalTransactions(
+  pin: string,
+  backupConfirmed: boolean,
+  confirmationPhrase: string,
+): Promise<TransactionFactoryResetResult> {
+  const { mandalId, role } = await getActiveMandalContext();
+  if (role !== 'admin') throw new Error('फक्त सक्रिय Admin व्यवहार Reset करू शकतात.');
+  const { data, error } = await client().rpc('reset_mandal_transactions', {
+    p_mandal_id: mandalId,
+    p_pin: pin,
+    p_backup_confirmed: backupConfirmed,
+    p_confirmation_phrase: confirmationPhrase,
+  });
+  if (error) throw error;
+  return data as TransactionFactoryResetResult;
+}
+
