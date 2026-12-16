@@ -3,13 +3,13 @@ import { NavLink } from 'react-router-dom';
 import { Menu, X, Home, Wallet, FileText, Calendar, Users, BarChart2, Download, Settings } from 'lucide-react';
 import { useMandalRole } from '../../hooks/useMandalRole';
 
-interface NavItem { to:string; label:string; icon:React.ReactNode; adminOnly?:boolean; }
+interface NavItem { to:string; label:string; icon:React.ReactNode; adminOnly?:boolean; accountManagerOnly?:boolean; }
 const navItems:NavItem[]=[
  {to:'/dashboard',label:'डॅशबोर्ड',icon:<Home size={20}/>},
  {to:'/income',label:'जमा व्यवस्थापन',icon:<Wallet size={20}/>},
  {to:'/expenses',label:'खर्च व्यवस्थापन',icon:<FileText size={20}/>},
  {to:'/programs',label:'कार्यक्रम व उत्सव',icon:<Calendar size={20}/>},
- {to:'/members',label:'सभासद व्यवस्थापन',icon:<Users size={20}/>,adminOnly:true},
+ {to:'/members',label:'सभासद व्यवस्थापन',icon:<Users size={20}/>,accountManagerOnly:true},
  {to:'/reports',label:'मासिक नोंदी व अहवाल',icon:<BarChart2 size={20}/>,adminOnly:true},
  {to:'/backup',label:'Cloud Backup व Export',icon:<Download size={20}/>,adminOnly:true},
  {to:'/settings',label:'सेटिंग्ज',icon:<Settings size={20}/>,adminOnly:true},
@@ -17,7 +17,7 @@ const navItems:NavItem[]=[
 export const Sidebar:React.FC=()=>{
  const [open,setOpen]=useState(false);
  const {role}=useMandalRole();
- const visibleItems=navItems.filter(item=>!item.adminOnly||role==='admin');
+ const visibleItems=navItems.filter(item=>item.accountManagerOnly ? role==='admin'||role==='sub_admin' : !item.adminOnly||role==='admin');
  return <><button className="p-2 md:hidden fixed top-3.5 left-3 z-20 text-white hover:bg-white/10 rounded" onClick={()=>setOpen(true)} aria-label="साइडबार उघडा"><Menu size={24}/></button>
  {open&&<div className="fixed inset-0 bg-black bg-opacity-30 z-20 md:hidden" onClick={()=>setOpen(false)}/>}
  <aside className={`fixed inset-y-0 left-0 z-30 md:z-auto w-64 bg-white border-r border-orange-200 p-4 transform ${open?'translate-x-0':'-translate-x-full'} transition-transform duration-200 ease-in-out md:translate-x-0 md:static md:inset-0`}>
