@@ -12,6 +12,7 @@ import {
 
 type Membership = { mandal_id: string; role: string; is_active: boolean };
 type AuthView = 'login' | 'forgot' | 'verify-otp' | 'reset';
+type OtpPurpose = 'signup' | 'recovery';
 type AuthNotice = { type: 'ok' | 'err'; text: string } | null;
 
 export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -24,6 +25,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
+  const [otpPurpose, setOtpPurpose] = useState<OtpPurpose>('recovery');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [authView, setAuthView] = useState<AuthView>(() =>
@@ -161,7 +163,12 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
           options: { data: { full_name: fullName.trim() }, emailRedirectTo: window.location.href }
         });
         if (error) throw error;
-        if (!data.session) setMessage('नोंदणी यशस्वी. ईमेलमधील verification link उघडल्यानंतर येथे पुन्हा sign in करा.', 'ok');
+        if (!data.session) {
+          setOtp('');
+          setOtpPurpose('signup');
+          setAuthView('verify-otp');
+          setMessage('नोंदणी यशस्वी. तुमच्या ईमेलवर पाठवलेला 6 अंकी OTP येथे टाका.', 'ok');
+        }
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Authentication failed.', 'err');
@@ -206,22 +213,49 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       const { data, error } = await supabase.auth.verifyOtp({
         email: trimmedEmail,
         token: trimmedOtp,
-        type: 'recovery',
+        type: otpPurpose,
       });
       if (error || !data.session) {
         throw error ?? new Error('अवैध किंवा कालबाह्य OTP. कृपया पुन्हा तपासा.');
       }
-      activateRecoveryState();
-      setSession(data.session);
-      setOtp('');
-      setNewPassword('');
-      setConfirmPassword('');
-      setMessage('OTP पडताळणी यशस्वी झाली. आता नवीन पासवर्ड सेट करा.', 'ok');
+      if (otpPurpose === 'recovery') {
+        activateRecoveryState();
+        setSession(data.session);
+        setOtp('');
+        setNewPassword('');
+        setConfirmPassword('');
+        setMessage('OTP पडताळणी यशस्वी झाली. आता नवीन पासवर्ड सेट करा.', 'ok');
+      } else {
+        setOtp('');
+        setAuthView('login');
+        setMode('signin');
+        setPassword('');
+        setMessage('ईमेल पडताळणी यशस्वी झाली. आता आपल्या ईमेल व पासवर्डने Sign in करा.', 'ok');
+      }
     } catch (error) {
-      clearRecoveryState();
+      if (otpPurpose === 'recovery') clearRecoveryState();
       setMessage(error instanceof Error ? error.message : 'OTP पडताळणी अयशस्वी झाली.', 'err');
     } finally {
       recoveryOtpInFlightRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const resendSignupOtp = async () => {
+    if (!supabase) return;
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setMessage('कृपया ईमेल पत्ता प्रविष्ट करा.', 'err');
+      return;
+    }
+    setBusy(true); setMessage('');
+    try {
+      const { error } = await supabase.auth.resend({ type: 'signup', email: trimmedEmail });
+      if (error) throw error;
+      setMessage('नवीन OTP ईमेलवर पाठवला आहे. Inbox आणि Spam तपासा.', 'ok');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'OTP पुन्हा पाठवता आला नाही.', 'err');
+    } finally {
       setBusy(false);
     }
   };
@@ -308,7 +342,9 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       activeView === 'forgot'
         ? 'नोंदणीकृत ईमेलवर पासवर्ड रीसेट OTP कोड पाठवू.'
         : activeView === 'verify-otp'
-        ? 'ईमेलमध्ये आलेला OTP कोड प्रविष्ट करून पडताळणी करा.'
+        ? otpPurpose === 'signup'
+          ? 'नोंदणी पूर्ण करण्यासाठी ईमेलमध्ये आलेला 6 अंकी OTP प्रविष्ट करा.'
+          : 'ईमेलमध्ये आलेला OTP कोड प्रविष्ट करून पडताळणी करा.'
         : activeView === 'reset'
         ? 'OTP पडताळणी पूर्ण झाली आहे. कृपया नवीन पासवर्ड सेट करा.'
         : mode === 'signin'
@@ -477,7 +513,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
             <button
               type="button"
               disabled={busy}
-              onClick={() => void requestPasswordReset()}
+              onClick={() => void (otpPurpose === 'signup' ? resendSignupOtp() : requestPasswordReset())}
               className="w-full text-sm text-amber-800 disabled:opacity-50"
             >
               पुन्हा OTP पाठवा
