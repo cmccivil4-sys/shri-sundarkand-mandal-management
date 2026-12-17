@@ -144,6 +144,21 @@ export const UserAccountsPanel: React.FC = () => {
           </div>
         </div>
 
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {[
+            { label: 'एकूण Login खाती', value: accounts.length },
+            { label: 'Admin', value: accounts.filter(a => a.role === 'admin').length },
+            { label: 'Sub-Admin', value: accounts.filter(a => a.role === 'sub_admin').length },
+            { label: 'Member', value: accounts.filter(a => a.role === 'member').length },
+            { label: 'User', value: accounts.filter(a => a.role === 'user').length },
+          ].map(item => (
+            <div key={item.label} className="rounded-lg border bg-gray-50 p-3">
+              <p className="text-xs text-gray-500">{item.label}</p>
+              <p className="mt-1 text-2xl font-bold text-gray-900">{loading ? '—' : item.value}</p>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-gray-500">सक्रिय खाती: {accounts.filter(a => a.is_active).length} · निष्क्रिय खाती: {accounts.filter(a => !a.is_active).length}. खालील सभासद निर्देशिका ही Login Accounts पासून स्वतंत्र आहे.</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div className="relative sm:col-span-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
