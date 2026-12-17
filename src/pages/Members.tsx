@@ -420,19 +420,24 @@ const Members: React.FC = () => {
 
       <UserAccountsPanel />
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white p-4 rounded-xl border shadow-sm">
-          <span className="text-xs font-medium text-gray-500">एकूण सभासद</span>
-          <p className="mt-1 text-2xl font-bold text-gray-900">{counts.total}</p>
-        </div>
-        <div className="bg-white p-4 rounded-xl border border-green-200 shadow-sm">
-          <span className="text-xs font-medium text-green-700">सक्रिय सभासद</span>
-          <p className="mt-1 text-2xl font-bold text-green-800">{counts.active}</p>
-        </div>
-        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
-          <span className="text-xs font-medium text-gray-600">निष्क्रिय सभासद</span>
-          <p className="mt-1 text-2xl font-bold text-gray-700">{counts.inactive}</p>
+      {/* Summary Cards: Cloud Member Directory only; independent from login User Accounts */}
+      <div className="space-y-2">
+        <p className="text-xs text-gray-500">
+          सभासद निर्देशिकेतील नोंदींची संख्या. User Accounts मधील User / Member भूमिका बदलल्याने या आकड्यांमध्ये बदल होत नाही; निर्देशिकेत सभासद स्वतंत्रपणे नोंदवा.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="bg-white p-4 rounded-xl border shadow-sm">
+            <span className="text-xs font-medium text-gray-500">निर्देशिकेतील एकूण सभासद</span>
+            <p className="mt-1 text-2xl font-bold text-gray-900">{counts.total}</p>
+          </div>
+          <div className="bg-white p-4 rounded-xl border border-green-200 shadow-sm">
+            <span className="text-xs font-medium text-green-700">निर्देशिकेतील सक्रिय सभासद</span>
+            <p className="mt-1 text-2xl font-bold text-green-800">{counts.active}</p>
+          </div>
+          <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+            <span className="text-xs font-medium text-gray-600">निर्देशिकेतील निष्क्रिय सभासद</span>
+            <p className="mt-1 text-2xl font-bold text-gray-700">{counts.inactive}</p>
+          </div>
         </div>
       </div>
 
