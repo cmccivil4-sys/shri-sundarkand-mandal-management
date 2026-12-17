@@ -229,6 +229,16 @@ const Members: React.FC = () => {
     }
   };
 
+  // Keep directory counts for filter labels only; summary cards are intentionally removed.
+  const counts = useMemo(() => {
+    const active = members.filter((member) => member.active).length;
+    return {
+      total: members.length,
+      active,
+      inactive: members.length - active,
+    };
+  }, [members]);
+
   const filteredMembers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return members.filter((m) => {
