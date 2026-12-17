@@ -161,15 +161,19 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { full_name: fullName.trim() }, emailRedirectTo: window.location.href }
+          options: { data: { full_name: fullName.trim() } }
         });
         if (error) throw error;
-        if (!data.session) {
-          setOtp('');
-          setOtpPurpose('signup');
-          setAuthView('verify-otp');
-          setMessage('नोंदणी यशस्वी. तुमच्या ईमेलवर पाठवलेला 6 अंकी OTP येथे टाका.', 'ok');
+        // Email confirmation must be enabled in Supabase. If signup returns a session
+        // immediately, confirmation is disabled and the OTP gate would be bypassed.
+        if (data.session) {
+          await supabase.auth.signOut();
+          throw new Error('Signup OTP सुरू करण्यासाठी Supabase Authentication मध्ये Confirm email सक्षम करा. त्यानंतर पुन्हा नोंदणी करा.');
         }
+        setOtp('');
+        setOtpPurpose('signup');
+        setAuthView('verify-otp');
+        setMessage('नोंदणीची विनंती स्वीकारली. ईमेलवर आलेला 6 अंकी OTP टाकून खाते पडताळा.', 'ok');
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Authentication failed.', 'err');
@@ -204,8 +208,8 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     if (!supabase) return;
     const trimmedEmail = email.trim();
     const trimmedOtp = otp.trim();
-    if (!trimmedEmail || !trimmedOtp) {
-      setMessage('कृपया ईमेल आणि ईमेलमध्ये आलेला OTP कोड प्रविष्ट करा.', 'err');
+    if (!trimmedEmail || !/^\\d{6}$/.test(trimmedOtp)) {
+      setMessage('कृपया योग्य ईमेल आणि 6 अंकी OTP कोड प्रविष्ट करा.', 'err');
       return;
     }
     setBusy(true); setMessage('');
@@ -434,9 +438,12 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                minLength={6}
+                maxLength={6}
                 value={otp}
-                onChange={e => setOtp(e.target.value)}
-                placeholder="ईमेलमधील OTP कोड प्रविष्ट करा"
+                onChange={e => setOtp(e.target.value.replace(/\\D/g, '').slice(0, 6))}
+                placeholder="6 अंकी OTP प्रविष्ट करा"
                 className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-4 py-3.5 text-center text-xl tracking-[0.45em] text-stone-900 outline-none transition focus:border-amber-600 focus:ring-4 focus:ring-amber-600/10"
               />
             </label>
