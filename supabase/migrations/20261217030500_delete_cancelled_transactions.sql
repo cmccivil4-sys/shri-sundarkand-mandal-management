@@ -1,7 +1,9 @@
--- 14_delete_cancelled_transactions.sql
+-- 20261217030500_delete_cancelled_transactions.sql
 -- Purpose: Admin-only hardened RPC to permanently delete ONLY cancelled
 -- transactions for the authenticated Admin's active Mandal, with fresh,
 -- one-time PIN verification and immutable audit logging.
+-- Note: Renamed from duplicate prefix 14_delete_cancelled_transactions.sql to a
+-- unique timestamp so 14_user_accounts_management.sql history remains intact.
 
 BEGIN;
 

@@ -174,7 +174,7 @@ export async function deleteCancelledTransactions(options: {
     const code = (error as { code?: string }).code;
     if (code === 'PGRST202' || /delete_cancelled_transactions/i.test(error.message)) {
       throw new Error(
-        'रद्द व्यवहार हटवण्यासाठी Supabase migration 14_delete_cancelled_transactions.sql लागू असणे आवश्यक आहे.'
+        'रद्द व्यवहार हटवण्यासाठी Supabase migration 20261217030500_delete_cancelled_transactions.sql लागू असणे आवश्यक आहे.'
       );
     }
     throw error;
