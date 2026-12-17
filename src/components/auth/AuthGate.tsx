@@ -106,7 +106,6 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     supabase.auth.getSession().then(async ({ data, error }) => {
       if (!alive) return;
       if (error) setNotice({ type: 'err', text: error.message });
-      setSession(data.session);
       if (data.session) {
         const holdRecovery = shouldHoldInRecoveryMode({
           isRecoveryActive: isPasswordRecoveryRef.current,
@@ -114,17 +113,33 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
           persistedFlag: hasPersistedRecoveryFlag(),
           recoveryUrl: isRecoveryUrl(window.location.search, window.location.hash),
         });
+        const hasInvite = new URLSearchParams(window.location.search).has('invite');
         if (holdRecovery) {
+          setSession(data.session);
           activateRecoveryState();
-        } else {
+        } else if (hasInvite) {
+          // Keep invitation links usable for an already authenticated invitee.
+          setSession(data.session);
           await loadMembership(data.session.user.id);
+        } else {
+          // Always show the three-tab welcome screen when the app link is opened.
+          // Clear only this browser's persisted session; do not revoke other sessions.
+          await supabase.auth.signOut({ scope: 'local' });
+          setSession(null);
+          setMembership(null);
+          setMode('signin');
+          setStartTab('login');
+          setAuthView('login');
         }
       } else {
+        setSession(null);
         clearRecoveryState();
       }
       if (alive) setLoading(false);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      // getSession() handles INITIAL_SESSION so we can decide whether to show the welcome tabs.
+      if (event === 'INITIAL_SESSION') return;
       setSession(nextSession);
       if (!nextSession || event === 'SIGNED_OUT') {
         clearRecoveryState();
