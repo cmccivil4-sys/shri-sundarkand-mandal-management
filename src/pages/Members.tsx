@@ -229,11 +229,6 @@ const Members: React.FC = () => {
     }
   };
 
-  const counts = useMemo(() => {
-    const active = members.filter((m) => m.active).length;
-    return { total: members.length, active, inactive: members.length - active };
-  }, [members]);
-
   const filteredMembers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return members.filter((m) => {
@@ -419,22 +414,6 @@ const Members: React.FC = () => {
       </div>
 
       <UserAccountsPanel />
-
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white p-4 rounded-xl border shadow-sm">
-          <span className="text-xs font-medium text-gray-500">एकूण सभासद</span>
-          <p className="mt-1 text-2xl font-bold text-gray-900">{counts.total}</p>
-        </div>
-        <div className="bg-white p-4 rounded-xl border border-green-200 shadow-sm">
-          <span className="text-xs font-medium text-green-700">सक्रिय सभासद</span>
-          <p className="mt-1 text-2xl font-bold text-green-800">{counts.active}</p>
-        </div>
-        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
-          <span className="text-xs font-medium text-gray-600">निष्क्रिय सभासद</span>
-          <p className="mt-1 text-2xl font-bold text-gray-700">{counts.inactive}</p>
-        </div>
-      </div>
 
       {notice && (
         <div
