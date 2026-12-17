@@ -1,22 +1,53 @@
 // Supabase Edge Function: manage-user-accounts
-// Actions: { action: "list" } or { action: "delete", targetUserId: string }
+// Actions: { action: "list" } or { action: "delete", targetUserId: string, reason: string }
 // SUPABASE_SERVICE_ROLE_KEY is read only from the Edge Function environment.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+function resolveCorsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get("Origin")?.trim() ?? "";
+  const allowlistRaw = Deno.env.get("ALLOWED_ORIGINS")?.trim() ?? "";
+  const allowlist = allowlistRaw
+    ? allowlistRaw.split(",").map((item) => item.trim()).filter(Boolean)
+    : [];
+
+  let allowedOrigin = "";
+  if (origin) {
+    if (allowlist.length > 0) {
+      if (allowlist.includes(origin)) allowedOrigin = origin;
+    } else if (/^https?:\/\/[^/\s]+$/i.test(origin)) {
+      allowedOrigin = origin;
+    }
+  }
+
+  return {
+    ...(allowedOrigin ? { "Access-Control-Allow-Origin": allowedOrigin, "Vary": "Origin" } : {}),
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+  };
+}
+
+function makeJsonResponder(corsHeaders: Record<string, string>) {
+  return (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+}
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const corsHeaders = resolveCorsHeaders(req);
+  const json = makeJsonResponder(corsHeaders);
+
+  if (req.method === "OPTIONS") {
+    const allowlistRaw = Deno.env.get("ALLOWED_ORIGINS")?.trim() ?? "";
+    const origin = req.headers.get("Origin")?.trim() ?? "";
+    if (allowlistRaw && origin && !corsHeaders["Access-Control-Allow-Origin"]) {
+      return new Response("Origin not allowed.", { status: 403 });
+    }
+    return new Response("ok", { headers: corsHeaders });
+  }
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -68,7 +99,14 @@ Deno.serve(async (req: Request) => {
   }
 
   if (payload.action === "list") {
-    const users: any[] = [];
+    const users: Array<{
+      id: string;
+      email?: string;
+      created_at: string;
+      email_confirmed_at?: string | null;
+      banned_until?: string | null;
+      user_metadata?: Record<string, unknown>;
+    }> = [];
     const perPage = 1000;
     for (let page = 1; page <= 100; page += 1) {
       const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
@@ -89,8 +127,8 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Could not load account details." }, 500);
     }
 
-    const profiles = new Map((profilesResult.data ?? []).map((row: any) => [row.id, row.full_name]));
-    const memberships = new Map((membershipsResult.data ?? []).map((row: any) => [row.user_id, row]));
+    const profiles = new Map((profilesResult.data ?? []).map((row: { id: string; full_name: string | null }) => [row.id, row.full_name]));
+    const memberships = new Map((membershipsResult.data ?? []).map((row: { user_id: string; role: string; is_active: boolean }) => [row.user_id, row]));
     const now = Date.now();
     const accounts = users.map((user) => {
       const membership = memberships.get(user.id);
@@ -114,11 +152,17 @@ Deno.serve(async (req: Request) => {
   }
 
   if (payload.action === "delete") {
-    const targetUserId = payload.targetUserId;
+    const targetUserId = typeof payload.targetUserId === "string" ? payload.targetUserId.trim() : "";
     const reason = typeof payload.reason === "string" ? payload.reason.trim() : "";
-    if (!targetUserId || typeof targetUserId !== "string") return json({ error: "Target user ID is required." }, 400);
-    if (!reason || reason.length > 500) return json({ error: "A removal reason of 1–500 characters is required." }, 400);
-    if (targetUserId === actorId) return json({ error: "You cannot remove your own account." }, 400);
+    if (!targetUserId || !UUID_REGEX.test(targetUserId)) {
+      return json({ error: "A valid target user ID is required." }, 400);
+    }
+    if (!reason || reason.length > 500) {
+      return json({ error: "A removal reason of 1–500 characters is required." }, 400);
+    }
+    if (targetUserId === actorId) {
+      return json({ error: "You cannot remove your own account." }, 400);
+    }
 
     const { data: targetMembership, error: targetMembershipError } = await admin
       .from("mandal_members")
@@ -143,7 +187,7 @@ Deno.serve(async (req: Request) => {
     if (targetError || !targetData.user) return json({ error: "Target account not found." }, 404);
 
     const targetEmail = targetData.user.email ?? "";
-    const { data: audit, error: auditError } = await admin
+    const { error: auditError } = await admin
       .from("admin_audit_log")
       .insert({
         mandal_id: mandalId,
@@ -153,9 +197,7 @@ Deno.serve(async (req: Request) => {
         target_email: targetEmail,
         action: "USER_ACCOUNT_DELETE_ATTEMPTED",
         details: { previous_role: targetMembership?.role ?? "user", reason },
-      })
-      .select("id")
-      .single();
+      });
     if (auditError) return json({ error: "Could not create the required audit record." }, 500);
 
     const { error: deleteError } = await admin.auth.admin.deleteUser(targetUserId);

@@ -28,7 +28,7 @@ export interface CloudMonthSummary {
 }
 export interface CloudFinancialSnapshot {
   mandalId: string;
-  role: 'admin' | 'member';
+  role: 'admin' | 'sub_admin' | 'member';
   transactions: CloudTransaction[];
   programs: Program[];
   settings: Awaited<ReturnType<typeof getCloudSettings>>;

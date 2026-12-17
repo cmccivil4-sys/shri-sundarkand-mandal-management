@@ -221,15 +221,15 @@ const Settings: React.FC = () => {
                   <span>प्रलंबित खर्च मंजुरी</span>
                 </Link>
                 <Link
-                  to="/members#access-control"
+                  to="/members#user-accounts"
                   className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
                 >
                   <Users className="h-4 w-4" />
-                  <span>सभासद व प्रवेश नियंत्रण</span>
+                  <span>User Accounts व सभासद व्यवस्थापन</span>
                 </Link>
               </div>
               <p className="text-xs text-amber-800">
-                मुख्य प्रशासक (Main Admin) यांना &quot;सभासद व प्रवेश नियंत्रण&quot; आणि &quot;सभासद व्यवस्थापन&quot; मधून कोणताही सभासद हटवण्याची पूर्ण परवानगी आहे. संपूर्ण cloud व्यवहार डेटा हटविणे सुरक्षेसाठी बंद आहे.
+                Admin व Sub-Admin &quot;User Accounts&quot; मधून खात्यांचे Designations व्यवस्थापित करू शकतात; मुख्य प्रशासक (Main Admin) यांना Cloud सभासद निर्देशिकेतून सभासद हटवण्याची पूर्ण परवानगी आहे.
               </p>
             </div>
           )}
