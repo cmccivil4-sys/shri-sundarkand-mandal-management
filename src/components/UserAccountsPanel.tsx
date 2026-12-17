@@ -86,8 +86,8 @@ export const UserAccountsPanel: React.FC = () => {
     setBusyId(account.user_id);
     try {
       await setCloudUserAccountRole(account.user_id, nextRole);
-      setNotice({ type: 'ok', text: `${account.full_name} यांची भूमिका ${label} करण्यात आली.` });
       await loadAccounts(true);
+      setNotice({ type: 'ok', text: `${account.full_name} यांची भूमिका ${label} करण्यात आली.` });
     } catch (error) {
       setNotice({ type: 'error', text: error instanceof Error ? error.message : 'Designation बदलता आले नाही.' });
     } finally {
