@@ -10,7 +10,7 @@ import {
   Calendar,
   List,
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import { downloadXlsxWorkbook } from '../utils/xlsxExport';
 import { CollapsibleSection } from '../components/common/CollapsibleSection';
 import { exportMonthlyReportPdf } from '../services/exportService';
 import {
@@ -54,13 +54,12 @@ const title = (key: string) => {
 
 type CancelledTab = 'jama' | 'kharch' | 'custom_delete' | 'delete_all';
 
-function exportMonth(
+async function exportMonth(
   key: string,
   rows: CloudTransaction[],
   summary: ReturnType<typeof buildCloudMonthSummary>,
   snapshot: CloudFinancialSnapshot
-) {
-  const wb = XLSX.utils.book_new();
+): Promise<void> {
   const settings = snapshot.settings;
   const summaryRows: any[][] = [
     ['मंडळाचे नाव', settings.mandalName],
@@ -105,7 +104,7 @@ function exportMonth(
       ]);
     }
   }
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), 'Summary');
+  // Transactions sheet prepared below
 
   const txRows: any[][] = [
     [
@@ -137,7 +136,7 @@ function exportMonth(
         tx.txType === 'INCOME' ? (tx as any).receiptNumber || '' : (tx as any).voucherNumber || '',
       ])
     );
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(txRows), 'Transactions');
+  // Programs sheet prepared below
 
   const programRows: any[][] = [['कार्यक्रम', 'तारीख', 'जमा', 'खर्च', 'शिल्लक']];
   snapshot.programs.forEach((p) => {
@@ -147,8 +146,14 @@ function exportMonth(
     ).program;
     programRows.push([p.name, p.date, s.totalIncome, s.totalExpense, s.balance]);
   });
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(programRows), 'Programs');
-  XLSX.writeFile(wb, `Mandal_Report_${key}.xlsx`);
+  await downloadXlsxWorkbook(
+    [
+      { name: 'Summary', rows: summaryRows },
+      { name: 'Transactions', rows: txRows },
+      { name: 'Programs', rows: programRows },
+    ],
+    `Mandal_Report_${key}.xlsx`
+  );
 }
 
 const Reports: React.FC = () => {
@@ -460,7 +465,7 @@ const Reports: React.FC = () => {
             <RefreshCw className="h-4 w-4" />
           </button>
           <button
-            onClick={() => exportMonth(monthKey, rows, summary, snapshot)}
+            onClick={() => void exportMonth(monthKey, rows, summary, snapshot)}
             className="rounded bg-forest px-3 py-2 text-sm text-white hover:bg-amber-800 transition"
           >
             <FileSpreadsheet className="mr-1 inline h-4 w-4" />

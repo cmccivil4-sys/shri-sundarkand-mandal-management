@@ -1,5 +1,5 @@
 // src/services/exportService.ts
-import * as XLSX from 'xlsx';
+import { downloadXlsxWorkbook, type ExcelWorksheetInput } from '../utils/xlsxExport';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import notoFontUrl from '../assets/fonts/NotoSansDevanagari-Regular.ttf?url';
@@ -988,9 +988,8 @@ export function buildMonthlyExcelWorkbook(
   selectedMonthKey: string,
   monthData: MonthScopedSummary,
   programs: Program[]
-): XLSX.WorkBook {
+): ExcelWorksheetInput[] {
   const settings = getSettings();
-  const wb = XLSX.utils.book_new();
 
   // Summary sheet
   const summaryData: any[][] = [
@@ -1036,9 +1035,6 @@ export function buildMonthlyExcelWorkbook(
     );
   }
 
-  const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
-  XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary');
-
   // Programs sheet (per program totals for the month)
   const programRows: any[][] = [];
   const programMap = new Map<string, { name: string; income: number; expense: number; count: number }>();
@@ -1070,9 +1066,6 @@ export function buildMonthlyExcelWorkbook(
       monthData.program.activeCount,
     ]);
   }
-  const wsPrograms = XLSX.utils.aoa_to_sheet(programRows);
-  XLSX.utils.book_append_sheet(wb, wsPrograms, 'Programs');
-
   // Transactions sheet
   const visibleTxs = settings.showCancelledInReports
     ? monthData.transactions
@@ -1104,39 +1097,26 @@ export function buildMonthlyExcelWorkbook(
       refNo,
     ]);
   });
-  const wsTx = XLSX.utils.aoa_to_sheet(txRows);
-  XLSX.utils.book_append_sheet(wb, wsTx, 'Transactions');
-
-  return wb;
+  return [
+    { name: 'Summary', rows: summaryData },
+    { name: 'Programs', rows: programRows },
+    { name: 'Transactions', rows: txRows },
+  ];
 }
 
-function downloadWorkbook(wb: XLSX.WorkBook, fileName: string): void {
-  const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'binary' });
-  const buf = new ArrayBuffer(wbout.length);
-  const view = new Uint8Array(buf);
-  for (let i = 0; i < wbout.length; i++) view[i] = wbout.charCodeAt(i) & 0xff;
-  const blob = new Blob([buf], { type: 'application/octet-stream' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-export function exportReportExcel(
+export async function exportReportExcel(
   selectedMonthKey: string,
   monthData: MonthScopedSummary,
   programs: Program[]
-): void {
-  const wb = buildMonthlyExcelWorkbook(selectedMonthKey, monthData, programs);
-  downloadWorkbook(wb, `Report_${selectedMonthKey}.xlsx`);
+): Promise<void> {
+  const sheets = buildMonthlyExcelWorkbook(selectedMonthKey, monthData, programs);
+  await downloadXlsxWorkbook(sheets, `Report_${selectedMonthKey}.xlsx`);
 }
 
 /**
  * Build & download All-Time Consolidated + Program-wise + Monthly History Excel workbook.
  */
-export function buildConsolidatedExcelWorkbook(): XLSX.WorkBook {
+export function buildConsolidatedExcelWorkbook(): ExcelWorksheetInput[] {
   const settings = getSettings();
   const regular = getRegularSummary();
   const programSummaries = getAllProgramSummaries();
@@ -1159,8 +1139,6 @@ export function buildConsolidatedExcelWorkbook(): XLSX.WorkBook {
     totalExpense: consolidated.totalExpense - regular.totalExpense,
     balance: consolidated.balance - regular.balance,
   };
-
-  const wb = XLSX.utils.book_new();
 
   // Sheet 1: Consolidated Summary
   const summaryRows: any[][] = [
@@ -1186,8 +1164,6 @@ export function buildConsolidatedExcelWorkbook(): XLSX.WorkBook {
       ['UPI', pm.UPI.income, pm.UPI.expense, pm.UPI.income - pm.UPI.expense]
     );
   }
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), 'Consolidated Summary');
-
   // Sheet 2: Program-wise Summary
   const progRows: any[][] = [['कार्यक्रम', 'तारीख', 'स्थिती', 'एकूण जमा', 'एकूण खर्च', 'शिल्लक']];
   programs.forEach((p) => {
@@ -1209,8 +1185,6 @@ export function buildConsolidatedExcelWorkbook(): XLSX.WorkBook {
     progLifetime.totalExpense,
     progLifetime.balance,
   ]);
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(progRows), 'Program-wise');
-
   // Sheet 3: Monthly History
   const monthRows: any[][] = [
     [
@@ -1244,8 +1218,6 @@ export function buildConsolidatedExcelWorkbook(): XLSX.WorkBook {
       m.isArchived ? 'पडताळलेले' : 'थेट',
     ]);
   });
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(monthRows), 'Monthly History');
-
   // Sheet 4: Members Directory
   const members = getMembers();
   const memberRows: any[][] = [
@@ -1263,21 +1235,23 @@ export function buildConsolidatedExcelWorkbook(): XLSX.WorkBook {
       m.notes || '',
     ]);
   });
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(memberRows), 'Members');
-
-  return wb;
+  return [
+    { name: 'Consolidated Summary', rows: summaryRows },
+    { name: 'Program-wise', rows: progRows },
+    { name: 'Monthly History', rows: monthRows },
+    { name: 'Members', rows: memberRows },
+  ];
 }
 
-export function exportConsolidatedExcel(): void {
-  const wb = buildConsolidatedExcelWorkbook();
+export async function exportConsolidatedExcel(): Promise<void> {
+  const sheets = buildConsolidatedExcelWorkbook();
   const dateStr = new Date().toISOString().slice(0, 10);
-  downloadWorkbook(wb, `Consolidated_Report_${dateStr}.xlsx`);
+  await downloadXlsxWorkbook(sheets, `Consolidated_Report_${dateStr}.xlsx`);
 }
 
-export function buildMembersExcelWorkbook(): XLSX.WorkBook {
+export function buildMembersExcelWorkbook(): ExcelWorksheetInput[] {
   const settings = getSettings();
   const members = getMembers();
-  const wb = XLSX.utils.book_new();
   const rows: any[][] = [
     ['मंडळाचे नाव', settings.mandalName],
     ['अहवाल', 'सभासद निर्देशिका'],
@@ -1297,12 +1271,11 @@ export function buildMembersExcelWorkbook(): XLSX.WorkBook {
       m.notes || '',
     ]);
   });
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Members');
-  return wb;
+  return [{ name: 'Members', rows }];
 }
 
-export function exportMembersExcel(): void {
-  const wb = buildMembersExcelWorkbook();
+export async function exportMembersExcel(): Promise<void> {
+  const sheets = buildMembersExcelWorkbook();
   const dateStr = new Date().toISOString().slice(0, 10);
-  downloadWorkbook(wb, `Members_${dateStr}.xlsx`);
+  await downloadXlsxWorkbook(sheets, `Members_${dateStr}.xlsx`);
 }

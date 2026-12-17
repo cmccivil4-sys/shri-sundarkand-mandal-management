@@ -5,26 +5,44 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function resolveCorsHeaders(req: Request): Record<string, string> {
-  const origin = req.headers.get("Origin")?.trim() ?? "";
-  const allowlistRaw = Deno.env.get("ALLOWED_ORIGINS")?.trim() ?? "";
-  const allowlist = allowlistRaw
-    ? allowlistRaw.split(",").map((item) => item.trim()).filter(Boolean)
-    : [];
-
-  let allowedOrigin = "";
-  if (origin) {
-    if (allowlist.length > 0) {
-      if (allowlist.includes(origin)) allowedOrigin = origin;
-    } else if (/^https?:\/\/[^/\s]+$/i.test(origin)) {
-      allowedOrigin = origin;
-    }
+function normalizeOrigin(raw: string): string {
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+    return parsed.origin;
+  } catch {
+    return "";
   }
+}
+
+function parseAllowedOrigins(raw: string | undefined): Set<string> {
+  const allowed = new Set<string>();
+  for (const item of (raw ?? "").split(",")) {
+    const normalized = normalizeOrigin(item);
+    if (normalized) allowed.add(normalized);
+  }
+  return allowed;
+}
+
+function resolveCorsState(req: Request): {
+  headers: Record<string, string>;
+  originHeaderPresent: boolean;
+  originAllowed: boolean;
+} {
+  const rawOrigin = req.headers.get("Origin")?.trim() ?? "";
+  const originHeaderPresent = rawOrigin.length > 0;
+  const normalizedOrigin = originHeaderPresent ? normalizeOrigin(rawOrigin) : "";
+  const allowlist = parseAllowedOrigins(Deno.env.get("ALLOWED_ORIGINS"));
+  const originAllowed = Boolean(normalizedOrigin && allowlist.has(normalizedOrigin));
 
   return {
-    ...(allowedOrigin ? { "Access-Control-Allow-Origin": allowedOrigin, "Vary": "Origin" } : {}),
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    originHeaderPresent,
+    originAllowed,
+    headers: {
+      ...(originAllowed ? { "Access-Control-Allow-Origin": normalizedOrigin, "Vary": "Origin" } : {}),
+      "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+    },
   };
 }
 
@@ -37,15 +55,14 @@ function makeJsonResponder(corsHeaders: Record<string, string>) {
 }
 
 Deno.serve(async (req: Request) => {
-  const corsHeaders = resolveCorsHeaders(req);
+  const { headers: corsHeaders, originHeaderPresent, originAllowed } = resolveCorsState(req);
   const json = makeJsonResponder(corsHeaders);
 
+  if (originHeaderPresent && !originAllowed) {
+    return json({ error: "Origin not allowed." }, 403);
+  }
+
   if (req.method === "OPTIONS") {
-    const allowlistRaw = Deno.env.get("ALLOWED_ORIGINS")?.trim() ?? "";
-    const origin = req.headers.get("Origin")?.trim() ?? "";
-    if (allowlistRaw && origin && !corsHeaders["Access-Control-Allow-Origin"]) {
-      return new Response("Origin not allowed.", { status: 403 });
-    }
     return new Response("ok", { headers: corsHeaders });
   }
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
