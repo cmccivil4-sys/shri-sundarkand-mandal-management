@@ -25,15 +25,14 @@
 - supabase/migrations/14_user_accounts_management.sql
 - supabase/functions/manage-user-accounts/index.ts
 
-## Deployment — NOT executed by this change
+## Deployment status — staging deployment completed (17 Dec 2026)
 
-1. Take and verify a restorable Supabase backup before any database change.
-2. Apply supabase/migrations/14_user_accounts_management.sql to the staging project only after the backup and migration review are complete.
-3. Deploy the Edge Function to staging:
-   supabase functions deploy manage-user-accounts --project-ref STAGING_PROJECT_REF
-4. Confirm the Edge Function environment contains SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY. Never add the Service Role Key to any VITE_ variable or frontend file.
-5. Run npm ci, npm run lint, and npm run build in the project environment.
-6. Complete the staging verification checklist below before considering production.
+1. The staging target is Supabase project ref huxatfgikzdqptxpxbal. Migration 14_user_accounts_management was applied successfully.
+2. The manage-user-accounts Edge Function was deployed successfully and is ACTIVE (version 1) with JWT verification enabled.
+3. The Vercel preview deployment for branch feature/user-accounts-management reached READY. The preview is configured to use the staging Supabase URL and publishable key only; no service-role key is exposed to the frontend.
+4. Production Supabase was not modified.
+5. A full interactive browser QA run and the repository's local npm ci / lint commands have not yet been completed. Treat the checklist below as pending until those user-flow tests pass.
+6. Before production rollout, take and verify a restorable production backup, review the migration against production schema, deploy the Edge Function to the production Supabase project, and configure the production frontend environment separately.
 
 This feature deliberately fails closed for global Auth-user listing unless exactly one Mandal exists in the Supabase project. The current application bootstrap enforces a single-Mandal deployment. If the application is changed to support multiple Mandals, replace this global listing with an explicitly scoped account-registration model before enabling it.
 
@@ -54,4 +53,4 @@ This feature deliberately fails closed for global Auth-user listing unless exact
 
 ## Safety status
 
-No Supabase migration was executed, no Edge Function was deployed, no Auth account was deleted, and no Production database was modified while preparing this GitHub branch.
+Staging migration and Edge Function deployment completed on 17 Dec 2026. The Vercel staging preview is READY. No production database was modified and no Auth account was deleted during deployment. Interactive role-change, signup, and account-removal flows remain unverified pending live Admin/Sub-Admin testing.
