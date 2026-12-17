@@ -162,6 +162,26 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         });
         if (error) throw error;
         if (!data.session) {
+          // Supabase intentionally returns a generic success for an email that
+          // already has an account. Resend explicitly so an unconfirmed account
+          // can receive its signup OTP; confirmed accounts should sign in instead.
+          if (data.user?.identities?.length === 0) {
+            const { error: resendError } = await supabase.auth.resend({
+              type: 'signup',
+              email: email.trim(),
+            });
+            if (resendError) {
+              setMode('signin');
+              setAuthView('login');
+              setMessage(
+                resendError.message.toLowerCase().includes('already confirmed')
+                  ? 'या ईमेलवर खाते आधीपासून पडताळलेले आहे. कृपया Sign in करा किंवा पासवर्ड विसरलात? हा पर्याय वापरा.'
+                  : `या ईमेलवर खाते आधीपासून आहे; OTP पाठवता आला नाही: ${resendError.message}`,
+                'err'
+              );
+              return;
+            }
+          }
           setOtp('');
           setAuthView('verify-signup-otp');
           setMessage('नोंदणी OTP ईमेलवर पाठवला आहे. कृपया 6 अंकी OTP प्रविष्ट करून ईमेल पडताळा.', 'ok');
