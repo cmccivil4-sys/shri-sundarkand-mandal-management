@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { Menu, X, Home, Wallet, FileText, Calendar, Users, BarChart2, Download, Settings } from 'lucide-react';
-import { getActiveMandalContext } from '../../services/supabaseLedgerService';
+import { useMandalRole } from '../../hooks/useMandalRole';
 
 interface NavItem { to:string; label:string; icon:React.ReactNode; }
 const navItems:NavItem[]=[
@@ -16,9 +16,9 @@ const navItems:NavItem[]=[
 ];
 export const Sidebar:React.FC=()=>{
  const [open,setOpen]=useState(false);
- const [isAdmin,setIsAdmin]=useState(false);
- useEffect(()=>{let active=true;getActiveMandalContext().then(ctx=>{if(active)setIsAdmin(ctx.role==='admin');}).catch(()=>{if(active)setIsAdmin(false);});return()=>{active=false;};},[]);
- const visibleNavItems=isAdmin?navItems:navItems.filter(item=>item.to==='/dashboard');
+ const {role,loading}=useMandalRole();
+ const canManage=role==='admin'||role==='sub_admin';
+ const visibleNavItems=loading?navItems.filter(item=>item.to==='/dashboard'):canManage?navItems:navItems.filter(item=>item.to==='/dashboard');
  return <><button className="p-2 md:hidden fixed top-3.5 left-3 z-20 text-white hover:bg-white/10 rounded" onClick={()=>setOpen(true)} aria-label="साइडबार उघडा"><Menu size={24}/></button>
  {open&&<div className="fixed inset-0 bg-black bg-opacity-30 z-20 md:hidden" onClick={()=>setOpen(false)}/>}
  <aside className={`fixed inset-y-0 left-0 z-30 md:z-auto w-64 bg-white border-r border-orange-200 p-4 transform ${open?'translate-x-0':'-translate-x-full'} transition-transform duration-200 ease-in-out md:translate-x-0 md:static md:inset-0`}>
