@@ -1,5 +1,6 @@
 import type { ExpenseTransaction, IncomeTransaction, PaymentMode, Program, Summary } from '../types/Transaction';
 import { getActiveMandalContext, listLedgerTransactions, toExpenseTransaction, toIncomeTransaction, type LedgerRow } from './supabaseLedgerService';
+import { supabase } from '../lib/supabase';
 import { listCloudPrograms } from './cloudProgramService';
 import { getCloudSettings } from './cloudSettingsService';
 
@@ -111,4 +112,34 @@ export async function loadCloudFinancialSnapshot(): Promise<CloudFinancialSnapsh
     settings,
     monthKeys: [...new Set(transactions.map(row => row.date.slice(0, 7)).filter(Boolean))].sort((a,b) => b.localeCompare(a)),
   };
+}
+
+
+export interface MemberDashboardSummary {
+  mandal_name: string;
+  currency_symbol: string;
+  current_month: string;
+  current_summary: {
+    regular_income: number | string;
+    regular_expense: number | string;
+    program_income: number | string;
+    program_expense: number | string;
+  };
+  lifetime_summary: {
+    regular_income: number | string;
+    regular_expense: number | string;
+    program_income: number | string;
+    program_expense: number | string;
+  };
+}
+
+/** Fetches aggregate-only dashboard values for ordinary members. */
+export async function loadMemberDashboardSummary(): Promise<MemberDashboardSummary> {
+  const { mandalId, role } = await getActiveMandalContext();
+  if (role !== 'member') throw new Error('ही माहिती सामान्य User खात्यांसाठी आहे.');
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data, error } = await supabase.rpc('get_member_dashboard_summary', { p_mandal_id: mandalId });
+  if (error) throw error;
+  if (!data || typeof data !== 'object') throw new Error('डॅशबोर्ड सारांश उपलब्ध नाही.');
+  return data as MemberDashboardSummary;
 }
