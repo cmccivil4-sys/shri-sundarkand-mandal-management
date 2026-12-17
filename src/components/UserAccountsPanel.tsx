@@ -37,7 +37,7 @@ export const UserAccountsPanel: React.FC = () => {
   const [notice, setNotice] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
   const { requirePin } = usePinVerification();
 
-  const loadAccounts = useCallback(async (quiet = false) => {
+  const loadAccounts = useCallback(async (quiet = false, preserveNotice = false) => {
     if (!quiet) setLoading(true);
     else setRefreshing(true);
     try {
@@ -45,7 +45,7 @@ export const UserAccountsPanel: React.FC = () => {
       setAccounts(rows);
       setCurrentUserId(userId);
       setPendingRoles(Object.fromEntries(rows.map(row => [row.user_id, row.role])));
-      setNotice(null);
+      if (!preserveNotice) setNotice(null);
     } catch (error) {
       setNotice({ type: 'error', text: error instanceof Error ? error.message : 'User Accounts लोड करता आले नाहीत.' });
     } finally {
@@ -87,7 +87,7 @@ export const UserAccountsPanel: React.FC = () => {
     try {
       await setCloudUserAccountRole(account.user_id, nextRole);
       setNotice({ type: 'ok', text: `${account.full_name} यांची भूमिका ${label} करण्यात आली.` });
-      await loadAccounts(true);
+      await loadAccounts(true, true);
     } catch (error) {
       setNotice({ type: 'error', text: error instanceof Error ? error.message : 'Designation बदलता आले नाही.' });
     } finally {
@@ -108,9 +108,9 @@ export const UserAccountsPanel: React.FC = () => {
 
     setBusyId(account.user_id);
     try {
-      const result = await removeCloudUserAccount(account.user_id);
+      const result = await removeCloudUserAccount(account.user_id, reason.trim());
       setNotice({ type: 'ok', text: result.auditWarning ? `${account.full_name} यांचे User Account हटवले; अंतिम audit नोंद तपासणे आवश्यक आहे.` : `${account.full_name} यांचे User Account कायमचे हटवले.` });
-      await loadAccounts(true);
+      await loadAccounts(true, true);
     } catch (error) {
       setNotice({ type: 'error', text: error instanceof Error ? error.message : 'User Account हटवता आले नाही.' });
     } finally {
