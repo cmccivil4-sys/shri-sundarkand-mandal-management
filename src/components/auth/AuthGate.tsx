@@ -362,17 +362,17 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         : submitAuth;
 
     return (
-      <div className="min-h-screen bg-gray-50 grid place-items-center p-4">
-        <form onSubmit={onSubmitHandler} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-sm border border-gray-200 space-y-4">
+      <div className="relative min-h-screen overflow-hidden bg-[#120d0a] px-4 py-8 sm:px-6 lg:px-10"><div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_rgba(180,112,34,0.28),_transparent_45%),radial-gradient(ellipse_at_bottom_right,_rgba(116,35,22,0.32),_transparent_45%)]"/><div className="relative mx-auto grid min-h-[calc(100vh-4rem)] w-full max-w-6xl items-center gap-8 lg:grid-cols-[1.05fr_0.95fr]">
+        <section className="hidden lg:flex flex-col justify-center px-8 text-[#fff7e8]"><div className="mb-8 flex h-20 w-20 items-center justify-center rounded-3xl border border-amber-300/30 bg-amber-200/10 text-4xl shadow-2xl shadow-amber-950/40">ॐ</div><p className="mb-3 text-xs font-bold uppercase tracking-[0.35em] text-amber-300">SHRI SUNDARKAND MANDAL</p><h2 className="max-w-xl text-5xl font-bold leading-tight">भक्ती, सेवा आणि <span className="text-amber-300">पारदर्शक व्यवस्थापन</span></h2><p className="mt-6 max-w-lg text-lg leading-8 text-amber-50/70">मंडळाचे सभासद, कार्यक्रम आणि आर्थिक नोंदी एका सुरक्षित व सोप्या डिजिटल व्यासपीठावर.</p><div className="mt-10 flex flex-wrap gap-3 text-sm text-amber-100/80"><span className="rounded-full border border-amber-200/20 bg-white/5 px-4 py-2">सुरक्षित प्रवेश</span><span className="rounded-full border border-amber-200/20 bg-white/5 px-4 py-2">एकत्रित नोंदी</span><span className="rounded-full border border-amber-200/20 bg-white/5 px-4 py-2">भूमिकेनुसार परवानगी</span></div></section><form onSubmit={onSubmitHandler} className="mx-auto w-full max-w-xl space-y-5 rounded-[2rem] border border-amber-200/20 bg-[#fffdf8] p-6 shadow-[0_30px_100px_rgba(0,0,0,0.45)] sm:p-9">
           <div>
-            <p className="text-sm text-amber-700 font-semibold">श्री सुंदरकांड मंडळ</p>
-            <h1 className="text-2xl font-bold text-gray-900">हिशोब व्यवस्थापन</h1>
-            <p className="text-sm text-gray-600 mt-1">{subtitle}</p>
+            <div className="mb-2 flex items-center gap-3 lg:hidden"><div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-orange-800 text-2xl text-white shadow-lg">ॐ</div><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-700">SHRI SUNDARKAND MANDAL</p><p className="text-xs text-stone-500">सुरक्षित डिजिटल व्यासपीठ</p></div></div><p className="hidden text-xs font-bold uppercase tracking-[0.22em] text-amber-700 lg:block">WELCOME TO MANDAL PORTAL</p>
+            <h1 className="text-3xl font-extrabold tracking-tight text-stone-900">हिशोब व्यवस्थापन</h1>
+            <p className="mt-2 text-sm leading-6 text-stone-500">{subtitle}</p>
           </div>
 
           {activeView === 'login' && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-xl bg-amber-50 p-2" role="tablist" aria-label="मंडळ प्रवेश पर्याय">
-              <button type="button" role="tab" aria-selected={startTab === 'login'} onClick={() => { setStartTab('login'); setMode('signin'); setMessage(''); }} className={`rounded-lg px-3 py-3 text-sm font-semibold border ${startTab === 'login' ? 'bg-amber-700 text-white border-amber-700' : 'bg-white text-amber-900 border-amber-200'}`}>मंडळात लॉग इन</button>
+            <div className="grid grid-cols-1 gap-2 rounded-2xl border border-amber-100 bg-stone-100/80 p-1.5 sm:grid-cols-3" role="tablist" aria-label="मंडळ प्रवेश पर्याय">
+              <button type="button" role="tab" aria-selected={startTab === 'login'} onClick={() => { setStartTab('login'); setMode('signin'); setMessage(''); }} className={`rounded-lg px-3 py-3 text-sm font-semibold border ${startTab === 'login' ? 'bg-gradient-to-r from-amber-700 to-orange-800 text-white border-amber-700 shadow-md shadow-amber-900/15' : 'border-transparent bg-transparent text-stone-600 hover:bg-white hover:text-amber-900'}`}>मंडळात लॉग इन</button>
               <button type="button" role="tab" aria-selected={startTab === 'register'} onClick={() => { setStartTab('register'); setMode('signup'); setMessage(''); }} className={`rounded-lg px-3 py-3 text-sm font-semibold border ${startTab === 'register' ? 'bg-amber-700 text-white border-amber-700' : 'bg-white text-amber-900 border-amber-200'}`}>मंडळात नोंदणी</button>
               <button type="button" role="tab" aria-selected={startTab === 'primary'} onClick={() => { setStartTab('primary'); setMode('signup'); setMessage(''); }} className={`rounded-lg px-3 py-3 text-sm font-semibold border ${startTab === 'primary' ? 'bg-amber-700 text-white border-amber-700' : 'bg-white text-amber-900 border-amber-200'}`}>मंडळाची प्राथमिक नोंदणी</button>
             </div>
@@ -391,7 +391,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
                 required
                 value={fullName}
                 onChange={e => setFullName(e.target.value)}
-                className="mt-1 w-full rounded-lg border p-3"
+                className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-4 py-3.5 text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-amber-600 focus:ring-4 focus:ring-amber-600/10"
                 autoComplete="name"
               />
             </label>
@@ -405,7 +405,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
                 type="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                className="mt-1 w-full rounded-lg border p-3"
+                className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-4 py-3.5 text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-amber-600 focus:ring-4 focus:ring-amber-600/10"
                 autoComplete="email"
               />
             </label>
@@ -437,7 +437,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
                 value={otp}
                 onChange={e => setOtp(e.target.value)}
                 placeholder="ईमेलमधील OTP कोड प्रविष्ट करा"
-                className="mt-1 w-full rounded-lg border p-3 tracking-widest"
+                className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-4 py-3.5 text-center text-xl tracking-[0.45em] text-stone-900 outline-none transition focus:border-amber-600 focus:ring-4 focus:ring-amber-600/10"
               />
             </label>
           )}
@@ -484,7 +484,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
             </p>
           )}
 
-          <button disabled={busy} className="w-full rounded-lg bg-amber-700 text-white py-3 font-semibold disabled:opacity-50">
+          <button disabled={busy} className="w-full rounded-xl bg-gradient-to-r from-amber-700 via-amber-700 to-orange-800 py-3.5 font-bold text-white shadow-lg shadow-amber-900/20 transition hover:-translate-y-0.5 hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-50">
             {busy
               ? 'कृपया थांबा…'
               : activeView === 'forgot'
@@ -567,8 +567,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
                 : 'आधीच खाते आहे? Sign in'}
             </button>
           )}
-        </form>
-      </div>
+        <p className="pt-1 text-center text-xs text-stone-400">© श्री सुंदरकांड मंडळ • सुरक्षित सदस्य प्रवेश</p></form></div></div>
     );
   }
 
