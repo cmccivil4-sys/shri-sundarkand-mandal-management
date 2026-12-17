@@ -22,6 +22,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [startTab, setStartTab] = useState<'login' | 'register' | 'primary'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
@@ -369,6 +370,20 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
             <p className="text-sm text-gray-600 mt-1">{subtitle}</p>
           </div>
 
+          {activeView === 'login' && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-xl bg-amber-50 p-2" role="tablist" aria-label="मंडळ प्रवेश पर्याय">
+              <button type="button" role="tab" aria-selected={startTab === 'login'} onClick={() => { setStartTab('login'); setMode('signin'); setMessage(''); }} className={`rounded-lg px-3 py-3 text-sm font-semibold border ${startTab === 'login' ? 'bg-amber-700 text-white border-amber-700' : 'bg-white text-amber-900 border-amber-200'}`}>मंडळात लॉग इन</button>
+              <button type="button" role="tab" aria-selected={startTab === 'register'} onClick={() => { setStartTab('register'); setMode('signup'); setMessage(''); }} className={`rounded-lg px-3 py-3 text-sm font-semibold border ${startTab === 'register' ? 'bg-amber-700 text-white border-amber-700' : 'bg-white text-amber-900 border-amber-200'}`}>मंडळात नोंदणी</button>
+              <button type="button" role="tab" aria-selected={startTab === 'primary'} onClick={() => { setStartTab('primary'); setMode('signup'); setMessage(''); }} className={`rounded-lg px-3 py-3 text-sm font-semibold border ${startTab === 'primary' ? 'bg-amber-700 text-white border-amber-700' : 'bg-white text-amber-900 border-amber-200'}`}>मंडळाची प्राथमिक नोंदणी</button>
+            </div>
+          )}
+
+          {activeView === 'login' && startTab === 'primary' && mode === 'signup' && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              नवीन मंडळाचा पहिला Administrator नोंदवण्यासाठी आधी आपले खाते तयार करा व ईमेल OTP पडताळा. त्यानंतर Sign in केल्यावर मंडळाचे नाव व पत्ता नोंदवण्याचा फॉर्म दिसेल.
+            </div>
+          )}
+
           {activeView === 'login' && mode === 'signup' && (
             <label className="block text-sm">
               पूर्ण नाव
@@ -537,7 +552,9 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
                   setAuthView('login');
                   setMode('signin');
                 } else {
-                  setMode(mode === 'signin' ? 'signup' : 'signin');
+                  const nextMode = mode === 'signin' ? 'signup' : 'signin';
+                  setMode(nextMode);
+                  setStartTab(nextMode === 'signin' ? 'login' : 'register');
                 }
                 setMessage('');
               }}
