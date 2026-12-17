@@ -11,7 +11,7 @@ import {
 } from '../../utils/passwordRecovery';
 
 type Membership = { mandal_id: string; role: string; is_active: boolean };
-type AuthView = 'login' | 'forgot' | 'verify-otp' | 'reset';
+type AuthView = 'login' | 'forgot' | 'verify-otp' | 'verify-signup-otp' | 'reset';
 type AuthNotice = { type: 'ok' | 'err'; text: string } | null;
 
 export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -158,13 +158,58 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { full_name: fullName.trim() }, emailRedirectTo: window.location.href }
+          options: { data: { full_name: fullName.trim() } }
         });
         if (error) throw error;
-        if (!data.session) setMessage('नोंदणी यशस्वी. ईमेलमधील verification link उघडल्यानंतर येथे पुन्हा sign in करा.', 'ok');
+        if (!data.session) {
+          setOtp('');
+          setAuthView('verify-signup-otp');
+          setMessage('नोंदणी OTP ईमेलवर पाठवला आहे. कृपया 6 अंकी OTP प्रविष्ट करून ईमेल पडताळा.', 'ok');
+        }
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Authentication failed.', 'err');
+    } finally { setBusy(false); }
+  };
+
+  const verifySignupOtp = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!supabase) return;
+    const trimmedEmail = email.trim();
+    const trimmedOtp = otp.trim();
+    if (!trimmedEmail || !/^\\d{6}$/.test(trimmedOtp)) {
+      setMessage('कृपया ईमेलमध्ये आलेला 6 अंकी OTP प्रविष्ट करा.', 'err');
+      return;
+    }
+    setBusy(true); setMessage('');
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        email: trimmedEmail,
+        token: trimmedOtp,
+        type: 'signup',
+      });
+      if (error || !data.session) throw error ?? new Error('अवैध किंवा कालबाह्य OTP. पुन्हा प्रयत्न करा.');
+      setOtp('');
+      setMode('signin');
+      setAuthView('login');
+      setPassword('');
+      setMessage('ईमेल पडताळणी यशस्वी झाली. आता आपल्या ईमेल व पासवर्डने Sign in करा.', 'ok');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'OTP पडताळणी अयशस्वी झाली.', 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resendSignupOtp = async () => {
+    if (!supabase) return;
+    setBusy(true); setMessage('');
+    try {
+      const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim() });
+      if (error) throw error;
+      setMessage('नवीन OTP ईमेलवर पाठवला आहे.', 'ok');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'OTP पुन्हा पाठवता आला नाही.', 'err');
     } finally { setBusy(false); }
   };
 
@@ -307,6 +352,8 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     const subtitle =
       activeView === 'forgot'
         ? 'नोंदणीकृत ईमेलवर पासवर्ड रीसेट OTP कोड पाठवू.'
+        : activeView === 'verify-signup-otp'
+        ? 'नोंदणी पूर्ण करण्यासाठी ईमेलवर आलेला 6 अंकी OTP प्रविष्ट करा.'
         : activeView === 'verify-otp'
         ? 'ईमेलमध्ये आलेला OTP कोड प्रविष्ट करून पडताळणी करा.'
         : activeView === 'reset'
@@ -318,6 +365,8 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     const onSubmitHandler =
       activeView === 'forgot'
         ? requestPasswordReset
+        : activeView === 'verify-signup-otp'
+        ? verifySignupOtp
         : activeView === 'verify-otp'
         ? verifyRecoveryOtp
         : activeView === 'reset'
@@ -375,7 +424,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
             </label>
           )}
 
-          {activeView === 'verify-otp' && (
+          {(activeView === 'verify-otp' || activeView === 'verify-signup-otp') && (
             <label className="block text-sm">
               OTP कोड
               <input
@@ -438,6 +487,8 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
               ? 'कृपया थांबा…'
               : activeView === 'forgot'
               ? 'OTP पाठवा'
+              : activeView === 'verify-signup-otp'
+              ? 'ईमेल OTP Verify करा'
               : activeView === 'verify-otp'
               ? 'OTP पडताळणी करा'
               : activeView === 'reset'
@@ -473,6 +524,12 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
             </button>
           )}
 
+          {activeView === 'verify-signup-otp' && (
+            <button type="button" disabled={busy} onClick={() => void resendSignupOtp()} className="w-full text-sm text-amber-800 disabled:opacity-50">
+              पुन्हा OTP पाठवा
+            </button>
+          )}
+
           {activeView === 'verify-otp' && (
             <button
               type="button"
@@ -497,7 +554,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
             <button
               type="button"
               onClick={() => {
-                if (activeView === 'forgot' || activeView === 'verify-otp') {
+                if (activeView === 'forgot' || activeView === 'verify-otp' || activeView === 'verify-signup-otp') {
                   setAuthView('login');
                   setMode('signin');
                 } else {
@@ -507,7 +564,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
               }}
               className="w-full text-sm text-amber-800"
             >
-              {activeView === 'forgot' || activeView === 'verify-otp'
+              {activeView === 'forgot' || activeView === 'verify-otp' || activeView === 'verify-signup-otp'
                 ? 'Sign in कडे परत जा'
                 : mode === 'signin'
                 ? 'नवीन खाते तयार करा'
