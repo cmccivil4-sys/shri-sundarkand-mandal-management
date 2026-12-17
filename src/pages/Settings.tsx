@@ -229,7 +229,7 @@ const Settings: React.FC = () => {
                 </Link>
               </div>
               <p className="text-xs text-amber-800">
-                Admin व Sub-Admin &quot;User Accounts&quot; मधून खात्यांचे Designations व्यवस्थापित करू शकतात; मुख्य प्रशासक (Main Admin) यांना Cloud सभासद निर्देशिकेतून सभासद हटवण्याची पूर्ण परवानगी आहे.
+                Admin व Sub-Admin &quot;User Accounts&quot; मधून खात्यांचे Designations आणि प्रवेश व्यवस्थापित करू शकतात.
               </p>
             </div>
           )}

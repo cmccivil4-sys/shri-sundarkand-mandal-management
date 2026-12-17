@@ -41,7 +41,11 @@ type MenuAnchor = {
   left: number;
 };
 
-export const UserAccountsPanel: React.FC = () => {
+interface UserAccountsPanelProps {
+  embedded?: boolean;
+}
+
+export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded = false }) => {
   const [accounts, setAccounts] = useState<CloudUserAccount[]>([]);
   const [currentUserId, setCurrentUserId] = useState('');
   const [search, setSearch] = useState('');
@@ -222,18 +226,27 @@ export const UserAccountsPanel: React.FC = () => {
     : null;
 
   return (
-    <section id="user-accounts" className="rounded-xl border bg-white shadow-sm overflow-hidden">
-      <div className="p-5 border-b space-y-3">
+    <section
+      id={embedded ? undefined : 'user-accounts'}
+      className={embedded ? 'overflow-hidden' : 'rounded-xl border bg-white shadow-sm overflow-hidden'}
+    >
+      <div className={`${embedded ? 'pb-4' : 'p-5'} border-b space-y-3`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900">
-              <Users className="h-5 w-5 text-forest shrink-0" />
-              <span>User Accounts</span>
-            </h3>
-            <p className="mt-1 text-sm text-gray-500">
-              ॲपवर नोंदणी केलेली सर्व खाती. Admin आणि Sub-Admin यांना समान व्यवस्थापन अधिकार आहेत.
+          {!embedded ? (
+            <div>
+              <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900">
+                <Users className="h-5 w-5 text-forest shrink-0" />
+                <span>User Accounts</span>
+              </h3>
+              <p className="mt-1 text-sm text-gray-500">
+                ॲपवर नोंदणी केलेली सर्व खाती. Admin आणि Sub-Admin यांना समान व्यवस्थापन अधिकार आहेत.
+              </p>
+            </div>
+          ) : (
+            <p className="text-sm text-gray-500">
+              Admin आणि Sub-Admin यांना समान व्यवस्थापन अधिकार आहेत.
             </p>
-          </div>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-green-50 border border-green-200 px-3 py-1 text-xs font-medium text-green-800">
               सक्रिय खाती: {activeCount}
@@ -458,8 +471,8 @@ export const UserAccountsPanel: React.FC = () => {
         </>
       )}
 
-      <div className="border-t px-5 py-3 text-xs text-gray-500">
-        एकूण नोंदणीकृत खाती: {accounts.length} · ही यादी Cloud सभासद निर्देशिकेपासून स्वतंत्र आहे.
+      <div className={`border-t ${embedded ? 'pt-3' : 'px-5 py-3'} text-xs text-gray-500`}>
+        एकूण नोंदणीकृत खाती: {accounts.length}
       </div>
 
       {/* Floating Action Menu */}

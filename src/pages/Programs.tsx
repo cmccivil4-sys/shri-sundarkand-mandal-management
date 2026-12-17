@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Calendar } from 'lucide-react';
 import { Modal } from '../components/common/Modal';
+import { CollapsibleSection } from '../components/common/CollapsibleSection';
 import { listCloudPrograms, createCloudProgram, updateCloudProgram, deleteCloudProgram } from '../services/cloudProgramService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { usePinVerification } from '../contexts/PinVerificationContext';
@@ -27,6 +29,7 @@ const Programs: React.FC = () => {
   const [error, setError] = useState<string>('');
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [listOpen, setListOpen] = useState(false);
   const { requirePin } = usePinVerification();
 
   const loadPrograms = async () => {
@@ -80,63 +83,82 @@ const Programs: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-semibold text-gray-800">कार्यक्रम व उत्सव</h2>
-      {loading && <p className="text-sm text-gray-500">कार्यक्रम लोड होत आहेत…</p>}
-      {isAdmin && <button onClick={openAddModal} className="px-4 py-2 bg-forest text-white rounded hover:bg-amber-800 transition">
-        नवीन कार्यक्रम जोडा
-      </button>}
+      <div className="pb-3 border-b">
+        <h2 className="text-2xl font-bold text-gray-800">कार्यक्रम व उत्सव</h2>
+        <p className="text-sm text-gray-500 mt-1">खालील विभागावर क्लिक करून कार्यक्रम यादी व व्यवस्थापन उघडा.</p>
+      </div>
+
       {notice && (
         <p className={notice.type === 'ok' ? 'text-green-700' : 'text-red-600'} role="status">
           {notice.text}
         </p>
       )}
-      {pendingDeleteId && (
-        <div className="bg-amber-50 border border-amber-200 rounded p-3 space-y-2">
-          <p>नक्कीच हा कार्यक्रम हटवायचा आहे?</p>
-          <div className="flex gap-2">
-            <button type="button" onClick={handleDelete} className="px-3 py-1 bg-red-600 text-white rounded">
-              होय, हटवा
+
+      <CollapsibleSection
+        id="programs-list"
+        title={`कार्यक्रम व उत्सव यादी (${programs.length})`}
+        subtitle="मंडळाचे नियोजित, चालू व पूर्ण कार्यक्रम पहा व व्यवस्थापित करा."
+        icon={<Calendar className="w-5 h-5 text-forest shrink-0" />}
+        isOpen={listOpen}
+        onToggle={() => setListOpen((prev) => !prev)}
+      >
+        <div className="space-y-4">
+          {isAdmin && (
+            <button onClick={openAddModal} className="px-4 py-2 bg-forest text-white rounded hover:bg-amber-800 transition text-sm font-medium">
+              नवीन कार्यक्रम जोडा
             </button>
-            <button type="button" onClick={() => setPendingDeleteId(null)} className="px-3 py-1 bg-gray-300 rounded">
-              नाही
-            </button>
-          </div>
+          )}
+          {pendingDeleteId && (
+            <div className="bg-amber-50 border border-amber-200 rounded p-3 space-y-2">
+              <p>नक्कीच हा कार्यक्रम हटवायचा आहे?</p>
+              <div className="flex gap-2">
+                <button type="button" onClick={handleDelete} className="px-3 py-1 bg-red-600 text-white rounded">
+                  होय, हटवा
+                </button>
+                <button type="button" onClick={() => setPendingDeleteId(null)} className="px-3 py-1 bg-gray-300 rounded">
+                  नाही
+                </button>
+              </div>
+            </div>
+          )}
+          {loading ? (
+            <p className="text-sm text-gray-500">कार्यक्रम लोड होत आहेत…</p>
+          ) : programs.length === 0 ? (
+            <p className="text-gray-500">कोणतेही कार्यक्रम उपलब्ध नाहीत.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full bg-white shadow rounded">
+                <thead className="bg-forest text-white">
+                  <tr>
+                    <th className="px-4 py-2 text-left">नाव</th>
+                    <th className="px-4 py-2 text-left">तारीख</th>
+                    <th className="px-4 py-2 text-left">स्थिती</th>
+                    {isAdmin && <th className="px-4 py-2 text-left">क्रिया</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {programs.map((p) => (
+                    <tr key={p.id} className="border-b">
+                      <td className="px-4 py-2">{p.name}</td>
+                      <td className="px-4 py-2">{new Date(p.date).toLocaleDateString('mr-IN', { timeZone: 'UTC' })}</td>
+                      <td className="px-4 py-2">{p.status === 'PLANNED' ? 'योजनाबद्ध' : p.status === 'ONGOING' ? 'सध्या चालू' : 'पूर्ण'}
+                      </td>
+                      {isAdmin && <td className="px-4 py-2 space-x-2">
+                        <button onClick={() => openEditModal(p)} className="px-2 py-1 bg-saffron text-white rounded hover:bg-amber-600 transition">
+                          संपादित करा
+                        </button>
+                        <button onClick={() => { setNotice(null); setPendingDeleteId(p.id); }} className="px-2 py-1 bg-gray-300 text-gray-800 rounded hover:bg-gray-400">
+                          हटवा
+                        </button>
+                      </td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
-      )}
-      {loading ? null : programs.length === 0 ? (
-        <p className="text-gray-500">कोणतेही कार्यक्रम उपलब्ध नाहीत.</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="min-w-full bg-white shadow rounded">
-            <thead className="bg-forest text-white">
-              <tr>
-                <th className="px-4 py-2 text-left">नाव</th>
-                <th className="px-4 py-2 text-left">तारीख</th>
-                <th className="px-4 py-2 text-left">स्थिती</th>
-                {isAdmin && <th className="px-4 py-2 text-left">क्रिया</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {programs.map((p) => (
-                <tr key={p.id} className="border-b">
-                  <td className="px-4 py-2">{p.name}</td>
-                  <td className="px-4 py-2">{new Date(p.date).toLocaleDateString('mr-IN', { timeZone: 'UTC' })}</td>
-                  <td className="px-4 py-2">{p.status === 'PLANNED' ? 'योजनाबद्ध' : p.status === 'ONGOING' ? 'सध्या चालू' : 'पूर्ण'}
-                  </td>
-                  {isAdmin && <td className="px-4 py-2 space-x-2">
-                    <button onClick={() => openEditModal(p)} className="px-2 py-1 bg-saffron text-white rounded hover:bg-amber-600 transition">
-                      संपादित करा
-                    </button>
-                    <button onClick={() => { setNotice(null); setPendingDeleteId(p.id); }} className="px-2 py-1 bg-gray-300 text-gray-800 rounded hover:bg-gray-400">
-                      हटवा
-                    </button>
-                  </td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      </CollapsibleSection>
 
       {isAdmin && <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingProgram ? 'कार्यक्रम संपादित करा' : 'नवीन कार्यक्रम'}>
         <form onSubmit={handleSubmit} className="space-y-4">

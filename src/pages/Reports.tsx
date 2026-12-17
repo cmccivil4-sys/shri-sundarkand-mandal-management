@@ -4,12 +4,14 @@ import {
   RefreshCw,
   ChevronLeft,
   ChevronRight,
-  ChevronDown,
   Ban,
   Trash2,
   CheckSquare,
+  Calendar,
+  List,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import { CollapsibleSection } from '../components/common/CollapsibleSection';
 import { exportMonthlyReportPdf } from '../services/exportService';
 import {
   loadCloudFinancialSnapshot,
@@ -158,14 +160,24 @@ const Reports: React.FC = () => {
   const [monthKey, setMonthKey] = useState(getMonthKey(new Date()));
   const [kind, setKind] = useState<'ALL' | 'INCOME' | 'EXPENSE'>('ALL');
 
-  // Separate Cancelled Transactions section (collapsed by default)
-  const [cancelledOpen, setCancelledOpen] = useState(false);
-  const [cancelledTab, setCancelledTab] = useState<CancelledTab>('jama');
+  // Top-level & nested sections (all collapsed by default)
+  const [activeSection, setActiveSection] = useState<'summary' | 'active_list' | 'cancelled' | null>(null);
+  const [showScopeBreakdown, setShowScopeBreakdown] = useState(false);
+  const [cancelledTab, setCancelledTab] = useState<CancelledTab | null>(null);
   const [cancelledScope, setCancelledScope] = useState<'ALL' | 'MONTH'>('ALL');
   const [selectedCancelledIds, setSelectedCancelledIds] = useState<string[]>([]);
   const [deleteAllAck, setDeleteAllAck] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [cancelledNotice, setCancelledNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const toggleSection = (section: 'summary' | 'active_list' | 'cancelled') => {
+    setActiveSection((prev) => {
+      const next = prev === section ? null : section;
+      if (next !== 'summary') setShowScopeBreakdown(false);
+      if (next !== 'cancelled') setCancelledTab(null);
+      return next;
+    });
+  };
 
   const { requirePin } = usePinVerification();
 
@@ -470,181 +482,193 @@ const Reports: React.FC = () => {
         </p>
       )}
 
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-white p-4 shadow-sm">
-        <label className="text-sm">
-          वर्ष
-          <select
-            value={year}
-            onChange={(e) => setYear(Number(e.target.value))}
-            className="mt-1 block rounded border p-2 bg-white"
-          >
-            {years.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">
-          महिना
-          <select
-            value={month}
-            onChange={(e) => setMonth(Number(e.target.value))}
-            className="mt-1 block rounded border p-2 bg-white"
-          >
-            {months.map((m, i) => (
-              <option key={i + 1} value={i + 1}>
-                {m}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          onClick={() => {
-            const p = getPreviousMonthKey(monthKey);
-            setYear(Number(p.slice(0, 4)));
-            setMonth(Number(p.slice(5, 7)));
-          }}
-          className="rounded border p-2 hover:bg-gray-50"
-          aria-label="मागील महिना"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-        <button
-          onClick={() => {
-            const n = getNextMonthKey(monthKey);
-            setYear(Number(n.slice(0, 4)));
-            setMonth(Number(n.slice(5, 7)));
-          }}
-          className="rounded border p-2 hover:bg-gray-50"
-          aria-label="पुढील महिना"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
-        <span className="pb-2 font-semibold">{title(monthKey)}</span>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {[
-          ['एकूण जमा', summary.consolidated.totalIncome, 'text-green-700'],
-          ['एकूण खर्च', summary.consolidated.totalExpense, 'text-red-700'],
-          ['शिल्लक', summary.consolidated.balance, 'text-blue-800'],
-        ].map(([label, value, color]) => (
-          <div key={String(label)} className="rounded-xl border bg-white p-4 shadow-sm">
-            <p className="text-sm text-gray-500">{label}</p>
-            <p className={`mt-2 text-2xl font-bold ${color}`}>{money(Number(value), sym)}</p>
+      <CollapsibleSection
+        id="reports-summary-section"
+        title={`महिना निवड व आर्थिक सारांश (${title(monthKey)})`}
+        subtitle="वर्ष व महिना निवडा, एकत्रित आणि विभागवार जमा-खर्च सारांश पहा."
+        icon={<Calendar className="w-5 h-5 text-forest shrink-0" />}
+        isOpen={activeSection === 'summary'}
+        onToggle={() => toggleSection('summary')}
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-gray-50/70 p-4">
+            <label className="text-sm">
+              वर्ष
+              <select
+                value={year}
+                onChange={(e) => setYear(Number(e.target.value))}
+                className="mt-1 block rounded border p-2 bg-white"
+              >
+                {years.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm">
+              महिना
+              <select
+                value={month}
+                onChange={(e) => setMonth(Number(e.target.value))}
+                className="mt-1 block rounded border p-2 bg-white"
+              >
+                {months.map((m, i) => (
+                  <option key={i + 1} value={i + 1}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              onClick={() => {
+                const p = getPreviousMonthKey(monthKey);
+                setYear(Number(p.slice(0, 4)));
+                setMonth(Number(p.slice(5, 7)));
+              }}
+              className="rounded border bg-white p-2 hover:bg-gray-50"
+              aria-label="मागील महिना"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => {
+                const n = getNextMonthKey(monthKey);
+                setYear(Number(n.slice(0, 4)));
+                setMonth(Number(n.slice(5, 7)));
+              }}
+              className="rounded border bg-white p-2 hover:bg-gray-50"
+              aria-label="पुढील महिना"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+            <span className="pb-2 font-semibold">{title(monthKey)}</span>
           </div>
-        ))}
-      </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border bg-white p-4 shadow-sm">
-          <h3 className="mb-2 font-semibold">नियमित मंडळ</h3>
-          <p>जमा: {money(summary.regular.totalIncome, sym)}</p>
-          <p>खर्च: {money(summary.regular.totalExpense, sym)}</p>
-          <p>शिल्लक: {money(summary.regular.balance, sym)}</p>
-        </div>
-        <div className="rounded-xl border bg-white p-4 shadow-sm">
-          <h3 className="mb-2 font-semibold">कार्यक्रम</h3>
-          <p>जमा: {money(summary.program.totalIncome, sym)}</p>
-          <p>खर्च: {money(summary.program.totalExpense, sym)}</p>
-          <p>शिल्लक: {money(summary.program.balance, sym)}</p>
-        </div>
-      </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {[
+              ['एकूण जमा', summary.consolidated.totalIncome, 'text-green-700'],
+              ['एकूण खर्च', summary.consolidated.totalExpense, 'text-red-700'],
+              ['शिल्लक', summary.consolidated.balance, 'text-blue-800'],
+            ].map(([label, value, color]) => (
+              <div key={String(label)} className="rounded-xl border bg-white p-4 shadow-sm">
+                <p className="text-sm text-gray-500">{label}</p>
+                <p className={`mt-2 text-2xl font-bold ${color}`}>{money(Number(value), sym)}</p>
+              </div>
+            ))}
+          </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="text-sm">
-          व्यवहार प्रकार
-          <select
-            value={kind}
-            onChange={(e) => setKind(e.target.value as typeof kind)}
-            className="ml-2 rounded border p-2 bg-white"
+          <CollapsibleSection
+            id="reports-scope-breakdown"
+            title="नियमित मंडळ व कार्यक्रम विभागवार तपशील"
+            subtitle="नियमित मंडळ आणि कार्यक्रम खात्याची स्वतंत्र जमा, खर्च व शिल्लक."
+            isOpen={showScopeBreakdown}
+            onToggle={() => setShowScopeBreakdown((prev) => !prev)}
           >
-            <option value="ALL">सर्व</option>
-            <option value="INCOME">जमा</option>
-            <option value="EXPENSE">खर्च</option>
-          </select>
-        </label>
-        <span className="text-sm text-gray-500">
-          सक्रिय नोंदी: {rows.length} · प्रलंबित खर्च: {summary.consolidated.pendingCount}
-        </span>
-      </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border bg-gray-50/70 p-4">
+                <h4 className="mb-2 font-semibold text-gray-900">नियमित मंडळ</h4>
+                <p>जमा: {money(summary.regular.totalIncome, sym)}</p>
+                <p>खर्च: {money(summary.regular.totalExpense, sym)}</p>
+                <p>शिल्लक: {money(summary.regular.balance, sym)}</p>
+              </div>
+              <div className="rounded-xl border bg-gray-50/70 p-4">
+                <h4 className="mb-2 font-semibold text-gray-900">कार्यक्रम</h4>
+                <p>जमा: {money(summary.program.totalIncome, sym)}</p>
+                <p>खर्च: {money(summary.program.totalExpense, sym)}</p>
+                <p>शिल्लक: {money(summary.program.balance, sym)}</p>
+              </div>
+            </div>
+          </CollapsibleSection>
+        </div>
+      </CollapsibleSection>
 
-      {/* Active Transactions Only (Cancelled transactions never shown here) */}
-      <div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
-        <table className="min-w-full text-sm">
-          <thead className="bg-gray-50">
-            <tr>
-              {['तारीख', 'प्रकार', 'वर्ग', 'वर्णन', 'रक्कम', 'पेमेंट', 'खाते', 'मंजुरी'].map(
-                (h) => (
-                  <th key={h} className="p-3 text-left">
-                    {h}
-                  </th>
-                )
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={8} className="p-5 text-center text-gray-500">
-                  या महिन्यात सक्रिय नोंदी नाहीत.
-                </td>
-              </tr>
-            ) : (
-              rows.map((tx) => (
-                <tr key={tx.id} className="border-t">
-                  <td className="p-3 whitespace-nowrap">{tx.date}</td>
-                  <td className="p-3 whitespace-nowrap">{tx.txType === 'INCOME' ? 'जमा' : 'खर्च'}</td>
-                  <td className="p-3">{tx.category}</td>
-                  <td className="p-3">{tx.description}</td>
-                  <td className="p-3 text-right whitespace-nowrap">{money(tx.amount, sym)}</td>
-                  <td className="p-3">{tx.paymentMode}</td>
-                  <td className="p-3">{tx.scope === 'REGULAR' ? 'नियमित' : 'कार्यक्रम'}</td>
-                  <td className="p-3 whitespace-nowrap">
-                    {tx.approvalStatus === 'APPROVED'
-                      ? 'मंजूर'
-                      : tx.approvalStatus === 'PENDING'
-                      ? 'प्रलंबित'
-                      : 'नामंजूर'}
-                  </td>
+      <CollapsibleSection
+        id="reports-active-list-section"
+        title={`सक्रिय व्यवहार यादी (${rows.length})`}
+        subtitle={`प्रलंबित खर्च: ${summary.consolidated.pendingCount} · निवडलेल्या महिन्यातील सक्रिय जमा-खर्च नोंदी.`}
+        icon={<List className="w-5 h-5 text-forest shrink-0" />}
+        isOpen={activeSection === 'active_list'}
+        onToggle={() => toggleSection('active_list')}
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-sm">
+              व्यवहार प्रकार
+              <select
+                value={kind}
+                onChange={(e) => setKind(e.target.value as typeof kind)}
+                className="ml-2 rounded border p-2 bg-white"
+              >
+                <option value="ALL">सर्व</option>
+                <option value="INCOME">जमा</option>
+                <option value="EXPENSE">खर्च</option>
+              </select>
+            </label>
+            <span className="text-sm text-gray-500">
+              सक्रिय नोंदी: {rows.length} · प्रलंबित खर्च: {summary.consolidated.pendingCount}
+            </span>
+          </div>
+
+          {/* Active Transactions Only (Cancelled transactions never shown here) */}
+          <div className="overflow-x-auto rounded-xl border bg-white">
+            <table className="min-w-full text-sm">
+              <thead className="bg-gray-50">
+                <tr>
+                  {['तारीख', 'प्रकार', 'वर्ग', 'वर्णन', 'रक्कम', 'पेमेंट', 'खाते', 'मंजुरी'].map(
+                    (h) => (
+                      <th key={h} className="p-3 text-left">
+                        {h}
+                      </th>
+                    )
+                  )}
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              </thead>
+              <tbody>
+                {rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="p-5 text-center text-gray-500">
+                      या महिन्यात सक्रिय नोंदी नाहीत.
+                    </td>
+                  </tr>
+                ) : (
+                  rows.map((tx) => (
+                    <tr key={tx.id} className="border-t">
+                      <td className="p-3 whitespace-nowrap">{tx.date}</td>
+                      <td className="p-3 whitespace-nowrap">{tx.txType === 'INCOME' ? 'जमा' : 'खर्च'}</td>
+                      <td className="p-3">{tx.category}</td>
+                      <td className="p-3">{tx.description}</td>
+                      <td className="p-3 text-right whitespace-nowrap">{money(tx.amount, sym)}</td>
+                      <td className="p-3">{tx.paymentMode}</td>
+                      <td className="p-3">{tx.scope === 'REGULAR' ? 'नियमित' : 'कार्यक्रम'}</td>
+                      <td className="p-3 whitespace-nowrap">
+                        {tx.approvalStatus === 'APPROVED'
+                          ? 'मंजूर'
+                          : tx.approvalStatus === 'PENDING'
+                          ? 'प्रलंबित'
+                          : 'नामंजूर'}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </CollapsibleSection>
 
       {/* Dedicated Cancelled Transactions Section (ONLY place in app showing cancelled items) */}
-      <section
+      <CollapsibleSection
         id="cancelled-transactions-section"
-        className="rounded-xl border border-red-200 bg-white shadow-sm overflow-hidden"
+        title={`रद्द व्यवहार (${allCancelled.length})`}
+        subtitle={`रद्द जमा (${allCancelledJamaCount}) आणि रद्द खर्च (${allCancelledKharchCount}) स्वतंत्र व्यवस्थापन.`}
+        icon={<Ban className="w-5 h-5 text-red-700 shrink-0" />}
+        borderClassName="border-red-200"
+        headerHoverClassName="hover:bg-red-50/40"
+        isOpen={activeSection === 'cancelled'}
+        onToggle={() => toggleSection('cancelled')}
       >
-        <button
-          type="button"
-          onClick={() => setCancelledOpen((prev) => !prev)}
-          aria-expanded={cancelledOpen}
-          aria-controls="cancelled-transactions-panel"
-          className="w-full flex items-center justify-between gap-4 p-5 text-left hover:bg-red-50/40 transition"
-        >
-          <div className="min-w-0">
-            <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-              <Ban className="w-5 h-5 text-red-700 shrink-0" />
-              <span>रद्द व्यवहार ({allCancelled.length})</span>
-            </h3>
-            <p className="text-sm text-gray-500 mt-0.5">
-              रद्द जमा ({allCancelledJamaCount}) आणि रद्द खर्च ({allCancelledKharchCount}) स्वतंत्र व्यवस्थापन.
-            </p>
-          </div>
-          <ChevronDown
-            className={`w-5 h-5 text-gray-500 shrink-0 transition-transform duration-200 ${
-              cancelledOpen ? 'rotate-180' : ''
-            }`}
-          />
-        </button>
-
-        {cancelledOpen && (
-          <div id="cancelled-transactions-panel" className="border-t border-red-100 p-5 space-y-4">
+        <div className="space-y-4">
             {cancelledNotice && (
               <div
                 role={cancelledNotice.type === 'err' ? 'alert' : 'status'}
@@ -692,7 +716,7 @@ const Reports: React.FC = () => {
                 type="button"
                 role="tab"
                 aria-selected={cancelledTab === 'jama'}
-                onClick={() => setCancelledTab('jama')}
+                onClick={() => setCancelledTab((prev) => (prev === 'jama' ? null : 'jama'))}
                 className={`rounded-lg px-3.5 py-2 text-sm font-medium transition ${
                   cancelledTab === 'jama'
                     ? 'bg-forest text-white'
@@ -705,7 +729,7 @@ const Reports: React.FC = () => {
                 type="button"
                 role="tab"
                 aria-selected={cancelledTab === 'kharch'}
-                onClick={() => setCancelledTab('kharch')}
+                onClick={() => setCancelledTab((prev) => (prev === 'kharch' ? null : 'kharch'))}
                 className={`rounded-lg px-3.5 py-2 text-sm font-medium transition ${
                   cancelledTab === 'kharch'
                     ? 'bg-forest text-white'
@@ -718,7 +742,7 @@ const Reports: React.FC = () => {
                 type="button"
                 role="tab"
                 aria-selected={cancelledTab === 'custom_delete'}
-                onClick={() => setCancelledTab('custom_delete')}
+                onClick={() => setCancelledTab((prev) => (prev === 'custom_delete' ? null : 'custom_delete'))}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition ${
                   cancelledTab === 'custom_delete'
                     ? 'bg-amber-700 text-white'
@@ -732,7 +756,7 @@ const Reports: React.FC = () => {
                 type="button"
                 role="tab"
                 aria-selected={cancelledTab === 'delete_all'}
-                onClick={() => setCancelledTab('delete_all')}
+                onClick={() => setCancelledTab((prev) => (prev === 'delete_all' ? null : 'delete_all'))}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition ${
                   cancelledTab === 'delete_all'
                     ? 'bg-red-700 text-white'
@@ -879,9 +903,8 @@ const Reports: React.FC = () => {
                 </button>
               </div>
             )}
-          </div>
-        )}
-      </section>
+        </div>
+      </CollapsibleSection>
     </div>
   );
 };
