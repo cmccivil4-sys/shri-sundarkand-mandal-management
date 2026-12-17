@@ -177,7 +177,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     if (!supabase) return;
     const trimmedEmail = email.trim();
     const trimmedOtp = otp.trim();
-    if (!trimmedEmail || !/^\\d{6}$/.test(trimmedOtp)) {
+    if (!trimmedEmail || !/^\d{6}$/.test(trimmedOtp)) {
       setMessage('कृपया ईमेलमध्ये आलेला 6 अंकी OTP प्रविष्ट करा.', 'err');
       return;
     }
