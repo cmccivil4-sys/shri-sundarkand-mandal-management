@@ -4,6 +4,7 @@ import { CalendarDays, Wallet, RefreshCw, ArrowUpRight, ArrowDownLeft } from 'lu
 import { loadCloudFinancialSnapshot, buildCloudMonthSummary, buildCloudLifetimeSummary, type CloudFinancialSnapshot, type CloudScopedSummary } from '../services/cloudReportingService';
 import { getMonthKey } from '../utils/date';
 import { useMandalRole } from '../hooks/useMandalRole';
+import { listCloudUserAccounts, type CloudUserAccount } from '../services/cloudUserAccountService';
 
 const money = (value: number, symbol = '₹') => `${symbol}${value.toLocaleString('mr-IN', { maximumFractionDigits: 2 })}`;
 const monthTitle = (key: string) => {
@@ -37,7 +38,19 @@ const Dashboard: React.FC = () => {
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState('');
   const [view,setView] = useState<'month'|'all'>('month');
+  const [accounts,setAccounts] = useState<CloudUserAccount[]>([]);
+  const [accountsLoading,setAccountsLoading] = useState(false);
+  const [accountsError,setAccountsError] = useState('');
   const { role } = useMandalRole();
+  const canViewAccounts = role === 'admin' || role === 'sub_admin';
+  const loadAccounts = async () => {
+    if (!canViewAccounts) return;
+    setAccountsLoading(true); setAccountsError('');
+    try { setAccounts(await listCloudUserAccounts()); }
+    catch(e) { setAccountsError(e instanceof Error ? e.message : 'खाते माहिती लोड करता आली नाही.'); }
+    finally { setAccountsLoading(false); }
+  };
+  useEffect(()=>{ if (canViewAccounts) void loadAccounts(); },[canViewAccounts]);
   const currentMonth = useMemo(()=>getMonthKey(new Date()),[]);
   const load = async () => {
     setLoading(true); setError('');
@@ -59,6 +72,23 @@ const Dashboard: React.FC = () => {
       <div className="flex gap-2"><button onClick={()=>setView('month')} className={`rounded-lg px-3 py-2 text-sm ${view==='month'?'bg-forest text-white':'border bg-white'}`}><CalendarDays className="mr-1 inline h-4 w-4"/>चालू महिना</button><button onClick={()=>setView('all')} className={`rounded-lg px-3 py-2 text-sm ${view==='all'?'bg-forest text-white':'border bg-white'}`}>सर्वकालीन</button><button onClick={load} className="rounded-lg border bg-white px-3 py-2" title="Refresh"><RefreshCw className="h-4 w-4"/></button></div>
     </div>
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3"><StatCard label={view==='month'?monthTitle(currentMonth):'सर्वकालीन जमा'} value={shown.totalIncome} symbol={snapshot.settings.currencySymbol} kind="income"/><StatCard label="एकूण खर्च" value={shown.totalExpense} symbol={snapshot.settings.currencySymbol} kind="expense"/><StatCard label="निव्वळ शिल्लक" value={shown.balance} symbol={snapshot.settings.currencySymbol} kind="balance"/></div>
+    {canViewAccounts && <section className="space-y-3 rounded-xl border bg-white p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div><h3 className="font-semibold text-gray-900">सभासद व वापरकर्ता खाती</h3><p className="text-xs text-gray-500">नोंदणीकृत सर्व Login Accounts — भूमिका आणि स्थितीनुसार.</p></div>
+        <button onClick={()=>void loadAccounts()} disabled={accountsLoading} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50"><RefreshCw className={`mr-1 inline h-4 w-4 ${accountsLoading?'animate-spin':''}`}/> Refresh</button>
+      </div>
+      {accountsError ? <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-700">{accountsError}</p> :
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {[
+            {label:'एकूण खाती',value:accounts.length},
+            {label:'Admin',value:accounts.filter(a=>a.role==='admin').length},
+            {label:'Sub-Admin',value:accounts.filter(a=>a.role==='sub_admin').length},
+            {label:'Member',value:accounts.filter(a=>a.role==='member').length},
+            {label:'इतर User',value:accounts.filter(a=>a.role==='user').length},
+          ].map(item=><div key={item.label} className="rounded-lg border bg-gray-50 p-3"><p className="text-xs text-gray-500">{item.label}</p><p className="mt-1 text-2xl font-bold text-gray-900">{accountsLoading?'—':item.value}</p></div>)}
+        </div>}
+      <p className="text-xs text-gray-500">सक्रिय खाती: {accountsLoading?'—':accounts.filter(a=>a.is_active).length} · निष्क्रिय खाती: {accountsLoading?'—':accounts.filter(a=>!a.is_active).length}. ही मोजणी Login Accounts ची आहे; Cloud सभासद निर्देशिका स्वतंत्र आहे.</p>
+    </section>}
     {view==='month'?<><SummarySection title="नियमित मंडळ हिशोब" summary={monthly.regular} symbol={snapshot.settings.currencySymbol}/><SummarySection title="कार्यक्रम विभाग" summary={monthly.program} symbol={snapshot.settings.currencySymbol}/></>:<><SummarySection title="नियमित मंडळ हिशोब (सर्वकालीन)" summary={lifetime.regular} symbol={snapshot.settings.currencySymbol}/><SummarySection title="कार्यक्रम विभाग (सर्वकालीन)" summary={lifetime.program} symbol={snapshot.settings.currencySymbol}/></>}
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <section className="rounded-xl border bg-white p-4"><h3 className="mb-3 font-semibold">मंजुरी स्थिती</h3><div className="grid grid-cols-3 gap-2 text-center"><div className="rounded bg-amber-50 p-3"><p className="text-xl font-bold text-amber-700">{shown.pendingCount}</p><p className="text-xs text-gray-600">प्रलंबित</p></div><div className="rounded bg-green-50 p-3"><p className="text-xl font-bold text-green-700">{shown.activeCount}</p><p className="text-xs text-gray-600">मंजूर / सक्रिय</p></div><div className="rounded bg-red-50 p-3"><p className="text-xl font-bold text-red-700">{shown.rejectedCount}</p><p className="text-xs text-gray-600">नामंजूर</p></div></div><p className="mt-3 text-xs text-gray-500">फक्त मंजूर व रद्द न केलेले व्यवहार आर्थिक एकूण रकमेत समाविष्ट आहेत.</p></section>
