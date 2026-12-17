@@ -60,7 +60,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Global account listing is enabled only for this single-Mandal deployment." }, 403);
   }
 
-  let payload: { action?: string; targetUserId?: string };
+  let payload: { action?: string; targetUserId?: string; reason?: string };
   try {
     payload = await req.json();
   } catch {
@@ -115,7 +115,9 @@ Deno.serve(async (req: Request) => {
 
   if (payload.action === "delete") {
     const targetUserId = payload.targetUserId;
+    const reason = typeof payload.reason === "string" ? payload.reason.trim() : "";
     if (!targetUserId || typeof targetUserId !== "string") return json({ error: "Target user ID is required." }, 400);
+    if (!reason || reason.length > 500) return json({ error: "A removal reason of 1–500 characters is required." }, 400);
     if (targetUserId === actorId) return json({ error: "You cannot remove your own account." }, 400);
 
     const { data: targetMembership, error: targetMembershipError } = await admin
@@ -150,7 +152,7 @@ Deno.serve(async (req: Request) => {
         actor_email: authData.user.email ?? null,
         target_email: targetEmail,
         action: "USER_ACCOUNT_DELETE_ATTEMPTED",
-        details: { previous_role: targetMembership?.role ?? "user" },
+        details: { previous_role: targetMembership?.role ?? "user", reason },
       })
       .select("id")
       .single();
@@ -165,7 +167,7 @@ Deno.serve(async (req: Request) => {
         actor_email: authData.user.email ?? null,
         target_email: targetEmail,
         action: "USER_ACCOUNT_DELETE_FAILED",
-        details: { previous_role: targetMembership?.role ?? "user", error: deleteError.message },
+        details: { previous_role: targetMembership?.role ?? "user", reason, error: deleteError.message },
       });
       return json({ error: deleteError.message || "Could not remove the account." }, 500);
     }
@@ -178,7 +180,7 @@ Deno.serve(async (req: Request) => {
       actor_email: authData.user.email ?? null,
       target_email: targetEmail,
       action: "USER_ACCOUNT_DELETED",
-      details: { target_user_id: targetUserId, previous_role: targetMembership?.role ?? "user" },
+      details: { target_user_id: targetUserId, previous_role: targetMembership?.role ?? "user", reason },
     });
 
     return json({
