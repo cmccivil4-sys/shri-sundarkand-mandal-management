@@ -72,6 +72,38 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const actorId = authData.user.id;
+
+  let payload: { action?: string; targetUserId?: string; reason?: string };
+  try {
+    payload = await req.json();
+  } catch {
+    return json({ error: "Invalid request body." }, 400);
+  }
+
+  if (payload.action === "my_access_status") {
+    const [{ count: mandalCount, error: mandalCountError }, { data: myMembership, error: membershipError }] =
+      await Promise.all([
+        admin.from("mandals").select("id", { count: "exact", head: true }),
+        admin
+          .from("mandal_members")
+          .select("mandal_id, role, is_active")
+          .eq("user_id", actorId)
+          .eq("is_active", true)
+          .maybeSingle(),
+      ]);
+
+    if (mandalCountError || membershipError) {
+      return json({ error: "Could not verify account status." }, 500);
+    }
+
+    return json({
+      hasMandal: (mandalCount ?? 0) > 0,
+      role: myMembership?.role ?? "user",
+      isActive: !!myMembership?.is_active,
+      mandalId: myMembership?.mandal_id ?? null,
+    });
+  }
+
   const { data: actorMemberships, error: actorError } = await admin
     .from("mandal_members")
     .select("mandal_id, role")
@@ -89,13 +121,6 @@ Deno.serve(async (req: Request) => {
     .select("id", { count: "exact", head: true });
   if (mandalCountError || mandalCount !== 1) {
     return json({ error: "Global account listing is enabled only for this single-Mandal deployment." }, 403);
-  }
-
-  let payload: { action?: string; targetUserId?: string; reason?: string };
-  try {
-    payload = await req.json();
-  } catch {
-    return json({ error: "Invalid request body." }, 400);
   }
 
   if (payload.action === "list") {

@@ -9,6 +9,10 @@ import {
   shouldHoldInRecoveryMode,
   validateNewPasswordPair,
 } from '../../utils/passwordRecovery';
+import {
+  resolvePostAuthGateState,
+  type AccessStatusResponse,
+} from '../../utils/authAccessState';
 
 type Membership = { mandal_id: string; role: string; is_active: boolean };
 type AuthView = 'login' | 'forgot' | 'verify-otp' | 'verify-signup-otp' | 'reset';
@@ -18,6 +22,8 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
   const navigate = useNavigate();
   const [session, setSession] = useState<Session | null>(null);
   const [membership, setMembership] = useState<Membership | null>(null);
+  const [mandalInitialized, setMandalInitialized] = useState<boolean | null>(null);
+  const [checkingAccessStatus, setCheckingAccessStatus] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
@@ -92,9 +98,40 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     if (error) {
       setNotice({ type: 'err', text: error.message });
       setMembership(null);
+      setMandalInitialized(null);
       return;
     }
-    setMembership(data);
+
+    if (data) {
+      setMandalInitialized(true);
+      setMembership(data);
+      return;
+    }
+
+    setMembership(null);
+    setCheckingAccessStatus(true);
+    try {
+      const { data: statusData, error: statusError } = await supabase.functions.invoke<AccessStatusResponse>(
+        'manage-user-accounts',
+        { body: { action: 'my_access_status' } }
+      );
+      if (!statusError && statusData) {
+        setMandalInitialized(Boolean(statusData.hasMandal));
+        if (statusData.isActive && statusData.mandalId && statusData.role !== 'user') {
+          setMembership({
+            mandal_id: statusData.mandalId,
+            role: statusData.role,
+            is_active: true,
+          });
+        }
+      } else {
+        setMandalInitialized(null);
+      }
+    } catch {
+      setMandalInitialized(null);
+    } finally {
+      setCheckingAccessStatus(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -118,6 +155,8 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         }
       } else {
         clearRecoveryState();
+        setMembership(null);
+        setMandalInitialized(null);
       }
       if (alive) setLoading(false);
     });
@@ -126,6 +165,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       if (!nextSession || event === 'SIGNED_OUT') {
         clearRecoveryState();
         setMembership(null);
+        setMandalInitialized(null);
         return;
       }
       const holdRecovery = shouldHoldInRecoveryMode({
@@ -144,6 +184,15 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     });
     return () => { alive = false; listener.subscription.unsubscribe(); };
   }, [activateRecoveryState, clearRecoveryState, loadMembership]);
+
+  useEffect(() => {
+    if (!session || membership || isPasswordRecovery) return;
+    const handleFocus = () => {
+      void loadMembership(session.user.id);
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [isPasswordRecovery, loadMembership, membership, session]);
 
   const submitAuth = async (event: FormEvent) => {
     event.preventDefault();
@@ -343,9 +392,28 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     }
   };
 
+  const handleSignOut = async () => {
+    setBusy(true);
+    setMessage('');
+    try {
+      if (supabase) {
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
+      }
+      clearRecoveryState();
+      setSession(null);
+      setMembership(null);
+      setMandalInitialized(null);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Sign out करता आले नाही.', 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const bootstrap = async (event: FormEvent) => {
     event.preventDefault();
-    if (!supabase) return;
+    if (!supabase || !session) return;
     setBusy(true); setMessage('');
     try {
       const { data, error } = await supabase.rpc('bootstrap_mandal', {
@@ -355,7 +423,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         p_max_members: 5
       });
       if (error) throw error;
-      await loadMembership(session!.user.id);
+      await loadMembership(session.user.id);
       setMessage(data ? 'मंडळाची प्राथमिक नोंदणी पूर्ण झाली.' : 'Mandal setup completed.', 'ok');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Mandal setup failed.', 'err');
@@ -596,16 +664,70 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     );
   }
 
-  if (!membership) return (
+  const postAuthState = resolvePostAuthGateState({
+    hasMembership: Boolean(membership),
+    checkingAccessStatus,
+    mandalInitialized,
+  });
+
+  if (postAuthState === 'loading') {
+    return <div className="min-h-screen grid place-items-center text-gray-600">प्रवेश स्थिती तपासत आहे…</div>;
+  }
+
+  if (postAuthState === 'pending_approval') {
+    return (
+      <div className="min-h-screen bg-gray-50 grid place-items-center p-4">
+        <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-sm border border-gray-200 space-y-4">
+          <div>
+            <p className="text-sm text-amber-700 font-semibold">श्री सुंदरकांड मंडळ</p>
+            <h1 className="text-2xl font-bold text-gray-900 mt-1">पदनाम मंजुरी प्रलंबित</h1>
+          </div>
+          <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 leading-relaxed">
+            आपली नोंदणी यशस्वी झाली आहे. सध्या आपल्या खात्याची पदनाम मंजुरी प्रलंबित आहे. कृपया Admin किंवा Sub-Admin यांच्याशी संपर्क साधा.
+          </p>
+          {session.user.email && (
+            <p className="text-xs text-gray-500">
+              नोंदणीकृत खाते: <span className="font-medium text-gray-700">{session.user.email}</span>
+            </p>
+          )}
+          {notice && (
+            <p role={notice.type === 'err' ? 'alert' : 'status'} className={`text-sm break-words ${notice.type === 'ok' ? 'text-green-700' : 'text-rose-700'}`}>
+              {notice.text}
+            </p>
+          )}
+          <div className="flex flex-col sm:flex-row gap-2 pt-1">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void loadMembership(session.user.id)}
+              className="flex-1 rounded-lg bg-amber-700 text-white py-2.5 px-4 text-sm font-semibold hover:bg-amber-800 transition disabled:opacity-50"
+            >
+              मंजुरी स्थिती तपासा
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleSignOut()}
+              className="flex-1 rounded-lg border border-gray-300 bg-white text-gray-700 py-2.5 px-4 text-sm font-semibold hover:bg-gray-50 transition disabled:opacity-50"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (postAuthState === 'bootstrap') return (
     <div className="min-h-screen bg-gray-50 grid place-items-center p-4">
       <form onSubmit={bootstrap} className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-sm border border-gray-200 space-y-4">
         <h1 className="text-2xl font-bold">मंडळाची प्राथमिक नोंदणी</h1>
-        <p className="text-sm text-gray-600">{new URLSearchParams(window.location.search).has('invite') ? 'आमंत्रण स्वीकारण्यासाठी आमंत्रित ईमेलने sign in करा. ईमेल verification आवश्यक आहे.' : 'या खात्यासाठी सक्रिय मंडळ सदस्यत्व आढळले नाही. फक्त नवीन मंडळाचा पहिला administrator येथे प्राथमिक नोंदणी करू शकतो. विद्यमान मंडळात सहभागी होण्यासाठी Admin किंवा Sub-Admin कडून User Accounts मधून भूमिका मंजूर करून घ्या किंवा invitation link वापरा.'}</p>
+        <p className="text-sm text-gray-600">{new URLSearchParams(window.location.search).has('invite') ? 'आमंत्रण स्वीकारण्यासाठी आमंत्रित ईमेलने sign in करा. ईमेल verification आवश्यक आहे.' : 'या खात्यासाठी सक्रिय मंडळ सदस्यत्व आढळले नाही. फक्त नवीन मंडळाचा पहिला administrator येथे प्राथमिक नोंदणी करू शकतो.'}</p>
         <label className="block text-sm">मंडळाचे नाव<input required value={mandalName} onChange={e=>setMandalName(e.target.value)} className="mt-1 w-full rounded-lg border p-3"/></label>
         <label className="block text-sm">पत्ता (ऐच्छिक)<textarea value={address} onChange={e=>setAddress(e.target.value)} className="mt-1 w-full rounded-lg border p-3" rows={2}/></label>
         {notice && <p role="alert" className="text-sm text-rose-700 break-words">{notice.text}</p>}
         <button disabled={busy} className="w-full rounded-lg bg-amber-700 text-white py-3 font-semibold disabled:opacity-50">{busy ? 'नोंदणी सुरू आहे…' : 'मंडळ नोंदणी करा'}</button>
-        <button type="button" onClick={()=>supabase.auth.signOut()} className="w-full text-sm text-gray-600">Sign out</button>
+        <button type="button" disabled={busy} onClick={() => void handleSignOut()} className="w-full text-sm text-gray-600 disabled:opacity-50">Sign out</button>
       </form>
     </div>
   );
