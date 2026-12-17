@@ -23,15 +23,16 @@
 - src/components/layout/Sidebar.tsx
 - src/App.tsx
 - supabase/migrations/14_user_accounts_management.sql
+- supabase/migrations/15_user_accounts_service_role_permissions.sql
 - supabase/functions/manage-user-accounts/index.ts
 
 ## Deployment status — staging deployment completed (17 Dec 2026)
 
-1. The staging target is Supabase project ref huxatfgikzdqptxpxbal. Migration 14_user_accounts_management was applied successfully.
+1. The staging target is Supabase project ref huxatfgikzdqptxpxbal. Migrations 14_user_accounts_management and 15_user_accounts_service_role_permissions were applied successfully. Migration 15 grants the Edge Function's service_role the minimum required table privileges (SELECT on mandal_members, mandals, profiles; INSERT on admin_audit_log).
 2. The manage-user-accounts Edge Function was deployed successfully and is ACTIVE (version 1) with JWT verification enabled.
 3. The Vercel preview deployment for branch feature/user-accounts-management reached READY. The preview is configured to use the staging Supabase URL and publishable key only; no service-role key is exposed to the frontend.
 4. Production Supabase was not modified.
-5. A full interactive browser QA run and the repository's local npm ci / lint commands have not yet been completed. Treat the checklist below as pending until those user-flow tests pass.
+5. The initial live preview test exposed a 500 from manage-user-accounts: PostgreSQL reported SQLSTATE 42501, permission denied for public.mandal_members. Migration 15 was applied on staging and all four required service_role table privileges were verified true. The preview still needs a manual Refresh / live request to confirm the account list now loads. A full interactive role-change/removal QA run and local npm ci / lint remain pending.
 6. Before production rollout, take and verify a restorable production backup, review the migration against production schema, deploy the Edge Function to the production Supabase project, and configure the production frontend environment separately.
 
 This feature deliberately fails closed for global Auth-user listing unless exactly one Mandal exists in the Supabase project. The current application bootstrap enforces a single-Mandal deployment. If the application is changed to support multiple Mandals, replace this global listing with an explicitly scoped account-registration model before enabling it.
@@ -53,4 +54,4 @@ This feature deliberately fails closed for global Auth-user listing unless exact
 
 ## Safety status
 
-Staging migration and Edge Function deployment completed on 17 Dec 2026. The Vercel staging preview is READY. No production database was modified and no Auth account was deleted during deployment. Interactive role-change, signup, and account-removal flows remain unverified pending live Admin/Sub-Admin testing.
+Staging migrations 14 and 15 and Edge Function deployment completed on 17 Dec 2026. The Vercel staging preview is READY. The initial account-list permission error was traced to missing service_role table grants and the grants are now verified. No production database was modified and no Auth account was deleted during deployment. Interactive role-change, signup, and account-removal flows remain unverified pending live Admin/Sub-Admin testing.
