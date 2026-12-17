@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Mail, MessageCircle, MessageSquare, Share2 } from 'lucide-react';
 import { Modal } from '../common/Modal';
-import { listCloudMembers } from '../../services/cloudDirectoryService';
 import { listCloudPrograms } from '../../services/cloudProgramService';
 import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../../services/cloudSettingsService';
 import type { LedgerRow } from '../../services/supabaseLedgerService';
-import type { MandalSettings, Member, Program } from '../../types/Transaction';
+import type { MandalSettings, Program } from '../../types/Transaction';
 import {
   buildSmsUrl,
   buildWhatsAppUrl,
@@ -34,8 +33,6 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
   const [phone, setPhone] = useState('');
   const [recipientName, setRecipientName] = useState('');
   const [email, setEmail] = useState('');
-  const [selectedMemberId, setSelectedMemberId] = useState('');
-  const [members, setMembers] = useState<Member[]>([]);
   const [settings, setSettings] = useState<MandalSettings>(initialSettings ?? CLOUD_DEFAULT_SETTINGS);
   const [programs, setPrograms] = useState<Program[]>(initialPrograms ?? []);
   const [copied, setCopied] = useState(false);
@@ -54,18 +51,10 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
     setPhone('');
     setRecipientName(row.tx_type === 'INCOME' ? row.payer ?? '' : row.vendor ?? '');
     setEmail('');
-    setSelectedMemberId('');
     setCopied(false);
     setShareError('');
 
     let active = true;
-    void listCloudMembers()
-      .then((rows) => {
-        if (active) setMembers(rows.filter((m) => m.active && (!!m.phone?.trim() || !!m.email?.trim())));
-      })
-      .catch(() => {
-        if (active) setMembers([]);
-      });
 
     if (!initialSettings) {
       void getCloudSettings()
@@ -111,15 +100,6 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
 
   const eligible = canShareOfficialReceipt(row);
   const canUseWebShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
-
-  const handleMemberSelect = (memberId: string) => {
-    setSelectedMemberId(memberId);
-    if (!memberId) return;
-    const found = members.find((m) => m.id === memberId);
-    setRecipientName(found?.name ?? '');
-    setPhone(found?.phone ?? '');
-    setEmail(found?.email ?? '');
-  };
 
   const handleCopy = async () => {
     setShareError('');
@@ -173,26 +153,6 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
         </div>
       ) : (
         <div className="space-y-4">
-          {members.length > 0 && (
-            <div>
-              <label htmlFor="receipt-member-select" className="block text-xs font-medium text-gray-700 mb-1">
-                मंडळातील संपर्क निवडा (मोबाईल / ईमेल)
-              </label>
-              <select
-                id="receipt-member-select"
-                value={selectedMemberId}
-                onChange={(e) => handleMemberSelect(e.target.value)}
-                className="w-full rounded-lg border bg-white px-3 py-2 text-sm"
-              >
-                <option value="">-- मॅन्युअल क्रमांक टाका किंवा संपर्क ॲपमध्ये निवडा --</option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name} ({m.phone?.trim() || 'मोबाईल नाही'}{m.email?.trim() ? ` · ${m.email}` : ' · ईमेल नाही'})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
 
           <div>
             <label htmlFor="receipt-recipient-name" className="block text-xs font-medium text-gray-700 mb-1">
@@ -216,10 +176,7 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
               id="receipt-phone-input"
               type="tel"
               value={phone}
-              onChange={(e) => {
-                setSelectedMemberId('');
-                setPhone(e.target.value);
-              }}
+              onChange={(e) => setPhone(e.target.value)}
               placeholder="उदा. 9876543210 किंवा +919876543210"
               className="w-full rounded-lg border px-3 py-2 text-sm"
             />
