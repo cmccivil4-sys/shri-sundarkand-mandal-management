@@ -25,7 +25,7 @@ export async function getActiveMandalContext(): Promise<{ mandalId: string; role
   const { data, error } = await db.from('mandal_members').select('mandal_id, role')
     .eq('user_id', userData.user.id).eq('is_active', true).single();
   if (error) throw error;
-  return { mandalId: data.mandal_id, role: data.role === 'admin' ? 'admin' : 'member' };
+  return { mandalId: data.mandal_id, role: data.role === 'admin' || data.role === 'sub_admin' ? 'admin' : 'member' };
 }
 
 export async function getActiveMandalId(): Promise<string> {
