@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { Program } from '../types/Transaction';
+import { validateProgramUpdateGuard } from '../utils/programs';
 type ProgramRow={id:string;name:string;date:string;description:string|null;status:Program['status']};
 const map=(r:ProgramRow):Program=>({id:r.id,name:r.name,date:r.date,description:r.description??undefined,status:r.status});
 async function context(){
@@ -18,9 +19,19 @@ export async function createCloudProgram(input:Omit<Program,'id'>):Promise<Progr
  .select('*').single(); if(error) throw error; return map(data as ProgramRow);
 }
 export async function updateCloudProgram(id:string,input:Partial<Omit<Program,'id'>>):Promise<Program>{
- const {db,userId}=await context(); const patch:Record<string,unknown>={updated_by:userId};
- if(input.name!==undefined) patch.name=input.name.trim(); if(input.date!==undefined) patch.date=input.date;
- if(input.description!==undefined) patch.description=input.description.trim()||null; if(input.status!==undefined) patch.status=input.status;
+ const {db,userId}=await context();
+ const {data:currentRow,error:currentErr}=await db.from('programs').select('status,date').eq('id',id).single();
+ if(currentErr) throw currentErr;
+ const guard=validateProgramUpdateGuard(
+  {status:currentRow.status as Program['status'],date:String(currentRow.date)},
+  {status:input.status,date:input.date}
+ );
+ if(!guard.allowed) throw new Error(guard.error);
+ const patch:Record<string,unknown>={updated_by:userId};
+ if(input.name!==undefined) patch.name=input.name.trim();
+ if(input.date!==undefined) patch.date=input.date;
+ if(input.description!==undefined) patch.description=input.description.trim()||null;
+ if(input.status!==undefined) patch.status=input.status;
  const {data,error}=await db.from('programs').update(patch).eq('id',id).select('*').single();
  if(error) throw error; return map(data as ProgramRow);
 }

@@ -7,9 +7,10 @@ interface ModalProps {
   onClose: () => void;
   title?: string;
   children: ReactNode;
+  maxWidthClass?: string;
 }
 
-export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
+export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, maxWidthClass = 'max-w-lg' }) => {
   // Close on Escape key
   useEffect(() => {
     if (!isOpen) return;
@@ -23,9 +24,9 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-30 flex items-center justify-center z-50" aria-modal="true" role="dialog">
-      <div className="bg-white rounded-lg shadow-lg w-full max-w-lg mx-4">
-        <div className="px-4 py-2.5 border-b flex items-center justify-between gap-2">
+    <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 p-2 sm:p-4" aria-modal="true" role="dialog">
+      <div className={`bg-white rounded-xl shadow-xl w-full ${maxWidthClass} max-h-[92vh] flex flex-col`}>
+        <div className="px-4 py-3 border-b flex items-center justify-between gap-2 shrink-0">
           {title ? <h2 className="text-lg font-semibold">{title}</h2> : <span />}
           <button
             type="button"
