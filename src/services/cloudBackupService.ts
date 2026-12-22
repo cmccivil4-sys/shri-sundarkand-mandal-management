@@ -3,6 +3,11 @@ import { getActiveMandalContext, listLedgerTransactions } from './supabaseLedger
 import { listCloudPrograms } from './cloudProgramService';
 import { listCloudMembers } from './cloudDirectoryService';
 import { getCloudSettings } from './cloudSettingsService';
+import {
+  formatBackupActionError,
+  sanitizeDownloadFileName,
+  validateAndNormalizeBackupFileName,
+} from '../utils/backupFileName';
 
 type BackupPayload = {
   format: string; version: number; exportedAt: string; mandalId: string;
@@ -147,10 +152,87 @@ export async function downloadVerifiedCloudBackup(backupId: string): Promise<{ f
     throw new Error('Backup SHA-256 checksum manifest शी जुळत नाही. डाउनलोड रद्द केले.');
   }
 
-  const safeName = String(manifest.file_name || 'mandal-backup.json').replace(/[^a-zA-Z0-9._-]/g, '_');
+  const safeName = sanitizeDownloadFileName(manifest.file_name);
   saveBlob(blob, safeName);
   return {
     fileName: safeName, sha256: actualHash,
     recordCounts: manifest.record_counts as Record<string, number>,
   };
+}
+
+export async function renameVerifiedCloudBackup(
+  backupId: string,
+  rawFileName: string
+): Promise<{ id: string; oldFileName: string; fileName: string }> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  if (!backupId || typeof backupId !== 'string') throw new Error('अवैध backup निवडला आहे.');
+
+  const check = validateAndNormalizeBackupFileName(rawFileName);
+  if (!check.valid) throw new Error(check.error);
+
+  const { mandalId, role } = await getActiveMandalContext();
+  if (role !== 'admin') throw new Error('फक्त प्रशासक backup फाइलचे नाव बदलू शकतात.');
+
+  const { data, error } = await supabase.rpc('rename_cloud_backup_manifest', {
+    p_mandal_id: mandalId,
+    p_backup_id: backupId,
+    p_new_file_name: check.fileName,
+  });
+  if (error) {
+    throw new Error(formatBackupActionError(error, 'Backup फाइलचे नाव बदलता आले नाही.'));
+  }
+
+  const result = (data ?? {}) as { id?: string; old_file_name?: string; file_name?: string };
+  return {
+    id: result.id ?? backupId,
+    oldFileName: result.old_file_name ?? '',
+    fileName: result.file_name ?? check.fileName,
+  };
+}
+
+export async function deleteVerifiedCloudBackup(
+  backupId: string
+): Promise<{ id: string; fileName: string; storageWarning?: string }> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  if (!backupId || typeof backupId !== 'string') throw new Error('अवैध backup निवडला आहे.');
+
+  const { mandalId, role } = await getActiveMandalContext();
+  if (role !== 'admin') throw new Error('फक्त प्रशासक backup history हटवू शकतात.');
+
+  const { data, error } = await supabase.rpc('delete_cloud_backup_manifest', {
+    p_mandal_id: mandalId,
+    p_backup_id: backupId,
+  });
+  if (error) {
+    throw new Error(formatBackupActionError(error, 'Verified backup हटवता आला नाही.'));
+  }
+
+  const result = (data ?? {}) as { id?: string; file_name?: string; storage_path?: string };
+  const storagePath = result.storage_path ?? '';
+  const fileName = result.file_name ?? 'mandal-backup.json';
+
+  if (storagePath) {
+    const expectedPrefix = `${mandalId}/`;
+    if (!storagePath.startsWith(expectedPrefix) || storagePath.includes('..')) {
+      return {
+        id: result.id ?? backupId,
+        fileName,
+        storageWarning: 'इतिहासातील नोंद हटवली गेली, परंतु storage path असुरक्षित असल्यामुळे फाइल हटवली गेली नाही.',
+      };
+    }
+
+    const { error: removeError } = await supabase.storage
+      .from('mandal-cloud-backups')
+      .remove([storagePath]);
+
+    if (removeError) {
+      return {
+        id: result.id ?? backupId,
+        fileName,
+        storageWarning: 'इतिहासातील नोंद हटवली गेली, परंतु Storage मधील फाइल हटवताना त्रुटी आली.',
+      };
+    }
+  }
+
+  return { id: result.id ?? backupId, fileName };
 }
