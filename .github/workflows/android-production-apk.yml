@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - build/android-production-apk
+      - build/android-release-signing
 permissions:
   contents: read
 jobs:
@@ -15,6 +16,10 @@ jobs:
     env:
       VITE_SUPABASE_URL: https://xhvjjkhfpghsszxddoli.supabase.co
       VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_IhPFCK2PWXS3UWT5mLs3lQ__BctRM7t
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -46,10 +51,49 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon assembleDebug
-      - name: Upload APK
+      - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: shri-sundarkand-mandal-production-apk
+          name: shri-sundarkand-mandal-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Prepare Android release signing
+        if: env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != ''
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/shri-sundarkand-release.jks
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          test -s "$ANDROID_KEYSTORE_PATH"
+          cat > "$RUNNER_TEMP/android-release-signing.init.gradle" <<'GRADLE'
+          allprojects {
+            afterEvaluate { project ->
+              if (project.plugins.hasPlugin('com.android.application')) {
+                def androidExt = project.extensions.findByName('android')
+                def ciSigning = androidExt.signingConfigs.create('ciRelease')
+                ciSigning.storeFile = new File(System.getenv('ANDROID_KEYSTORE_PATH'))
+                ciSigning.storePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                ciSigning.keyAlias = System.getenv('ANDROID_KEY_ALIAS')
+                ciSigning.keyPassword = System.getenv('ANDROID_KEY_PASSWORD')
+                androidExt.buildTypes.getByName('release').signingConfig = ciSigning
+              }
+            }
+          }
+          GRADLE
+      - name: Build signed Release APK
+        if: env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != ''
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/shri-sundarkand-release.jks
+        run: ./gradlew --no-daemon assembleRelease -I "$RUNNER_TEMP/android-release-signing.init.gradle"
+      - name: Upload signed Release APK
+        if: env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: shri-sundarkand-mandal-signed-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Explain unsigned release status
+        if: env.ANDROID_KEYSTORE_BASE64 == '' || env.ANDROID_KEYSTORE_PASSWORD == '' || env.ANDROID_KEY_ALIAS == '' || env.ANDROID_KEY_PASSWORD == ''
+        run: echo "Release signing is configured but waiting for all four Android signing secrets. Debug APK was built successfully.";
