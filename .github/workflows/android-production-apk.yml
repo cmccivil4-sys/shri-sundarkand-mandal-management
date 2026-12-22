@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - main
       - build/android-production-apk
 permissions:
   contents: read
