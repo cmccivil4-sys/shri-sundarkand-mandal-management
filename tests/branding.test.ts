@@ -45,6 +45,6 @@ test('index.html, Header, Sidebar, and AuthGate wire official logo and devotiona
   assert.ok(header.includes('MandalLogo'));
   assert.ok(sidebar.includes('MandalLogo'));
   assert.ok(authGate.includes('MandalLogo'));
-  assert.ok(authGate.includes('BRAND_BANNER_SRC'));
-  assert.ok(authGate.includes('object-contain'), 'Banner must not crop or distort artwork');
+  assert.ok(authGate.includes('BRAND_TEXT'));
+  assert.equal(authGate.includes('BRAND_BANNER_SRC'), false, 'Poster banner was removed from login page');
 });
