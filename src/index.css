@@ -2,4 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Noto Sans Devanagari font is imported in index.html */
+@layer base {
+  html,
+  body {
+    font-family: "Noto Sans Devanagari", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.5;
+    font-feature-settings: "kern" 1;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    background-color: #fbf6e9;
+    color: #2c1810;
+  }
+}
+
+.devotional-hero-bg {
+  background:
+    radial-gradient(circle at 18% 20%, rgba(232, 204, 132, 0.28) 0%, rgba(251, 246, 233, 0) 52%),
+    radial-gradient(circle at 85% 80%, rgba(198, 93, 0, 0.08) 0%, rgba(251, 246, 233, 0) 48%),
+    linear-gradient(180deg, #fdf9ef 0%, #f8efd9 100%);
+}
