@@ -1,0 +1,54 @@
+name: Android Production APK
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - build/android-production-apk
+permissions:
+  contents: read
+jobs:
+  build-android-production-apk:
+    name: Build Production Android APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VITE_SUPABASE_URL: https://xhvjjkhfpghsszxddoli.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_IhPFCK2PWXS3UWT5mLs3lQ__BctRM7t
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build web application
+        run: npm run build
+      - name: Generate Android project
+        run: npx cap add android
+      - name: Generate branded Android launcher icons
+        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#F8F1D8' --splashBackgroundColor '#F8F1D8'
+      - name: Sync web assets into Android
+        run: npx cap sync android
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: shri-sundarkand-mandal-production-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
