@@ -1,4 +1,4 @@
-﻿# Environment variables and secrets
+# Environment variables and secrets
 .env*
 !.env.example
 
@@ -20,6 +20,8 @@ temp/
 test-results/
 playwright-report/
 verification_screenshots/
+.playwright-cli/
+.aistudio/
 
 # Local editor and operating system files
 .vscode/
