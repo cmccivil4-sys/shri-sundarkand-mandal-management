@@ -10,9 +10,7 @@ import {
   Calendar,
   List,
 } from 'lucide-react';
-import { downloadXlsxWorkbook } from '../utils/xlsxExport';
 import { CollapsibleSection } from '../components/common/CollapsibleSection';
-import { exportMonthlyReportPdf } from '../services/exportService';
 import {
   loadCloudFinancialSnapshot,
   buildCloudMonthSummary,
@@ -146,6 +144,7 @@ async function exportMonth(
     ).program;
     programRows.push([p.name, p.date, s.totalIncome, s.totalExpense, s.balance]);
   });
+  const { downloadXlsxWorkbook } = await import('../utils/xlsxExport');
   await downloadXlsxWorkbook(
     [
       { name: 'Summary', rows: summaryRows },
@@ -160,6 +159,7 @@ const Reports: React.FC = () => {
   const [snapshot, setSnapshot] = useState<CloudFinancialSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [excelBusy, setExcelBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [exportMessage, setExportMessage] = useState('');
   const [monthKey, setMonthKey] = useState(getMonthKey(new Date()));
@@ -334,20 +334,42 @@ const Reports: React.FC = () => {
     }
   };
 
+  const handleExcelExport = async () => {
+    if (!snapshot || !summary) return;
+    setExcelBusy(true);
+    setExportMessage('');
+    try {
+      await exportMonth(monthKey, rows, summary, snapshot);
+      setExportMessage(`Excel तयार झाली: Mandal_Report_${monthKey}.xlsx`);
+    } catch (err) {
+      setExportMessage(
+        err instanceof Error ? err.message : 'Excel अहवाल तयार करता आला नाही.'
+      );
+    } finally {
+      setExcelBusy(false);
+    }
+  };
+
   const handlePdfExport = async () => {
     if (!snapshot || !summary) return;
     setPdfBusy(true);
     setExportMessage('');
-    const result = await exportMonthlyReportPdf(monthKey, summary, snapshot.programs, {
-      ...snapshot.settings,
-      showCancelledInReports: false,
-    });
-    setPdfBusy(false);
-    setExportMessage(
-      result.success
-        ? `PDF तयार झाला: ${result.fileName}`
-        : result.error || 'PDF तयार करता आला नाही.'
-    );
+    try {
+      const { exportMonthlyReportPdf } = await import('../services/exportService');
+      const result = await exportMonthlyReportPdf(monthKey, summary, snapshot.programs, {
+        ...snapshot.settings,
+        showCancelledInReports: false,
+      });
+      setExportMessage(
+        result.success
+          ? `PDF तयार झाला: ${result.fileName}`
+          : result.error || 'PDF तयार करता आला नाही.'
+      );
+    } catch (err) {
+      setExportMessage(err instanceof Error ? err.message : 'PDF तयार करता आला नाही.');
+    } finally {
+      setPdfBusy(false);
+    }
   };
 
   const years = useMemo(() => {
@@ -465,11 +487,12 @@ const Reports: React.FC = () => {
             <RefreshCw className="h-4 w-4" />
           </button>
           <button
-            onClick={() => void exportMonth(monthKey, rows, summary, snapshot)}
-            className="rounded bg-forest px-3 py-2 text-sm text-white hover:bg-amber-800 transition"
+            disabled={excelBusy}
+            onClick={() => void handleExcelExport()}
+            className="rounded bg-forest px-3 py-2 text-sm text-white hover:bg-amber-800 transition disabled:opacity-50"
           >
             <FileSpreadsheet className="mr-1 inline h-4 w-4" />
-            Excel डाउनलोड
+            {excelBusy ? 'Excel तयार होत आहे…' : 'Excel डाउनलोड'}
           </button>
           <button
             disabled={pdfBusy}

@@ -1,5 +1,5 @@
 // src/services/exportService.ts
-import { downloadXlsxWorkbook, type ExcelWorksheetInput } from '../utils/xlsxExport';
+import type { ExcelWorksheetInput } from '../utils/xlsxExport';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import notoFontUrl from '../assets/fonts/NotoSansDevanagari-Regular.ttf?url';
@@ -1109,6 +1109,7 @@ export async function exportReportExcel(
   monthData: MonthScopedSummary,
   programs: Program[]
 ): Promise<void> {
+  const { downloadXlsxWorkbook } = await import('../utils/xlsxExport');
   const sheets = buildMonthlyExcelWorkbook(selectedMonthKey, monthData, programs);
   await downloadXlsxWorkbook(sheets, `Report_${selectedMonthKey}.xlsx`);
 }
@@ -1244,6 +1245,7 @@ export function buildConsolidatedExcelWorkbook(): ExcelWorksheetInput[] {
 }
 
 export async function exportConsolidatedExcel(): Promise<void> {
+  const { downloadXlsxWorkbook } = await import('../utils/xlsxExport');
   const sheets = buildConsolidatedExcelWorkbook();
   const dateStr = new Date().toISOString().slice(0, 10);
   await downloadXlsxWorkbook(sheets, `Consolidated_Report_${dateStr}.xlsx`);
@@ -1275,6 +1277,7 @@ export function buildMembersExcelWorkbook(): ExcelWorksheetInput[] {
 }
 
 export async function exportMembersExcel(): Promise<void> {
+  const { downloadXlsxWorkbook } = await import('../utils/xlsxExport');
   const sheets = buildMembersExcelWorkbook();
   const dateStr = new Date().toISOString().slice(0, 10);
   await downloadXlsxWorkbook(sheets, `Members_${dateStr}.xlsx`);

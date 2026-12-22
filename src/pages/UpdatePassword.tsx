@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { setPersistedRecoveryFlag, validateNewPasswordPair } from '../utils/passwordRecovery';
+import { MandalLogo } from '../components/common/BrandAssets';
 
 const UpdatePassword: React.FC = () => {
   const navigate = useNavigate();

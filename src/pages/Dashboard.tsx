@@ -4,6 +4,7 @@ import { CalendarDays, Wallet, RefreshCw, ArrowUpRight, ArrowDownLeft } from 'lu
 import { loadCloudFinancialSnapshot, buildCloudMonthSummary, buildCloudLifetimeSummary, type CloudFinancialSnapshot, type CloudScopedSummary } from '../services/cloudReportingService';
 import { getMonthKey } from '../utils/date';
 import { useMandalRole } from '../hooks/useMandalRole';
+import { BRAND_TEXT, MandalLogo } from '../components/common/BrandAssets';
 
 const money = (value: number, symbol = '₹') => `${symbol}${value.toLocaleString('mr-IN', { maximumFractionDigits: 2 })}`;
 const monthTitle = (key: string) => {
@@ -54,9 +55,16 @@ const Dashboard: React.FC = () => {
   const shown = view==='month'?monthly.consolidated:lifetime.consolidated;
   const recent = [...snapshot.transactions].filter(tx=>!tx.cancelled).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt)).slice(0,8);
   return <div className="mx-auto max-w-7xl space-y-6">
-    <div className="flex flex-col justify-between gap-3 border-b pb-4 sm:flex-row sm:items-center">
-      <div><h2 className="text-2xl font-bold text-gray-900">डॅशबोर्ड</h2><p className="mt-1 text-sm text-gray-500">{snapshot.settings.mandalName} · Supabase Cloud</p></div>
-      <div className="flex gap-2"><button onClick={()=>setView('month')} className={`rounded-lg px-3 py-2 text-sm ${view==='month'?'bg-forest text-white':'border bg-white'}`}><CalendarDays className="mr-1 inline h-4 w-4"/>चालू महिना</button><button onClick={()=>setView('all')} className={`rounded-lg px-3 py-2 text-sm ${view==='all'?'bg-forest text-white':'border bg-white'}`}>सर्वकालीन</button><button onClick={load} className="rounded-lg border bg-white px-3 py-2" title="Refresh"><RefreshCw className="h-4 w-4"/></button></div>
+    <div className="flex flex-col justify-between gap-3 rounded-xl border border-gold-light bg-cream px-4 py-3.5 sm:px-5 sm:flex-row sm:items-center">
+      <div className="flex items-center gap-3 min-w-0">
+        <MandalLogo size="md" />
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-forest">{BRAND_TEXT.greeting} · {BRAND_TEXT.motto}</p>
+          <h2 className="text-xl sm:text-2xl font-bold text-maroon leading-snug truncate">{BRAND_TEXT.name}, {BRAND_TEXT.location}</h2>
+          <p className="text-xs text-[#6B4E3B] truncate">{snapshot.settings.mandalName} · Supabase Cloud</p>
+        </div>
+      </div>
+      <div className="flex gap-2 shrink-0"><button onClick={()=>setView('month')} className={`rounded-lg px-3 py-2 text-sm font-medium transition ${view==='month'?'bg-maroon text-[#FFF9EC]':'border border-gold-light bg-white text-maroon hover:bg-cream-deep'}`}><CalendarDays className="mr-1 inline h-4 w-4"/>चालू महिना</button><button onClick={()=>setView('all')} className={`rounded-lg px-3 py-2 text-sm font-medium transition ${view==='all'?'bg-maroon text-[#FFF9EC]':'border border-gold-light bg-white text-maroon hover:bg-cream-deep'}`}>सर्वकालीन</button><button onClick={load} className="rounded-lg border border-gold-light bg-white px-3 py-2 text-maroon hover:bg-cream-deep transition" title="Refresh"><RefreshCw className="h-4 w-4"/></button></div>
     </div>
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3"><StatCard label={view==='month'?monthTitle(currentMonth):'सर्वकालीन जमा'} value={shown.totalIncome} symbol={snapshot.settings.currencySymbol} kind="income"/><StatCard label="एकूण खर्च" value={shown.totalExpense} symbol={snapshot.settings.currencySymbol} kind="expense"/><StatCard label="निव्वळ शिल्लक" value={shown.balance} symbol={snapshot.settings.currencySymbol} kind="balance"/></div>
     {view==='month'?<><SummarySection title="नियमित मंडळ हिशोब" summary={monthly.regular} symbol={snapshot.settings.currencySymbol}/><SummarySection title="कार्यक्रम विभाग" summary={monthly.program} symbol={snapshot.settings.currencySymbol}/></>:<><SummarySection title="नियमित मंडळ हिशोब (सर्वकालीन)" summary={lifetime.regular} symbol={snapshot.settings.currencySymbol}/><SummarySection title="कार्यक्रम विभाग (सर्वकालीन)" summary={lifetime.program} symbol={snapshot.settings.currencySymbol}/></>}
