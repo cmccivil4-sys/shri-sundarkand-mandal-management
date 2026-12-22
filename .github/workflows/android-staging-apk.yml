@@ -2,6 +2,9 @@ name: Android Staging APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - fix/program-delete-closed-lock
   push:
     branches:
       - build/android-staging-apk
