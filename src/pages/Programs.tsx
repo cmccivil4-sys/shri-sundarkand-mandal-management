@@ -13,7 +13,7 @@ interface Program {
 
 const Programs: React.FC = () => {
   const [programs, setPrograms] = useState<Program[]>([]);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [canManagePrograms, setCanManagePrograms] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProgram, setEditingProgram] = useState<Program | null>(null);
@@ -35,7 +35,7 @@ const Programs: React.FC = () => {
 
   useEffect(() => {
     loadPrograms();
-    getActiveMandalContext().then(ctx=>setIsAdmin(ctx.role==='admin')).catch(()=>setIsAdmin(false));
+    getActiveMandalContext().then(ctx=>setCanManagePrograms(ctx.role === 'admin' || ctx.role === 'sub_admin')).catch(()=>setCanManagePrograms(false));
   }, []);
 
   const openAddModal = () => {
@@ -74,7 +74,7 @@ const Programs: React.FC = () => {
     <div className="space-y-4">
       <h2 className="text-xl font-semibold text-gray-800">कार्यक्रम व उत्सव</h2>
       {loading && <p className="text-sm text-gray-500">कार्यक्रम लोड होत आहेत…</p>}
-      {isAdmin && <button onClick={openAddModal} className="px-4 py-2 bg-forest text-white rounded hover:bg-forest-600">
+      {canManagePrograms && <button onClick={openAddModal} className="px-4 py-2 bg-forest text-white rounded hover:bg-forest-600">
         नवीन कार्यक्रम जोडा
       </button>}
       {notice && (
@@ -105,7 +105,7 @@ const Programs: React.FC = () => {
                 <th className="px-4 py-2 text-left">नाव</th>
                 <th className="px-4 py-2 text-left">तारीख</th>
                 <th className="px-4 py-2 text-left">स्थिती</th>
-                {isAdmin && <th className="px-4 py-2 text-left">क्रिया</th>}
+                {canManagePrograms && <th className="px-4 py-2 text-left">क्रिया</th>}
               </tr>
             </thead>
             <tbody>
@@ -115,7 +115,7 @@ const Programs: React.FC = () => {
                   <td className="px-4 py-2">{new Date(p.date).toLocaleDateString('mr-IN', { timeZone: 'UTC' })}</td>
                   <td className="px-4 py-2">{p.status === 'PLANNED' ? 'योजनाबद्ध' : p.status === 'ONGOING' ? 'सध्या चालू' : 'पूर्ण'}
                   </td>
-                  {isAdmin && <td className="px-4 py-2 space-x-2">
+                  {canManagePrograms && <td className="px-4 py-2 space-x-2">
                     <button onClick={() => openEditModal(p)} className="px-2 py-1 bg-saffron text-white rounded hover:bg-saffron-600">
                       संपादित करा
                     </button>
@@ -130,7 +130,7 @@ const Programs: React.FC = () => {
         </div>
       )}
 
-      {isAdmin && <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingProgram ? 'कार्यक्रम संपादित करा' : 'नवीन कार्यक्रम'}>
+      {canManagePrograms && <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingProgram ? 'कार्यक्रम संपादित करा' : 'नवीन कार्यक्रम'}>
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && <p className="text-red-600">{error}</p>}
           <div>
