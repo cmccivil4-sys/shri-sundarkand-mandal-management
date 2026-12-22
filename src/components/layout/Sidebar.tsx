@@ -35,7 +35,7 @@ export const Sidebar: React.FC = () => {
   return (
     <>
       <button
-        className="p-2 md:hidden fixed top-3 left-2.5 z-20 text-[#FFF9EC] hover:bg-white/10 rounded-lg"
+        className="p-2 md:hidden fixed top-2 sm:top-2.5 left-2.5 z-20 text-[#FFF9EC] hover:bg-white/10 rounded-lg"
         onClick={() => setOpen(true)}
         aria-label="साइडबार उघडा"
       >
@@ -58,10 +58,10 @@ export const Sidebar: React.FC = () => {
           <div className="flex items-center gap-3 min-w-0">
             <MandalLogo size="md" />
             <div className="min-w-0">
-              <p className="text-sm font-bold text-maroon leading-snug truncate">
+              <p className="text-[14.5px] lg:text-[15px] font-bold text-maroon leading-snug truncate">
                 {BRAND_TEXT.name}
               </p>
-              <p className="text-xs font-medium text-forest leading-tight truncate">
+              <p className="text-xs sm:text-[12.5px] font-medium text-forest leading-tight truncate">
                 {BRAND_TEXT.location}
               </p>
             </div>
@@ -81,10 +81,10 @@ export const Sidebar: React.FC = () => {
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `flex items-center px-3 py-2.5 rounded-lg text-sm transition-colors ${
+                `flex items-center px-3 py-2.5 rounded-lg text-[14.5px] md:text-[14px] lg:text-[14.5px] leading-snug transition-colors ${
                   isActive
                     ? 'bg-[#F2DFB4] text-maroon font-semibold border border-gold/50'
-                    : 'text-[#3D2518] hover:bg-cream-deep hover:text-maroon'
+                    : 'text-[#3D2518] font-medium hover:bg-cream-deep hover:text-maroon'
                 }`
               }
               onClick={() => setOpen(false)}
@@ -96,8 +96,8 @@ export const Sidebar: React.FC = () => {
         </nav>
 
         <div className="px-4 py-3 border-t border-gold-light/60 text-center">
-          <p className="text-xs font-semibold text-maroon">{BRAND_TEXT.greeting}</p>
-          <p className="text-[11px] text-[#7A5638] mt-0.5">{BRAND_TEXT.motto}</p>
+          <p className="text-xs sm:text-[13px] font-semibold text-maroon leading-snug">{BRAND_TEXT.greeting}</p>
+          <p className="text-xs text-[#7A5638] mt-0.5 leading-snug">{BRAND_TEXT.motto}</p>
         </div>
       </aside>
     </>

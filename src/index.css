@@ -3,15 +3,94 @@
 @tailwind utilities;
 
 @layer base {
-  html,
-  body {
+  html {
     font-family: "Noto Sans Devanagari", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    line-height: 1.5;
+    font-size: 15px;
+    line-height: 1.6;
     font-feature-settings: "kern" 1;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     background-color: #fbf6e9;
     color: #2c1810;
+    overflow-x: clip;
+  }
+
+  @media (min-width: 640px) {
+    html {
+      font-size: 15.5px;
+      line-height: 1.58;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      font-size: 16px;
+      line-height: 1.55;
+    }
+  }
+
+  body {
+    font-family: inherit;
+    line-height: inherit;
+    background-color: #fbf6e9;
+    color: #2c1810;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: "Noto Sans Devanagari", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.38;
+    letter-spacing: -0.01em;
+  }
+
+  /* Prevent unwanted zoom on iOS Safari while keeping desktop inputs crisp */
+  @media (max-width: 639px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  .page-title {
+    @apply text-[19px] sm:text-[22px] lg:text-[26px] font-bold leading-[1.35] tracking-[-0.01em];
+  }
+
+  .section-title {
+    @apply text-[16px] sm:text-[17px] lg:text-[18px] font-bold leading-[1.38];
+  }
+
+  .card-title {
+    @apply text-[15.5px] sm:text-[16.5px] lg:text-[17.5px] font-bold leading-[1.4];
+  }
+
+  .kpi-value {
+    @apply text-[20px] sm:text-[22px] lg:text-[26px] font-bold leading-[1.2] tabular-nums;
+  }
+
+  .body-copy {
+    @apply text-[13.5px] sm:text-[14px] lg:text-[14.5px] leading-[1.6];
+  }
+
+  .meta-text {
+    @apply text-[12px] sm:text-[12.5px] lg:text-[13px] leading-[1.45];
+  }
+
+  .badge-text {
+    @apply text-[11.5px] sm:text-[12px] font-medium leading-tight;
+  }
+
+  .table-responsive-text {
+    @apply text-[12.5px] sm:text-[13px] lg:text-[14px] leading-[1.45];
   }
 }
 

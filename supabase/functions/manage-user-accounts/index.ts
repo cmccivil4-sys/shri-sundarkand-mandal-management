@@ -1,9 +1,14 @@
 // Supabase Edge Function: manage-user-accounts
-// Actions: { action: "list" } or { action: "delete", targetUserId: string, reason: string }
+// Actions:
+// - { action: "my_access_status" }
+// - { action: "list" }
+// - { action: "delete", targetUserId: string, reason: string }
 // SUPABASE_SERVICE_ROLE_KEY is read only from the Edge Function environment.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ID_CHUNK_SIZE = 150;
+const VALID_ROLES = new Set(["user", "member", "sub_admin", "admin"]);
 
 function normalizeOrigin(raw: string): string {
   try {
@@ -28,19 +33,22 @@ function resolveCorsState(req: Request): {
   headers: Record<string, string>;
   originHeaderPresent: boolean;
   originAllowed: boolean;
+  allowlistEmpty: boolean;
 } {
   const rawOrigin = req.headers.get("Origin")?.trim() ?? "";
   const originHeaderPresent = rawOrigin.length > 0;
   const normalizedOrigin = originHeaderPresent ? normalizeOrigin(rawOrigin) : "";
   const allowlist = parseAllowedOrigins(Deno.env.get("ALLOWED_ORIGINS"));
+  const allowlistEmpty = allowlist.size === 0;
   const originAllowed = Boolean(normalizedOrigin && allowlist.has(normalizedOrigin));
 
   return {
     originHeaderPresent,
     originAllowed,
+    allowlistEmpty,
     headers: {
       ...(originAllowed ? { "Access-Control-Allow-Origin": normalizedOrigin, "Vary": "Origin" } : {}),
-      "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+      "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-api-version",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
     },
   };
@@ -54,225 +62,340 @@ function makeJsonResponder(corsHeaders: Record<string, string>) {
     });
 }
 
+function chunkArray<T>(items: ReadonlyArray<T>, size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+function extractBearerToken(authorizationHeader: string | null): string {
+  const match = (authorizationHeader ?? "").match(/^Bearer\s+(.+)$/i);
+  return match?.[1]?.trim() ?? "";
+}
+
+function normalizeRole(raw: unknown): "user" | "member" | "sub_admin" | "admin" {
+  if (typeof raw === "string" && VALID_ROLES.has(raw)) {
+    return raw as "user" | "member" | "sub_admin" | "admin";
+  }
+  return "user";
+}
+
+function isUserBanned(bannedUntil: string | null | undefined, nowMs: number): boolean {
+  if (!bannedUntil) return false;
+  const timestamp = new Date(bannedUntil).getTime();
+  return Number.isFinite(timestamp) && timestamp > nowMs;
+}
+
 Deno.serve(async (req: Request) => {
-  const { headers: corsHeaders, originHeaderPresent, originAllowed } = resolveCorsState(req);
+  const { headers: corsHeaders, originHeaderPresent, originAllowed, allowlistEmpty } = resolveCorsState(req);
   const json = makeJsonResponder(corsHeaders);
 
   if (originHeaderPresent && !originAllowed) {
+    if (allowlistEmpty) {
+      console.error("[manage-user-accounts] ALLOWED_ORIGINS secret is unset or empty; rejecting browser origin.");
+    }
     return json({ error: "Origin not allowed." }, 403);
   }
 
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
-  if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
+  if (req.method !== "POST") {
+    return json({ error: "Method not allowed." }, 405);
+  }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+    console.error("[manage-user-accounts] Missing required Supabase environment variables.");
     return json({ error: "Server configuration is incomplete." }, 500);
   }
 
-  const authorization = req.headers.get("Authorization") ?? "";
-  const token = authorization.replace(/^Bearer\s+/i, "").trim();
-  if (!token) return json({ error: "Authentication required." }, 401);
+  const token = extractBearerToken(req.headers.get("Authorization"));
+  if (!token) {
+    return json({ error: "Authentication required." }, 401);
+  }
 
   const authClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: authData, error: authError } = await authClient.auth.getUser(token);
-  if (authError || !authData.user) return json({ error: "Invalid session." }, 401);
+  if (authError || !authData.user) {
+    return json({ error: "Invalid session." }, 401);
+  }
 
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const actorId = authData.user.id;
+  const normalizedActorId = actorId.toLowerCase();
 
-  let payload: { action?: string; targetUserId?: string; reason?: string };
+  let rawPayload: unknown;
   try {
-    payload = await req.json();
+    rawPayload = await req.json();
   } catch {
     return json({ error: "Invalid request body." }, 400);
   }
+  if (!rawPayload || typeof rawPayload !== "object" || Array.isArray(rawPayload)) {
+    return json({ error: "Invalid request body." }, 400);
+  }
 
-  if (payload.action === "my_access_status") {
-    const [{ count: mandalCount, error: mandalCountError }, { data: myMembership, error: membershipError }] =
-      await Promise.all([
+  const payload = rawPayload as { action?: unknown; targetUserId?: unknown; reason?: unknown };
+  const action = typeof payload.action === "string" ? payload.action : "";
+
+  try {
+    if (action === "my_access_status") {
+      const [
+        { count: mandalCount, error: mandalCountError },
+        { data: myMemberships, error: membershipError },
+      ] = await Promise.all([
         admin.from("mandals").select("id", { count: "exact", head: true }),
         admin
           .from("mandal_members")
           .select("mandal_id, role, is_active")
           .eq("user_id", actorId)
           .eq("is_active", true)
-          .maybeSingle(),
+          .limit(2),
       ]);
 
-    if (mandalCountError || membershipError) {
-      return json({ error: "Could not verify account status." }, 500);
+      if (mandalCountError || membershipError) {
+        console.error("[manage-user-accounts] my_access_status query failed.", {
+          mandalCountError: mandalCountError?.message,
+          membershipError: membershipError?.message,
+        });
+        return json({ error: "Could not verify account status." }, 500);
+      }
+
+      if ((myMemberships?.length ?? 0) > 1) {
+        return json({ error: "Ambiguous Mandal access; contact the system administrator." }, 403);
+      }
+
+      const myMembership = myMemberships?.[0] ?? null;
+      return json({
+        hasMandal: (mandalCount ?? 0) > 0,
+        role: myMembership ? normalizeRole(myMembership.role) : "user",
+        isActive: !!myMembership?.is_active,
+        mandalId: myMembership?.mandal_id ?? null,
+      });
     }
 
-    return json({
-      hasMandal: (mandalCount ?? 0) > 0,
-      role: myMembership?.role ?? "user",
-      isActive: !!myMembership?.is_active,
-      mandalId: myMembership?.mandal_id ?? null,
-    });
-  }
-
-  const { data: actorMemberships, error: actorError } = await admin
-    .from("mandal_members")
-    .select("mandal_id, role")
-    .eq("user_id", actorId)
-    .eq("is_active", true)
-    .in("role", ["admin", "sub_admin"]);
-
-  if (actorError) return json({ error: "Could not verify account-management permission." }, 500);
-  if (!actorMemberships?.length) return json({ error: "Access denied." }, 403);
-  if (actorMemberships.length !== 1) return json({ error: "Ambiguous Mandal access; contact the system administrator." }, 403);
-
-  const mandalId = actorMemberships[0].mandal_id;
-  const { count: mandalCount, error: mandalCountError } = await admin
-    .from("mandals")
-    .select("id", { count: "exact", head: true });
-  if (mandalCountError || mandalCount !== 1) {
-    return json({ error: "Global account listing is enabled only for this single-Mandal deployment." }, 403);
-  }
-
-  if (payload.action === "list") {
-    const users: Array<{
-      id: string;
-      email?: string;
-      created_at: string;
-      email_confirmed_at?: string | null;
-      banned_until?: string | null;
-      user_metadata?: Record<string, unknown>;
-    }> = [];
-    const perPage = 1000;
-    for (let page = 1; page <= 100; page += 1) {
-      const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
-      if (error) return json({ error: "Could not load registered accounts." }, 500);
-      users.push(...data.users);
-      if (data.users.length < perPage) break;
-    }
-
-    const ids = users.map((user) => user.id);
-    const [profilesResult, membershipsResult] = ids.length
-      ? await Promise.all([
-          admin.from("profiles").select("id, full_name").in("id", ids),
-          admin.from("mandal_members").select("user_id, role, is_active").eq("mandal_id", mandalId).in("user_id", ids),
-        ])
-      : [{ data: [], error: null }, { data: [], error: null }];
-
-    if (profilesResult.error || membershipsResult.error) {
-      return json({ error: "Could not load account details." }, 500);
-    }
-
-    const profiles = new Map((profilesResult.data ?? []).map((row: { id: string; full_name: string | null }) => [row.id, row.full_name]));
-    const memberships = new Map((membershipsResult.data ?? []).map((row: { user_id: string; role: string; is_active: boolean }) => [row.user_id, row]));
-    const now = Date.now();
-    const accounts = users.map((user) => {
-      const membership = memberships.get(user.id);
-      const profileName = profiles.get(user.id);
-      const metadataName = typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : "";
-      const email = user.email ?? "";
-      const banned = !!user.banned_until && new Date(user.banned_until).getTime() > now;
-      return {
-        user_id: user.id,
-        full_name: profileName || metadataName || email.split("@")[0] || "नाव उपलब्ध नाही",
-        email,
-        created_at: user.created_at,
-        role: membership?.role ?? "user",
-        is_active: !banned && (membership?.is_active ?? true),
-        email_confirmed: !!user.email_confirmed_at,
-      };
-    });
-
-    accounts.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-    return json({ accounts, mandalId, currentUserId: actorId });
-  }
-
-  if (payload.action === "delete") {
-    const targetUserId = typeof payload.targetUserId === "string" ? payload.targetUserId.trim() : "";
-    const reason = typeof payload.reason === "string" ? payload.reason.trim() : "";
-    if (!targetUserId || !UUID_REGEX.test(targetUserId)) {
-      return json({ error: "A valid target user ID is required." }, 400);
-    }
-    if (!reason || reason.length > 500) {
-      return json({ error: "A removal reason of 1–500 characters is required." }, 400);
-    }
-    if (targetUserId === actorId) {
-      return json({ error: "You cannot remove your own account." }, 400);
-    }
-
-    const { data: targetMembership, error: targetMembershipError } = await admin
+    const { data: actorMemberships, error: actorError } = await admin
       .from("mandal_members")
-      .select("role, is_active")
-      .eq("mandal_id", mandalId)
-      .eq("user_id", targetUserId)
-      .maybeSingle();
-    if (targetMembershipError) return json({ error: "Could not verify the target account." }, 500);
+      .select("mandal_id, role")
+      .eq("user_id", actorId)
+      .eq("is_active", true)
+      .in("role", ["admin", "sub_admin"]);
 
-    if (targetMembership?.role === "admin" && targetMembership.is_active) {
-      const { count, error: countError } = await admin
+    if (actorError) {
+      console.error("[manage-user-accounts] actor permission lookup failed.", actorError.message);
+      return json({ error: "Could not verify account-management permission." }, 500);
+    }
+    if (!actorMemberships?.length) {
+      return json({ error: "Access denied." }, 403);
+    }
+    if (actorMemberships.length !== 1) {
+      return json({ error: "Ambiguous Mandal access; contact the system administrator." }, 403);
+    }
+
+    const mandalId = actorMemberships[0].mandal_id;
+    const { count: mandalCount, error: mandalCountError } = await admin
+      .from("mandals")
+      .select("id", { count: "exact", head: true });
+    if (mandalCountError) {
+      console.error("[manage-user-accounts] mandal count check failed.", mandalCountError.message);
+      return json({ error: "Could not verify Mandal configuration." }, 500);
+    }
+    if (mandalCount !== 1) {
+      return json({ error: "Global account listing is enabled only for this single-Mandal deployment." }, 403);
+    }
+
+    if (action === "list") {
+      const users: Array<{
+        id: string;
+        email?: string;
+        created_at: string;
+        email_confirmed_at?: string | null;
+        banned_until?: string | null;
+        user_metadata?: Record<string, unknown>;
+      }> = [];
+      const perPage = 1000;
+      for (let page = 1; page <= 100; page += 1) {
+        const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
+        if (error) {
+          console.error("[manage-user-accounts] listUsers failed.", error.message);
+          return json({ error: "Could not load registered accounts." }, 500);
+        }
+        users.push(...data.users);
+        if (data.users.length < perPage) break;
+      }
+
+      const ids = users.map((user) => user.id);
+      const profiles = new Map<string, string | null>();
+      const memberships = new Map<string, { user_id: string; role: string; is_active: boolean }>();
+
+      // Chunk .in() lookups to stay safely within PostgREST URL length limits.
+      for (const idChunk of chunkArray(ids, ID_CHUNK_SIZE)) {
+        const [profilesResult, membershipsResult] = await Promise.all([
+          admin.from("profiles").select("id, full_name").in("id", idChunk),
+          admin
+            .from("mandal_members")
+            .select("user_id, role, is_active")
+            .eq("mandal_id", mandalId)
+            .in("user_id", idChunk),
+        ]);
+
+        if (profilesResult.error || membershipsResult.error) {
+          console.error("[manage-user-accounts] detail chunk query failed.", {
+            profilesError: profilesResult.error?.message,
+            membershipsError: membershipsResult.error?.message,
+          });
+          return json({ error: "Could not load account details." }, 500);
+        }
+
+        for (const row of (profilesResult.data ?? []) as Array<{ id: string; full_name: string | null }>) {
+          profiles.set(row.id, row.full_name);
+        }
+        for (const row of (membershipsResult.data ?? []) as Array<{ user_id: string; role: string; is_active: boolean }>) {
+          memberships.set(row.user_id, row);
+        }
+      }
+
+      const now = Date.now();
+      const accounts = users.map((user) => {
+        const membership = memberships.get(user.id);
+        const profileName = profiles.get(user.id);
+        const metadataName = typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : "";
+        const email = user.email ?? "";
+        const banned = isUserBanned(user.banned_until, now);
+        return {
+          user_id: user.id,
+          full_name: profileName || metadataName || email.split("@")[0] || "नाव उपलब्ध नाही",
+          email,
+          created_at: user.created_at,
+          role: membership ? normalizeRole(membership.role) : "user",
+          is_active: !banned && (membership?.is_active ?? true),
+          email_confirmed: !!user.email_confirmed_at,
+        };
+      });
+
+      accounts.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+      return json({ accounts, mandalId, currentUserId: actorId });
+    }
+
+    if (action === "delete") {
+      const targetUserId = typeof payload.targetUserId === "string" ? payload.targetUserId.trim() : "";
+      const reason = typeof payload.reason === "string" ? payload.reason.trim() : "";
+      if (!targetUserId || !UUID_REGEX.test(targetUserId)) {
+        return json({ error: "A valid target user ID is required." }, 400);
+      }
+      if (!reason || reason.length > 500) {
+        return json({ error: "A removal reason of 1–500 characters is required." }, 400);
+      }
+
+      const normalizedTargetUserId = targetUserId.toLowerCase();
+      if (normalizedTargetUserId === normalizedActorId) {
+        return json({ error: "You cannot remove your own account." }, 400);
+      }
+
+      const { data: targetMembership, error: targetMembershipError } = await admin
         .from("mandal_members")
-        .select("user_id", { count: "exact", head: true })
+        .select("role, is_active")
         .eq("mandal_id", mandalId)
-        .eq("role", "admin")
-        .eq("is_active", true);
-      if (countError) return json({ error: "Could not verify active Admin count." }, 500);
-      if ((count ?? 0) <= 1) return json({ error: "The last active Admin account cannot be removed." }, 409);
-    }
+        .eq("user_id", normalizedTargetUserId)
+        .maybeSingle();
+      if (targetMembershipError) {
+        console.error("[manage-user-accounts] target membership check failed.", targetMembershipError.message);
+        return json({ error: "Could not verify the target account." }, 500);
+      }
 
-    const { data: targetData, error: targetError } = await admin.auth.admin.getUserById(targetUserId);
-    if (targetError || !targetData.user) return json({ error: "Target account not found." }, 404);
+      if (targetMembership?.role === "admin" && targetMembership.is_active) {
+        const { count, error: countError } = await admin
+          .from("mandal_members")
+          .select("user_id", { count: "exact", head: true })
+          .eq("mandal_id", mandalId)
+          .eq("role", "admin")
+          .eq("is_active", true);
+        if (countError) {
+          console.error("[manage-user-accounts] active admin count failed.", countError.message);
+          return json({ error: "Could not verify active Admin count." }, 500);
+        }
+        if ((count ?? 0) <= 1) {
+          return json({ error: "The last active Admin account cannot be removed." }, 409);
+        }
+      }
 
-    const targetEmail = targetData.user.email ?? "";
-    const { error: auditError } = await admin
-      .from("admin_audit_log")
-      .insert({
+      const { data: targetData, error: targetError } = await admin.auth.admin.getUserById(normalizedTargetUserId);
+      if (targetError || !targetData.user) {
+        return json({ error: "Target account not found." }, 404);
+      }
+
+      const targetEmail = targetData.user.email ?? "";
+      const { error: auditError } = await admin
+        .from("admin_audit_log")
+        .insert({
+          mandal_id: mandalId,
+          actor_user_id: actorId,
+          target_user_id: normalizedTargetUserId,
+          actor_email: authData.user.email ?? null,
+          target_email: targetEmail,
+          action: "USER_ACCOUNT_DELETE_ATTEMPTED",
+          details: { previous_role: targetMembership?.role ?? "user", reason },
+        });
+      if (auditError) {
+        console.error("[manage-user-accounts] delete attempt audit insert failed.", auditError.message);
+        return json({ error: "Could not create the required audit record." }, 500);
+      }
+
+      const { error: deleteError } = await admin.auth.admin.deleteUser(normalizedTargetUserId);
+      if (deleteError) {
+        console.error("[manage-user-accounts] deleteUser failed.", deleteError.message);
+        try {
+          await admin.from("admin_audit_log").insert({
+            mandal_id: mandalId,
+            actor_user_id: actorId,
+            target_user_id: normalizedTargetUserId,
+            actor_email: authData.user.email ?? null,
+            target_email: targetEmail,
+            action: "USER_ACCOUNT_DELETE_FAILED",
+            details: { previous_role: targetMembership?.role ?? "user", reason },
+          });
+        } catch (failedAuditErr) {
+          console.error("[manage-user-accounts] delete failure audit insert threw.", failedAuditErr);
+        }
+        return json(
+          { error: "Could not remove the account. Linked database records may prevent deletion." },
+          500
+        );
+      }
+
+      // Audit records are append-only: record completion as a new event, never update history.
+      const { error: completionAuditError } = await admin.from("admin_audit_log").insert({
         mandal_id: mandalId,
         actor_user_id: actorId,
-        target_user_id: targetUserId,
+        target_user_id: null,
         actor_email: authData.user.email ?? null,
         target_email: targetEmail,
-        action: "USER_ACCOUNT_DELETE_ATTEMPTED",
-        details: { previous_role: targetMembership?.role ?? "user", reason },
+        action: "USER_ACCOUNT_DELETED",
+        details: { target_user_id: normalizedTargetUserId, previous_role: targetMembership?.role ?? "user", reason },
       });
-    if (auditError) return json({ error: "Could not create the required audit record." }, 500);
+      if (completionAuditError) {
+        console.error("[manage-user-accounts] completion audit insert failed.", completionAuditError.message);
+      }
 
-    const { error: deleteError } = await admin.auth.admin.deleteUser(targetUserId);
-    if (deleteError) {
-      await admin.from("admin_audit_log").insert({
-        mandal_id: mandalId,
-        actor_user_id: actorId,
-        target_user_id: targetUserId,
-        actor_email: authData.user.email ?? null,
-        target_email: targetEmail,
-        action: "USER_ACCOUNT_DELETE_FAILED",
-        details: { previous_role: targetMembership?.role ?? "user", reason, error: deleteError.message },
+      return json({
+        success: true,
+        deletedUserId: normalizedTargetUserId,
+        auditWarning: !!completionAuditError,
       });
-      return json({ error: deleteError.message || "Could not remove the account." }, 500);
     }
 
-    // Audit records are append-only: record completion as a new event, never update history.
-    const { error: completionAuditError } = await admin.from("admin_audit_log").insert({
-      mandal_id: mandalId,
-      actor_user_id: actorId,
-      target_user_id: null,
-      actor_email: authData.user.email ?? null,
-      target_email: targetEmail,
-      action: "USER_ACCOUNT_DELETED",
-      details: { target_user_id: targetUserId, previous_role: targetMembership?.role ?? "user", reason },
-    });
-
-    return json({
-      success: true,
-      deletedUserId: targetUserId,
-      auditWarning: !!completionAuditError,
-    });
+    return json({ error: "Unsupported action." }, 400);
+  } catch (err) {
+    console.error("[manage-user-accounts] unhandled error.", err instanceof Error ? err.message : err);
+    return json({ error: "Unexpected server error." }, 500);
   }
-
-  return json({ error: "Unsupported action." }, 400);
 });

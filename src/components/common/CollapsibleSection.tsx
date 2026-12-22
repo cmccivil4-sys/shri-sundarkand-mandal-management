@@ -35,17 +35,17 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
         onClick={onToggle}
         aria-expanded={isOpen}
         aria-controls={panelId}
-        className={`w-full flex items-center justify-between gap-4 p-5 text-left transition ${headerHoverClassName}`}
+        className={`w-full flex items-center justify-between gap-3 sm:gap-4 p-4 sm:p-5 text-left transition ${headerHoverClassName}`}
       >
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+            <h3 className="text-[15.5px] sm:text-[17px] lg:text-[18px] font-semibold leading-snug text-gray-800 flex items-center gap-2">
               {icon}
               <span>{title}</span>
             </h3>
             {badge}
           </div>
-          {subtitle && <p className="text-sm text-gray-500 mt-0.5">{subtitle}</p>}
+          {subtitle && <p className="text-[12.5px] sm:text-[13.5px] lg:text-sm leading-relaxed text-gray-500 mt-0.5">{subtitle}</p>}
         </div>
         <ChevronDown
           className={`w-5 h-5 text-gray-500 shrink-0 transition-transform duration-200 ${
@@ -55,7 +55,7 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
       </button>
 
       {isOpen && (
-        <div id={panelId} className="border-t p-5">
+        <div id={panelId} className="border-t p-3.5 sm:p-5">
           {children}
         </div>
       )}

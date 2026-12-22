@@ -75,15 +75,15 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
 
   return <div className="space-y-4">
     {error&&<p role="alert" className="rounded bg-red-50 border border-red-200 p-3 text-sm text-red-700">{error}</p>}
-    <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
-      <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="शोध..." className="border rounded px-2 py-1" />
-      <select value={category} onChange={e=>setCategory(e.target.value)} className="border rounded px-2 py-1"><option value="">सर्व वर्ग</option>{[...new Set(rows.map(r=>r.category))].sort().map(c=><option key={c}>{c}</option>)}</select>
-      <select value={payment} onChange={e=>setPayment(e.target.value)} className="border rounded px-2 py-1"><option value="">सर्व पेमेंट मोड</option><option value="CASH">CASH</option><option value="BANK">BANK</option><option value="UPI">UPI</option></select>
-      <select value={scope} onChange={e=>setScope(e.target.value)} className="border rounded px-2 py-1"><option value="">सर्व खाते प्रकार</option><option value="REGULAR">नियमित मंडळ</option><option value="PROGRAM">कार्यक्रम</option></select>
-      <select value={programId} onChange={e=>setProgramId(e.target.value)} className="border rounded px-2 py-1"><option value="">सर्व कार्यक्रम</option>{programs.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+      <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="शोध..." className="border rounded-lg px-2.5 py-2 text-base sm:text-sm" />
+      <select value={category} onChange={e=>setCategory(e.target.value)} className="border rounded-lg px-2.5 py-2 text-base sm:text-sm"><option value="">सर्व वर्ग</option>{[...new Set(rows.map(r=>r.category))].sort().map(c=><option key={c}>{c}</option>)}</select>
+      <select value={payment} onChange={e=>setPayment(e.target.value)} className="border rounded-lg px-2.5 py-2 text-base sm:text-sm"><option value="">सर्व पेमेंट मोड</option><option value="CASH">CASH</option><option value="BANK">BANK</option><option value="UPI">UPI</option></select>
+      <select value={scope} onChange={e=>setScope(e.target.value)} className="border rounded-lg px-2.5 py-2 text-base sm:text-sm"><option value="">सर्व खाते प्रकार</option><option value="REGULAR">नियमित मंडळ</option><option value="PROGRAM">कार्यक्रम</option></select>
+      <select value={programId} onChange={e=>setProgramId(e.target.value)} className="border rounded-lg px-2.5 py-2 text-base sm:text-sm"><option value="">सर्व कार्यक्रम</option>{programs.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
     </div>
-    {loading?<p className="text-sm text-gray-500">नोंदी लोड होत आहेत…</p>:<div className="overflow-x-auto">
-      <table className="min-w-full bg-white border text-sm">
+    {loading?<p className="body-copy text-gray-500">नोंदी लोड होत आहेत…</p>:<div className="overflow-x-auto rounded-lg border">
+      <table className="min-w-full bg-white table-responsive-text">
         <thead><tr className="bg-gray-100">
           <th className="p-2 text-left cursor-pointer" onClick={()=>toggleSort('date')}>तारीख {sortField==='date'?(sortAsc?'▲':'▼'):''}</th>
           <th className="p-2 text-left">वर्ग</th><th className="p-2 text-left">वर्णन</th>

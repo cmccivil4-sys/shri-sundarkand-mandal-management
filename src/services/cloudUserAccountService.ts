@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { extractEdgeFunctionErrorMessage } from '../utils/edgeFunctionError';
 import { getActiveMandalContext } from './supabaseLedgerService';
 
 export type UserAccountRole = 'user' | 'member' | 'sub_admin' | 'admin';
@@ -26,14 +27,40 @@ async function accountManagerContext() {
   return context;
 }
 
+async function getAccessToken(): Promise<string> {
+  const { data, error } = await client().auth.getSession();
+  const token = data.session?.access_token;
+  if (error || !token) {
+    throw new Error('तुमचे लॉगिन सत्र संपले आहे. कृपया पुन्हा साइन इन करा.');
+  }
+  return token;
+}
+
+async function invokeManageUserAccounts<T>(
+  body: Record<string, unknown>,
+  fallbackError: string
+): Promise<T> {
+  const token = await getAccessToken();
+  const { data, error } = await client().functions.invoke<T>('manage-user-accounts', {
+    body,
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (error) {
+    throw new Error(await extractEdgeFunctionErrorMessage(error, data, fallbackError));
+  }
+  if (data && typeof data === 'object' && 'error' in data) {
+    throw new Error(await extractEdgeFunctionErrorMessage(null, data, fallbackError));
+  }
+  return data as T;
+}
+
 export async function listCloudUserAccounts(): Promise<CloudUserAccount[]> {
   await accountManagerContext();
-  const { data, error } = await client().functions.invoke('manage-user-accounts', {
-    body: { action: 'list' },
-  });
-  if (error) throw new Error(error.message || 'User Accounts लोड करता आले नाहीत.');
-  if (data?.error) throw new Error(data.error);
-  return (data?.accounts ?? []) as CloudUserAccount[];
+  const data = await invokeManageUserAccounts<{ accounts?: CloudUserAccount[] }>(
+    { action: 'list' },
+    'User Accounts लोड करता आले नाहीत.'
+  );
+  return data?.accounts ?? [];
 }
 
 export async function setCloudUserAccountRole(userId: string, role: UserAccountRole): Promise<void> {
@@ -48,11 +75,10 @@ export async function setCloudUserAccountRole(userId: string, role: UserAccountR
 
 export async function removeCloudUserAccount(userId: string, reason: string): Promise<{ auditWarning: boolean }> {
   await accountManagerContext();
-  const { data, error } = await client().functions.invoke('manage-user-accounts', {
-    body: { action: 'delete', targetUserId: userId, reason: reason.trim() },
-  });
-  if (error) throw new Error(error.message || 'User Account हटवता आले नाही.');
-  if (data?.error) throw new Error(data.error);
+  const data = await invokeManageUserAccounts<{ success?: boolean; auditWarning?: boolean }>(
+    { action: 'delete', targetUserId: userId, reason: reason.trim() },
+    'User Account हटवता आले नाही.'
+  );
   if (!data?.success) throw new Error('User Account हटवण्याची पुष्टी मिळाली नाही.');
   return { auditWarning: !!data.auditWarning };
 }

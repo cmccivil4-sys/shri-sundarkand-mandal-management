@@ -479,8 +479,8 @@ const Reports: React.FC = () => {
     <div className="mx-auto max-w-7xl space-y-5">
       <div className="flex flex-col justify-between gap-3 border-b pb-4 sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">मासिक व ऐतिहासिक अहवाल</h2>
-          <p className="text-sm text-gray-500">{snapshot.settings.mandalName} · Cloud ledger</p>
+          <h2 className="page-title text-gray-900">मासिक व ऐतिहासिक अहवाल</h2>
+          <p className="body-copy text-gray-500">{snapshot.settings.mandalName} · Cloud ledger</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={load} className="rounded border bg-white px-3 py-2 hover:bg-gray-50" title="Refresh">

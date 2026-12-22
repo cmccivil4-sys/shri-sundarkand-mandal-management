@@ -93,8 +93,8 @@ const Backup: React.FC = () => {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="pb-3 border-b">
-        <h2 className="text-2xl font-bold text-gray-900">Cloud Backup व Export</h2>
-        <p className="mt-1 text-sm text-gray-500">खालीलपैकी आवश्यक विभागावर क्लिक करून उघडा.</p>
+        <h2 className="page-title text-gray-900">Cloud Backup व Export</h2>
+        <p className="mt-1 body-copy text-gray-500">खालीलपैकी आवश्यक विभागावर क्लिक करून उघडा.</p>
       </div>
 
       {isAdmin && (

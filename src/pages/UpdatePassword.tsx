@@ -51,11 +51,11 @@ const UpdatePassword: React.FC = () => {
 
   return <div className="min-h-screen bg-gray-50 grid place-items-center p-4">
     <form onSubmit={save} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-sm border border-gray-200 space-y-4">
-      <h1 className="text-xl font-bold">नवीन पासवर्ड सेट करा</h1>
-      <p className="text-sm text-gray-600">{message}</p>
-      {ready && <><label className="block text-sm">नवीन पासवर्ड<input required minLength={8} type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-lg border p-3"/></label>
-      <label className="block text-sm">पासवर्ड पुन्हा टाका<input required minLength={8} type="password" autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} className="mt-1 w-full rounded-lg border p-3"/></label>
-      <button disabled={busy} className="w-full rounded-lg bg-amber-700 text-white py-3 font-semibold disabled:opacity-50">{busy?'जतन होत आहे…':'पासवर्ड बदला'}</button></>}
+      <h1 className="page-title text-maroon">नवीन पासवर्ड सेट करा</h1>
+      <p className="body-copy text-gray-600">{message}</p>
+      {ready && <><label className="block text-[13.5px] sm:text-sm font-medium">नवीन पासवर्ड<input required minLength={8} type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-lg border p-3 text-base sm:text-[15px]"/></label>
+      <label className="block text-[13.5px] sm:text-sm font-medium">पासवर्ड पुन्हा टाका<input required minLength={8} type="password" autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} className="mt-1 w-full rounded-lg border p-3 text-base sm:text-[15px]"/></label>
+      <button disabled={busy} className="w-full rounded-lg bg-amber-700 text-white py-3 text-[15px] font-semibold disabled:opacity-50">{busy?'जतन होत आहे…':'पासवर्ड बदला'}</button></>}
       <button type="button" onClick={()=>navigate('/')} className="w-full text-sm text-amber-800">Login कडे परत जा</button>
     </form>
   </div>;

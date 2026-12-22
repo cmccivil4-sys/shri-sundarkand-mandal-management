@@ -107,16 +107,16 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h4 className="text-lg font-bold text-maroon leading-snug break-words">
+            <h4 className="card-title text-maroon break-words">
               {program.name}
             </h4>
-            <p className="mt-1 flex items-center gap-1.5 text-xs text-stone-600">
+            <p className="mt-1 flex items-center gap-1.5 meta-text text-stone-600">
               <Calendar className="h-3.5 w-3.5 shrink-0 text-amber-700" />
               <span>{formatProgramDateMarathi(program.date)}</span>
             </p>
           </div>
           <span
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium ${meta.badgeClass}`}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 badge-text ${meta.badgeClass}`}
           >
             {isClosed ? (
               <Lock className="h-3 w-3" aria-hidden="true" />
@@ -128,28 +128,28 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
         </div>
 
         {program.description && (
-          <p className="text-sm text-stone-600 line-clamp-2 leading-relaxed">
+          <p className="body-copy text-stone-600 line-clamp-2">
             {program.description}
           </p>
         )}
 
-        <div className="grid grid-cols-3 gap-2 rounded-lg border border-gold-light/60 bg-cream/70 p-2.5 text-center">
+        <div className="grid grid-cols-3 gap-2 rounded-lg border border-gold-light/60 bg-cream/70 p-2.5 sm:p-3 text-center">
           <div>
-            <p className="text-[11px] font-medium text-stone-600">एकूण जमा</p>
-            <p className="mt-0.5 text-sm font-bold text-emerald-700 tabular-nums">
+            <p className="text-[11.5px] sm:text-xs font-medium text-stone-600">एकूण जमा</p>
+            <p className="mt-0.5 text-[13.5px] sm:text-[14.5px] lg:text-[15px] font-bold text-emerald-700 tabular-nums">
               {formatMoney(summary.totalIncome, currencySymbol)}
             </p>
           </div>
           <div className="border-x border-gold-light/60 px-1">
-            <p className="text-[11px] font-medium text-stone-600">एकूण खर्च</p>
-            <p className="mt-0.5 text-sm font-bold text-red-700 tabular-nums">
+            <p className="text-[11.5px] sm:text-xs font-medium text-stone-600">एकूण खर्च</p>
+            <p className="mt-0.5 text-[13.5px] sm:text-[14.5px] lg:text-[15px] font-bold text-red-700 tabular-nums">
               {formatMoney(summary.totalExpense, currencySymbol)}
             </p>
           </div>
           <div>
-            <p className="text-[11px] font-medium text-stone-600">शिल्लक</p>
+            <p className="text-[11.5px] sm:text-xs font-medium text-stone-600">शिल्लक</p>
             <p
-              className={`mt-0.5 text-sm font-bold tabular-nums ${
+              className={`mt-0.5 text-[13.5px] sm:text-[14.5px] lg:text-[15px] font-bold tabular-nums ${
                 summary.balance >= 0 ? 'text-maroon' : 'text-red-700'
               }`}
             >
@@ -158,7 +158,7 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
           </div>
         </div>
 
-        <p className="text-xs text-stone-500 tabular-nums">
+        <p className="meta-text text-stone-500 tabular-nums">
           {summary.totalCount === 0
             ? 'अद्याप कोणतेही व्यवहार नोंदवलेले नाहीत.'
             : `एकूण ${summary.totalCount} व्यवहार${
@@ -555,10 +555,10 @@ const Programs: React.FC = () => {
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       {/* Header */}
-      <div className="flex flex-col justify-between gap-4 rounded-xl border border-gold-light bg-cream px-4 py-4 sm:flex-row sm:items-center sm:px-6">
-        <div>
-          <h2 className="text-2xl font-bold text-maroon">कार्यक्रम व उत्सव यादी</h2>
-          <p className="mt-1 text-sm text-[#6B4E3B]">
+      <div className="flex flex-col justify-between gap-4 rounded-xl border border-gold-light bg-cream px-4 py-4 lg:flex-row lg:items-center lg:px-6">
+        <div className="min-w-0">
+          <h2 className="page-title text-maroon">कार्यक्रम व उत्सव यादी</h2>
+          <p className="mt-1 body-copy text-[#6B4E3B]">
             आगामी, सुरू असलेले आणि बंद झालेले कार्यक्रम स्वतंत्रपणे व्यवस्थापित करा. प्रत्येक कार्यक्रमाचा जमा-खर्च त्याच्या स्वतःच्या आयडीशी जोडलेला राहतो.
           </p>
         </div>
@@ -605,41 +605,41 @@ const Programs: React.FC = () => {
       {/* Notice placeholder (confirmation now renders in dedicated Modal above overlays) */}
 
       {/* Summary Counts */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
         <button
           type="button"
           onClick={() => jumpToSection('programs-upcoming')}
-          className="flex items-center justify-between rounded-xl border border-amber-200 bg-white p-4 text-left shadow-sm transition hover:border-amber-400"
+          className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white p-3.5 sm:p-4 text-left shadow-sm transition hover:border-amber-400"
         >
-          <div>
-            <p className="text-sm font-medium text-stone-600">आगामी कार्यक्रम</p>
-            <p className="mt-1 text-2xl font-bold text-amber-800 tabular-nums">{counts.upcoming}</p>
+          <div className="min-w-0">
+            <p className="text-[13px] sm:text-[13.5px] lg:text-sm font-medium leading-snug text-stone-600">आगामी कार्यक्रम</p>
+            <p className="mt-1 kpi-value text-amber-800">{counts.upcoming}</p>
           </div>
-          <span className="h-3 w-3 rounded-full bg-amber-500" aria-hidden="true" />
+          <span className="h-3 w-3 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
         </button>
 
         <button
           type="button"
           onClick={() => jumpToSection('programs-running')}
-          className="flex items-center justify-between rounded-xl border border-emerald-200 bg-white p-4 text-left shadow-sm transition hover:border-emerald-400"
+          className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-white p-3.5 sm:p-4 text-left shadow-sm transition hover:border-emerald-400"
         >
-          <div>
-            <p className="text-sm font-medium text-stone-600">सुरू असलेले कार्यक्रम</p>
-            <p className="mt-1 text-2xl font-bold text-emerald-800 tabular-nums">{counts.running}</p>
+          <div className="min-w-0">
+            <p className="text-[13px] sm:text-[13.5px] lg:text-sm font-medium leading-snug text-stone-600">सुरू असलेले कार्यक्रम</p>
+            <p className="mt-1 kpi-value text-emerald-800">{counts.running}</p>
           </div>
-          <span className="h-3 w-3 rounded-full bg-emerald-600" aria-hidden="true" />
+          <span className="h-3 w-3 shrink-0 rounded-full bg-emerald-600" aria-hidden="true" />
         </button>
 
         <button
           type="button"
           onClick={() => jumpToSection('programs-closed-folder', true)}
-          className="flex items-center justify-between rounded-xl border border-stone-300 bg-white p-4 text-left shadow-sm transition hover:border-stone-500"
+          className="flex items-center justify-between gap-2 rounded-xl border border-stone-300 bg-white p-3.5 sm:p-4 text-left shadow-sm transition hover:border-stone-500"
         >
-          <div>
-            <p className="text-sm font-medium text-stone-600">बंद झालेले कार्यक्रम</p>
-            <p className="mt-1 text-2xl font-bold text-stone-700 tabular-nums">{counts.closed}</p>
+          <div className="min-w-0">
+            <p className="text-[13px] sm:text-[13.5px] lg:text-sm font-medium leading-snug text-stone-600">बंद झालेले कार्यक्रम</p>
+            <p className="mt-1 kpi-value text-stone-700">{counts.closed}</p>
           </div>
-          <FolderClosed className="h-5 w-5 text-stone-500" />
+          <FolderClosed className="h-5 w-5 shrink-0 text-stone-500" />
         </button>
       </div>
 
@@ -657,14 +657,14 @@ const Programs: React.FC = () => {
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/70 pb-3">
               <div>
-                <h3 id="heading-upcoming" className="flex items-center gap-2 text-lg font-bold text-maroon">
+                <h3 id="heading-upcoming" className="flex items-center gap-2 section-title text-maroon">
                   <span className="h-2.5 w-2.5 rounded-full bg-amber-500" aria-hidden="true" />
                   <span>{PROGRAM_STATUS_META.PLANNED.sectionTitle}</span>
-                  <span className="text-sm font-semibold text-amber-800 tabular-nums">
+                  <span className="text-[13.5px] sm:text-sm font-semibold text-amber-800 tabular-nums">
                     ({grouped.upcoming.length})
                   </span>
                 </h3>
-                <p className="mt-0.5 text-xs text-stone-600">
+                <p className="mt-0.5 meta-text text-stone-600">
                   {PROGRAM_STATUS_META.PLANNED.subtitle}
                 </p>
               </div>
@@ -702,14 +702,14 @@ const Programs: React.FC = () => {
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200/70 pb-3">
               <div>
-                <h3 id="heading-running" className="flex items-center gap-2 text-lg font-bold text-maroon">
+                <h3 id="heading-running" className="flex items-center gap-2 section-title text-maroon">
                   <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" aria-hidden="true" />
                   <span>{PROGRAM_STATUS_META.ONGOING.sectionTitle}</span>
-                  <span className="text-sm font-semibold text-emerald-800 tabular-nums">
+                  <span className="text-[13.5px] sm:text-sm font-semibold text-emerald-800 tabular-nums">
                     ({grouped.running.length})
                   </span>
                 </h3>
-                <p className="mt-0.5 text-xs text-stone-600">
+                <p className="mt-0.5 meta-text text-stone-600">
                   {PROGRAM_STATUS_META.ONGOING.subtitle}
                 </p>
               </div>
@@ -761,13 +761,13 @@ const Programs: React.FC = () => {
                   )}
                 </div>
                 <div className="min-w-0">
-                  <h3 id="heading-closed" className="text-base sm:text-lg font-bold text-stone-800">
+                  <h3 id="heading-closed" className="section-title text-stone-800">
                     {PROGRAM_STATUS_META.COMPLETED.sectionTitle}{' '}
-                    <span className="text-sm font-semibold text-stone-600 tabular-nums">
+                    <span className="text-[13.5px] sm:text-sm font-semibold text-stone-600 tabular-nums">
                       ({grouped.closed.length})
                     </span>
                   </h3>
-                  <p className="text-xs text-stone-600">
+                  <p className="meta-text text-stone-600">
                     {PROGRAM_STATUS_META.COMPLETED.subtitle}
                   </p>
                 </div>
@@ -1040,45 +1040,45 @@ const Programs: React.FC = () => {
 
             {/* Program-Specific Totals */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-emerald-200 bg-white p-3.5">
-                <div className="flex items-center justify-between text-xs font-medium text-stone-600">
+              <div className="rounded-xl border border-emerald-200 bg-white p-3.5 sm:p-4">
+                <div className="flex items-center justify-between text-xs sm:text-[13px] font-medium text-stone-600">
                   <span>एकूण जमा (मंजूर)</span>
                   <ArrowDownLeft className="h-4 w-4 text-emerald-600" />
                 </div>
-                <p className="mt-1.5 text-xl font-bold text-emerald-700 tabular-nums">
+                <p className="mt-1.5 kpi-value text-emerald-700">
                   {formatMoney(selectedProgramSummary.totalIncome, currencySymbol)}
                 </p>
-                <p className="mt-0.5 text-[11px] text-stone-500 tabular-nums">
+                <p className="mt-0.5 text-[11.5px] sm:text-xs text-stone-500 tabular-nums">
                   {selectedProgramSummary.incomeCount} मंजूर जमा नोंदी
                 </p>
               </div>
 
-              <div className="rounded-xl border border-red-200 bg-white p-3.5">
-                <div className="flex items-center justify-between text-xs font-medium text-stone-600">
+              <div className="rounded-xl border border-red-200 bg-white p-3.5 sm:p-4">
+                <div className="flex items-center justify-between text-xs sm:text-[13px] font-medium text-stone-600">
                   <span>एकूण खर्च (मंजूर)</span>
                   <ArrowUpRight className="h-4 w-4 text-red-600" />
                 </div>
-                <p className="mt-1.5 text-xl font-bold text-red-700 tabular-nums">
+                <p className="mt-1.5 kpi-value text-red-700">
                   {formatMoney(selectedProgramSummary.totalExpense, currencySymbol)}
                 </p>
-                <p className="mt-0.5 text-[11px] text-stone-500 tabular-nums">
+                <p className="mt-0.5 text-[11.5px] sm:text-xs text-stone-500 tabular-nums">
                   {selectedProgramSummary.expenseCount} मंजूर खर्च नोंदी
                 </p>
               </div>
 
-              <div className="rounded-xl border border-gold-light bg-white p-3.5">
-                <div className="flex items-center justify-between text-xs font-medium text-stone-600">
+              <div className="rounded-xl border border-gold-light bg-white p-3.5 sm:p-4">
+                <div className="flex items-center justify-between text-xs sm:text-[13px] font-medium text-stone-600">
                   <span>शिल्लक रक्कम</span>
                   <Wallet className="h-4 w-4 text-maroon" />
                 </div>
                 <p
-                  className={`mt-1.5 text-xl font-bold tabular-nums ${
+                  className={`mt-1.5 kpi-value ${
                     selectedProgramSummary.balance >= 0 ? 'text-maroon' : 'text-red-700'
                   }`}
                 >
                   {formatMoney(selectedProgramSummary.balance, currencySymbol)}
                 </p>
-                <p className="mt-0.5 text-[11px] text-stone-500 tabular-nums">
+                <p className="mt-0.5 text-[11.5px] sm:text-xs text-stone-500 tabular-nums">
                   एकूण {selectedProgramSummary.totalCount} नोंदी
                   {selectedProgramSummary.pendingCount > 0
                     ? ` · ${selectedProgramSummary.pendingCount} प्रलंबित`
@@ -1201,7 +1201,7 @@ const Programs: React.FC = () => {
                 </p>
               ) : (
                 <div className="overflow-x-auto rounded-lg border border-stone-200">
-                  <table className="min-w-full divide-y divide-stone-200 text-xs sm:text-sm">
+                  <table className="min-w-full divide-y divide-stone-200 table-responsive-text">
                     <thead className="bg-cream text-maroon">
                       <tr>
                         <th className="px-3 py-2 text-left font-semibold whitespace-nowrap">तारीख</th>
@@ -1253,7 +1253,7 @@ const Programs: React.FC = () => {
                               {PAYMENT_LABEL[row.payment_mode] || row.payment_mode}
                             </td>
                             <td className="px-3 py-2 whitespace-nowrap">
-                              <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-medium ${statusClass}`}>
+                              <span className={`inline-block rounded px-2 py-0.5 badge-text ${statusClass}`}>
                                 {statusLabel}
                               </span>
                             </td>
@@ -1273,13 +1273,13 @@ const Programs: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => setReceiptRow(row)}
-                                  className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                                  className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11.5px] sm:text-xs font-medium text-emerald-800 hover:bg-emerald-100"
                                 >
-                                  <MessageCircle className="h-3 w-3" />
+                                  <MessageCircle className="h-3.5 w-3.5" />
                                   <span>पावती</span>
                                 </button>
                               ) : (
-                                <span className="text-[11px] text-stone-400">-</span>
+                                <span className="text-xs text-stone-400">-</span>
                               )}
                             </td>
                           </tr>

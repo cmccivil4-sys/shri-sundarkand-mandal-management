@@ -16,7 +16,12 @@ module.exports = {
         'maroon-dark': '#4E1212',
       },
       fontFamily: {
-        sans: ['"Noto Sans Devanagari"', 'system-ui'],
+        sans: ['"Noto Sans Devanagari"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+        display: ['"Noto Sans Devanagari"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+      },
+      lineHeight: {
+        devanagari: '1.6',
+        'devanagari-tight': '1.36',
       },
     },
   },

@@ -26,18 +26,18 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 p-2 sm:p-4" aria-modal="true" role="dialog">
       <div className={`bg-white rounded-xl shadow-xl w-full ${maxWidthClass} max-h-[92vh] flex flex-col`}>
-        <div className="px-4 py-3 border-b flex items-center justify-between gap-2 shrink-0">
-          {title ? <h2 className="text-lg font-semibold">{title}</h2> : <span />}
+        <div className="px-3.5 sm:px-5 py-3 border-b flex items-center justify-between gap-2 shrink-0">
+          {title ? <h2 className="text-[17px] sm:text-lg lg:text-[19px] font-bold leading-snug text-maroon">{title}</h2> : <span />}
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1 text-gray-500 hover:text-gray-800 hover:bg-gray-100 rounded"
+            className="p-1.5 text-gray-500 hover:text-gray-800 hover:bg-gray-100 rounded-lg shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-4 overflow-y-auto max-h-[80vh]">{children}</div>
+        <div className="p-3.5 sm:p-5 overflow-y-auto max-h-[82vh]">{children}</div>
       </div>
     </div>
   );

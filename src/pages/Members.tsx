@@ -105,11 +105,11 @@ const Members: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="pb-3 border-b">
-        <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-          <Users className="w-6 h-6 text-forest" />
+        <h2 className="page-title text-gray-800 flex items-center gap-2">
+          <Users className="w-5 h-5 sm:w-6 sm:h-6 text-forest shrink-0" />
           <span>सभासद व्यवस्थापन</span>
         </h2>
-        <p className="text-sm text-gray-500 mt-1">
+        <p className="body-copy text-gray-500 mt-1">
           {isSubAdmin
             ? 'खालील विभागावर क्लिक करून User Accounts व्यवस्थापित करा.'
             : 'खालीलपैकी आवश्यक विभागावर क्लिक करून व्यवस्थापन उघडा.'}

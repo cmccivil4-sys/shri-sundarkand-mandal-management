@@ -37,8 +37,8 @@ const Income: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="pb-3 border-b">
-        <h2 className="text-2xl font-bold text-gray-800">जमा व्यवस्थापन</h2>
-        <p className="text-sm text-gray-500 mt-1">खालीलपैकी आवश्यक विभागावर क्लिक करून उघडा.</p>
+        <h2 className="page-title text-gray-800">जमा व्यवस्थापन</h2>
+        <p className="body-copy text-gray-500 mt-1">खालीलपैकी आवश्यक विभागावर क्लिक करून उघडा.</p>
       </div>
 
       <CollapsibleSection

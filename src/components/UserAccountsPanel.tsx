@@ -323,8 +323,8 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
         <>
           {/* Desktop Table */}
           <div className="hidden md:block overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead className="bg-gray-50 text-xs text-gray-600">
+            <table className="min-w-full table-responsive-text">
+              <thead className="bg-gray-50 text-xs sm:text-[13px] text-gray-600">
                 <tr>
                   <th className="p-3 text-left">Sr. No.</th>
                   <th className="p-3 text-left">Name</th>
@@ -346,9 +346,9 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
                         <div className="font-medium text-gray-900">
                           {account.full_name || 'नाव उपलब्ध नाही'}
                         </div>
-                        <div className="font-mono text-[10.5px] text-gray-400 whitespace-nowrap">{account.user_id}</div>
+                        <div className="font-mono text-[11px] text-gray-400 whitespace-nowrap">{account.user_id}</div>
                         {!account.email_confirmed && (
-                          <span className="mt-1 inline-block rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
+                          <span className="mt-1 inline-block rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11.5px] font-medium text-amber-800">
                             Email verification pending
                           </span>
                         )}
@@ -367,7 +367,7 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
                           <span>{USER_ACCOUNT_ROLE_LABELS[account.role]}</span>
                         </span>
                         {guard.reason && (
-                          <div className="mt-1 text-[11px] text-gray-400">{guard.reason}</div>
+                          <div className="mt-1 text-xs text-gray-500">{guard.reason}</div>
                         )}
                       </td>
                       <td className="p-3 whitespace-nowrap">
@@ -417,7 +417,7 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
                         {account.full_name || 'नाव उपलब्ध नाही'}
                       </div>
                       <div className="text-xs text-gray-600 break-all">{account.email}</div>
-                      <div className="text-[11px] text-gray-400 break-all mt-0.5">{account.user_id}</div>
+                      <div className="text-[11px] font-mono text-gray-400 break-all mt-0.5">{account.user_id}</div>
                     </div>
                     <span
                       className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
@@ -438,7 +438,7 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
                       <span>{USER_ACCOUNT_ROLE_LABELS[account.role]}</span>
                     </span>
                     {!account.email_confirmed && (
-                      <span className="rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                      <span className="rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11.5px] font-medium text-amber-800">
                         Email verification pending
                       </span>
                     )}

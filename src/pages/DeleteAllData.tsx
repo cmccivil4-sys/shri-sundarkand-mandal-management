@@ -55,18 +55,18 @@ const DeleteAllData: React.FC = () => {
   };
 
   return (
-    <div className="max-w-3xl mx-auto p-6 space-y-8">
-      <h2 className="text-2xl font-bold text-gray-800">सर्व डेटा हटवा (Delete All Data)</h2>
+    <div className="max-w-3xl mx-auto p-3.5 sm:p-6 space-y-6 sm:space-y-8">
+      <h2 className="page-title text-gray-800">सर्व डेटा हटवा (Delete All Data)</h2>
 
       {/* Backup Section */}
-      <section className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-6 shadow-sm">
-        <div className="flex items-start justify-between">
+      <section className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-4 sm:p-6 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="space-y-2">
             <div className="flex items-center space-x-2">
-              <ShieldCheck className="w-6 h-6 text-blue-600" />
-              <h3 className="text-xl font-bold text-gray-800">पूर्ण बॅकअप (Full Backup ZIP)</h3>
+              <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600 shrink-0" />
+              <h3 className="section-title text-gray-800">पूर्ण बॅकअप (Full Backup ZIP)</h3>
             </div>
-            <p className="text-sm text-gray-600">अॅपचा सर्व डेटा, IndexedDB आणि LocalStorage चे सुरक्षित ZIP बॅकअप तयार करा.</p>
+            <p className="body-copy text-gray-600">अॅपचा सर्व डेटा, IndexedDB आणि LocalStorage चे सुरक्षित ZIP बॅकअप तयार करा.</p>
           </div>
           <button
             disabled={backupLoading}

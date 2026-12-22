@@ -162,11 +162,11 @@ const Settings: React.FC = () => {
   return (
     <div className="space-y-4 max-w-4xl">
       <div className="pb-3 border-b">
-        <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-          <SettingsIcon className="w-6 h-6 text-forest" />
+        <h2 className="page-title text-gray-800 flex items-center gap-2">
+          <SettingsIcon className="w-5 h-5 sm:w-6 sm:h-6 text-forest shrink-0" />
           <span>सेटिंग्ज</span>
         </h2>
-        <p className="text-sm text-gray-500 mt-1">
+        <p className="body-copy text-gray-500 mt-1">
           खालीलपैकी आवश्यक विभागावर क्लिक करून सेटिंग्ज उघडा.
         </p>
       </div>

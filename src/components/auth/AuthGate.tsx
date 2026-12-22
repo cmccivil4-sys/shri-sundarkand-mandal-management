@@ -174,9 +174,14 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     setMembership(null);
     setCheckingAccessStatus(true);
     try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
       const { data: statusData, error: statusError } = await supabase.functions.invoke<AccessStatusResponse>(
         'manage-user-accounts',
-        { body: { action: 'my_access_status' } }
+        {
+          body: { action: 'my_access_status' },
+          ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
+        }
       );
       if (!statusError && statusData) {
         setMandalInitialized(Boolean(statusData.hasMandal));
@@ -189,6 +194,9 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         }
       } else {
         setMandalInitialized(null);
+        if (statusError) {
+          console.warn('[AuthGate] Could not verify access status via Edge Function.', statusError.message);
+        }
       }
     } catch {
       setMandalInitialized(null);
@@ -546,7 +554,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         : submitAuth;
 
     const inputBaseClass =
-      'w-full rounded-xl border border-[#DFC78B] bg-[#FFFDF9] py-3 text-[15px] text-[#2C1810] placeholder:text-[#9C8269] transition focus:border-[#B8892B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E8CC84]/55';
+      'w-full rounded-xl border border-[#DFC78B] bg-[#FFFDF9] py-3 text-base sm:text-[15px] text-[#2C1810] placeholder:text-[#9C8269] transition focus:border-[#B8892B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E8CC84]/55';
 
     return (
       <div className="min-h-screen devotional-parchment-bg text-[#2C1810] flex flex-col">
@@ -572,15 +580,15 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
                   <MandalLogo size="xl" className="relative" />
                 </div>
                 <div className="space-y-1">
-                  <p className="text-sm font-semibold text-maroon tracking-wide">
+                  <p className="text-[13.5px] sm:text-sm lg:text-[15px] font-semibold text-maroon tracking-wide">
                     {BRAND_TEXT.name}
                     <span className="mx-1.5 text-gold" aria-hidden="true">·</span>
                     {BRAND_TEXT.location}
                   </p>
-                  <h1 className="text-2xl font-bold text-maroon leading-snug tracking-tight">
+                  <h1 className="text-[21px] sm:text-2xl lg:text-[26px] font-bold text-maroon leading-snug tracking-[-0.01em]">
                     हिशोब व्यवस्थापन
                   </h1>
-                  <p className="text-sm text-[#6B4E3B]">{subtitle}</p>
+                  <p className="text-[13.5px] sm:text-sm lg:text-[14.5px] leading-relaxed text-[#6B4E3B]">{subtitle}</p>
                 </div>
                 <GoldDivider tone="light" className="w-36 pt-1" />
               </div>
@@ -805,7 +813,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
 
               <button
                 disabled={busy}
-                className="devotional-cta-btn w-full min-h-[48px] rounded-xl text-[#FFFBF2] py-3 px-5 text-[15px] font-semibold flex items-center justify-center gap-2 shadow-sm disabled:opacity-55 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-gold"
+                className="devotional-cta-btn w-full min-h-[48px] rounded-xl text-[#FFFBF2] py-3 px-5 text-[15px] sm:text-[15.5px] font-semibold flex items-center justify-center gap-2 shadow-sm disabled:opacity-55 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-gold"
               >
                 <span>
                   {busy
@@ -912,7 +920,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
           {/* Quiet unboxed footer metadata */}
         </main>
 
-        <footer className="pb-6 pt-2 px-4 text-center text-xs text-[#73573E] flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+        <footer className="pb-6 pt-2 px-4 text-center text-xs sm:text-[13px] text-[#73573E] flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
           <span>{BRAND_TEXT.greeting}</span>
           <span aria-hidden="true" className="text-gold">·</span>
           <span>{BRAND_TEXT.name}, {BRAND_TEXT.location}</span>
@@ -946,7 +954,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
             <MandalLogo size="lg" />
             <div>
               <p className="text-xs text-forest font-semibold">{BRAND_TEXT.name} · {BRAND_TEXT.location}</p>
-              <h1 className="text-2xl font-bold text-maroon mt-1">पदनाम मंजुरी प्रलंबित</h1>
+              <h1 className="text-[21px] sm:text-2xl lg:text-[26px] font-bold text-maroon mt-1 leading-snug">पदनाम मंजुरी प्रलंबित</h1>
             </div>
             <GoldDivider tone="light" className="w-32 pt-1" />
           </div>
@@ -993,7 +1001,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
           <MandalLogo size="lg" />
           <div>
             <p className="text-xs text-forest font-semibold">{BRAND_TEXT.greeting}</p>
-            <h1 className="text-2xl font-bold text-maroon">मंडळाची प्राथमिक नोंदणी</h1>
+            <h1 className="text-[21px] sm:text-2xl lg:text-[26px] font-bold text-maroon leading-snug">मंडळाची प्राथमिक नोंदणी</h1>
           </div>
           <GoldDivider tone="light" className="w-32 pt-1" />
         </div>
