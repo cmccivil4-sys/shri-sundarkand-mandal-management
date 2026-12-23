@@ -126,15 +126,15 @@ assert_migration_inventory() {
     14_user_accounts_management.sql
     15_user_accounts_service_role_permissions.sql
     16_user_accounts_hardening.sql
-    17_registration_approval_notifications.sql
-    18_user_account_role_activation_fix.sql
-    19_dashboard_overview_for_all_approved_roles.sql
-    19_program_photos_and_dashboard_access.sql
-    20_dashboard_role_revocation_hardening.sql
+    20261223052631_registration_approval_notifications.sql
+    20261223054132_user_account_role_activation_fix.sql
+    20261223055120_dashboard_overview_for_all_approved_roles.sql
+    20261223055226_dashboard_role_revocation_hardening.sql
+    20261223060058_19_program_photos_and_dashboard_access.sql
     20261216113409_admin_factory_transaction_reset.sql
     20261216190000_fix_expired_admin_pin_lockout_window.sql
     20261217030500_delete_cancelled_transactions.sql
-    20261222012000_manage_verified_backup_history.sql
+    20261223061000_manage_verified_backup_history.sql
   )
 
   mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
