@@ -498,6 +498,15 @@ Deno.serve(async (req: Request) => {
       }
 
       const targetEmail = targetData.user.email ?? "";
+
+      const { error: pinVerificationError } = await admin.rpc("consume_recent_user_pin", {
+        p_mandal_id: mandalId,
+        p_user_id: actorId,
+      });
+      if (pinVerificationError) {
+        console.warn("[manage-user-accounts] account deletion PIN verification rejected.", pinVerificationError.message);
+        return json({ error: "A fresh PIN verification is required before deleting an account." }, 409);
+      }
       const { error: auditError } = await admin
         .from("admin_audit_log")
         .insert({
