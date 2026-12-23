@@ -185,7 +185,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       );
       if (!statusError && statusData) {
         setMandalInitialized(Boolean(statusData.hasMandal));
-        if (statusData.isActive && statusData.mandalId && statusData.role !== 'user') {
+        if (statusData.isActive && statusData.mandalId) {
           setMembership({
             mandal_id: statusData.mandalId,
             role: statusData.role,
