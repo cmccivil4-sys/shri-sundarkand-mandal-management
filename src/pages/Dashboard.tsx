@@ -94,7 +94,6 @@ const Dashboard: React.FC = () => {
   const today = useMemo(() => new Date(), []);
   const events = overview?.upcomingEvents ?? [];
   const totals = view === 'month' ? overview?.month : overview?.lifetime;
-  const balance = totals ? calculateDashboardBalance(totals) : 0;
 
   if (loading) {
     return (
@@ -265,40 +264,48 @@ const Dashboard: React.FC = () => {
         )}
       </section>
 
-      {/* Aggregate-Only Financial Summary */}
-      <section aria-labelledby="dashboard-finance-heading" className="space-y-3">
+      {/* Separate aggregate-only financial summaries for Regular and Program accounts */}
+      <section aria-labelledby="dashboard-finance-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id="dashboard-finance-heading" className="section-title text-gray-800">
-            आर्थिक सारांश
+            स्वतंत्र आर्थिक सारांश
           </h3>
           <span className="text-xs sm:text-[13px] font-medium text-gray-500">
             {view === 'month' ? monthTitle(today) : 'सर्वकालीन'}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <StatCard
-            label="एकूण जमा"
-            value={totals.income}
-            symbol={overview.currencySymbol}
-            kind="income"
-          />
-          <StatCard
-            label="एकूण खर्च"
-            value={totals.expense}
-            symbol={overview.currencySymbol}
-            kind="expense"
-          />
-          <StatCard
-            label="निव्वळ शिल्लक"
-            value={balance}
-            symbol={overview.currencySymbol}
-            kind="balance"
-          />
-        </div>
+        {([
+          { key: 'regular', title: 'नियमित आर्थिक सारांश', totals: view === 'month' ? overview.monthRegular : overview.lifetimeRegular },
+          { key: 'program', title: 'कार्यक्रम आर्थिक सारांश', totals: view === 'month' ? overview.monthProgram : overview.lifetimeProgram },
+        ] as const).map((summary) => (
+          <div key={summary.key} className="space-y-3 rounded-2xl border border-gold-light/80 bg-[#FFFCF5] p-3.5 sm:p-4">
+            <h4 className="font-bold text-maroon">{summary.title}</h4>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <StatCard
+                label="एकूण जमा"
+                value={summary.totals.income}
+                symbol={overview.currencySymbol}
+                kind="income"
+              />
+              <StatCard
+                label="एकूण खर्च"
+                value={summary.totals.expense}
+                symbol={overview.currencySymbol}
+                kind="expense"
+              />
+              <StatCard
+                label="निव्वळ शिल्लक"
+                value={calculateDashboardBalance(summary.totals)}
+                symbol={overview.currencySymbol}
+                kind="balance"
+              />
+            </div>
+          </div>
+        ))}
 
         <p className="text-xs text-gray-500 leading-relaxed">
-          आर्थिक आकडेवारीमध्ये फक्त मंजूर आणि रद्द न केलेले व्यवहार समाविष्ट आहेत. Dashboard वर वैयक्तिक व्यवहार नोंदी दिसत नाहीत.
+          दोन्ही सारांशांमध्ये फक्त मंजूर आणि रद्द न केलेले व्यवहार समाविष्ट आहेत. Dashboard वर वैयक्तिक व्यवहार, पावत्या किंवा देणगीदारांची माहिती दिसत नाही.
         </p>
       </section>
 
