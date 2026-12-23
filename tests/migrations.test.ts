@@ -63,7 +63,7 @@ test('all client RPC calls match defined migration functions and post-07 SECURIT
 
     if (!/^(01|02|03|04|05|06|07)_/.test(file)) {
       const secDefCount = (sql.match(/SECURITY\s+DEFINER/gi) ?? []).length;
-      const searchPathCount = (sql.match(/SET\s+search_path\s*=\s*''/gi) ?? []).length;
+      const searchPathCount = (sql.match(/SET\s+search_path\s*(?:=|TO)\s*''/gi) ?? []).length;
       assert.ok(
         searchPathCount >= secDefCount,
         `${file} has SECURITY DEFINER without SET search_path = ''`
