@@ -190,7 +190,7 @@ Deno.serve(async (req: Request) => {
             ? authData.user.user_metadata.full_name.trim().slice(0, 160) : "";
           const { data: priorRequest, error: priorRequestError } = await admin
             .from("registration_approval_requests").select("status").eq("user_id", actorId).maybeSingle();
-          if (!priorRequestError && priorRequest?.status !== "APPROVED") {
+          if (!priorRequestError && !priorRequest) {
             const { error: fallbackInsertError } = await admin.from("registration_approval_requests").upsert({
               mandal_id: onlyMandal.id, user_id: actorId, full_name: fullName,
               email: (authData.user.email ?? "").trim().toLowerCase(), status: "PENDING",
