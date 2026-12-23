@@ -36,6 +36,7 @@ export interface Program {
   name: string;
   date: string; // ISO date
   description?: string;
+  abstract?: string;
   status: 'PLANNED' | 'ONGOING' | 'COMPLETED';
   imageUrl?: string;
 }
