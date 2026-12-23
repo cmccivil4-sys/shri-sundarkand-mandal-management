@@ -39,7 +39,10 @@ function resolveCorsState(req: Request): {
   const originHeaderPresent = rawOrigin.length > 0;
   const normalizedOrigin = originHeaderPresent ? normalizeOrigin(rawOrigin) : "";
   const allowlist = parseAllowedOrigins(Deno.env.get("ALLOWED_ORIGINS"));
-  if (allowlist.size === 0) {\n    allowlist.add("https://shri-sundarkand-mandal-management.vercel.app");\n    allowlist.add("capacitor://localhost");\n  }\n  const allowlistEmpty = allowlist.size === 0;
+  if (allowlist.size === 0) {
+    allowlist.add("https://shri-sundarkand-mandal-management.vercel.app");
+    allowlist.add("capacitor://localhost");
+  }\n  const allowlistEmpty = allowlist.size === 0;
   const originAllowed = Boolean(normalizedOrigin && allowlist.has(normalizedOrigin));
 
   return {
