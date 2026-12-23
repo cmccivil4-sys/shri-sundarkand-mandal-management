@@ -1,6 +1,27 @@
 -- 17_registration_approval_notifications.sql
 -- Separate verified signup approval queue. This does not create directory members.
 BEGIN;
+CREATE OR REPLACE FUNCTION public.is_current_user_account_manager(p_mandal_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $
+  SELECT CASE
+    WHEN auth.uid() IS NULL OR p_mandal_id IS NULL THEN false
+    ELSE EXISTS (
+      SELECT 1 FROM public.mandal_members mm
+      WHERE mm.mandal_id = p_mandal_id
+        AND mm.user_id = auth.uid()
+        AND mm.is_active = true
+        AND mm.role IN ('admin', 'sub_admin')
+    )
+  END;
+$;
+REVOKE ALL ON FUNCTION public.is_current_user_account_manager(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_current_user_account_manager(uuid) TO authenticated;
+
 CREATE TABLE IF NOT EXISTS public.registration_approval_requests (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   mandal_id uuid NOT NULL REFERENCES public.mandals(id) ON DELETE CASCADE,
@@ -25,4 +46,6 @@ CREATE POLICY registration_approval_requests_manager_read
 REVOKE ALL ON public.registration_approval_requests FROM anon, authenticated;
 GRANT SELECT ON public.registration_approval_requests TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.registration_approval_requests TO service_role;
+GRANT SELECT ON public.mandals, public.mandal_members, public.profiles TO service_role;
+GRANT INSERT ON public.admin_audit_log TO service_role;
 COMMIT;
