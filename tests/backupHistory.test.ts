@@ -63,7 +63,7 @@ test('formatBackupActionError provides actionable Marathi guidance for missing m
 
 test('backup management migration locks search_path, grants execute only to authenticated, and adds storage DELETE policy', () => {
   const sql = fs.readFileSync(
-    path.resolve(process.cwd(), 'supabase/migrations/20261222012000_manage_verified_backup_history.sql'),
+    path.resolve(process.cwd(), 'supabase/migrations/20261223061000_manage_verified_backup_history.sql'),
     'utf8'
   );
   assert.match(sql, /CREATE POLICY "Admins delete backup objects in own Mandal folder"/);
