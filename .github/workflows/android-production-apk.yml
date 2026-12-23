@@ -83,7 +83,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install --yes librsvg2-bin
-          rsvg-convert --width 1024 --height 1024 assets/logo.svg > assets/icon-only.png
+          rsvg-convert --width 1024 --height 1024 assets/android-icon.svg > assets/icon-only.png
           rsvg-convert --width 1024 --height 1024 assets/logo.svg > assets/splash.png
           test -s assets/icon-only.png
           test -s assets/splash.png
