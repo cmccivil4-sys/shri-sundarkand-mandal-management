@@ -81,7 +81,7 @@ export function formatBackupActionError(err: unknown, fallback: string): string 
     lower.includes('pgrst202') ||
     lower.includes('could not find the function')
   ) {
-    return 'या सुविधेसाठी Supabase वर नवीन migration (20261222012000_manage_verified_backup_history.sql) लागू करणे आवश्यक आहे.';
+    return 'या सुविधेसाठी Supabase वर नवीन migration (20261223061000_manage_verified_backup_history.sql) लागू करणे आवश्यक आहे.';
   }
 
   if (lower.includes('fresh admin pin')) {
