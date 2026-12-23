@@ -42,7 +42,8 @@ function resolveCorsState(req: Request): {
   if (allowlist.size === 0) {
     allowlist.add("https://shri-sundarkand-mandal-management.vercel.app");
     allowlist.add("capacitor://localhost");
-  }\n  const allowlistEmpty = allowlist.size === 0;
+  }
+  const allowlistEmpty = allowlist.size === 0;
   const originAllowed = Boolean(normalizedOrigin && allowlist.has(normalizedOrigin));
 
   return {
