@@ -41,8 +41,11 @@ function resolveCorsState(req: Request): {
   const allowlist = parseAllowedOrigins(Deno.env.get("ALLOWED_ORIGINS"));
   if (allowlist.size === 0) {
     allowlist.add("https://shri-sundarkand-mandal-management.vercel.app");
-    allowlist.add("capacitor://localhost");
   }
+  // Capacitor Android origins used by the installed APK.
+  allowlist.add("capacitor://localhost");
+  allowlist.add("https://localhost");
+  allowlist.add("http://localhost");
   const allowlistEmpty = allowlist.size === 0;
   const originAllowed = Boolean(normalizedOrigin && allowlist.has(normalizedOrigin));
 
