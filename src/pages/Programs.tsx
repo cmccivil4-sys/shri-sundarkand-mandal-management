@@ -28,8 +28,11 @@ import {
   updateCloudProgram,
 } from '../services/cloudProgramService';
 import {
+  cancelLedgerTransaction,
   getActiveMandalContext,
   listLedgerTransactions,
+  toExpenseTransaction,
+  toIncomeTransaction,
   type LedgerRow,
 } from '../services/supabaseLedgerService';
 import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../services/cloudSettingsService';
@@ -325,6 +328,11 @@ const Programs: React.FC = () => {
   const [txTab, setTxTab] = useState<TxTab>('ALL');
   const [entryMode, setEntryMode] = useState<'NONE' | 'INCOME' | 'EXPENSE'>('NONE');
   const [receiptRow, setReceiptRow] = useState<LedgerRow | null>(null);
+  const [editingTransaction, setEditingTransaction] = useState<LedgerRow | null>(null);
+  const [pendingCancelTransaction, setPendingCancelTransaction] = useState<LedgerRow | null>(null);
+  const [transactionCancelReason, setTransactionCancelReason] = useState('');
+  const [transactionActionError, setTransactionActionError] = useState('');
+  const [transactionActionBusy, setTransactionActionBusy] = useState(false);
 
   const { requirePin } = usePinVerification();
   const currencySymbol = settings.currencySymbol?.trim() || '₹';
@@ -623,6 +631,32 @@ const Programs: React.FC = () => {
       });
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleCancelProgramTransaction = async () => {
+    if (!pendingCancelTransaction) return;
+    if (!transactionCancelReason.trim()) {
+      setTransactionActionError('व्यवहार हटवण्यासाठी / रद्द करण्यासाठी कारण आवश्यक आहे.');
+      return;
+    }
+    const pinOk = await requirePin({ actionLabel: 'कार्यक्रमातील व्यवहार हटवा / रद्द करा' });
+    if (!pinOk) return;
+
+    setTransactionActionBusy(true);
+    setTransactionActionError('');
+    try {
+      await cancelLedgerTransaction(pendingCancelTransaction.id, transactionCancelReason.trim());
+      setPendingCancelTransaction(null);
+      setTransactionCancelReason('');
+      setNotice({ type: 'ok', text: 'कार्यक्रमातील व्यवहार यशस्वीरीत्या रद्द केला.' });
+      await loadAll(true);
+    } catch (error) {
+      setTransactionActionError(
+        error instanceof Error ? error.message : 'कार्यक्रमातील व्यवहार रद्द करता आला नाही.'
+      );
+    } finally {
+      setTransactionActionBusy(false);
     }
   };
 
@@ -1400,6 +1434,7 @@ const Programs: React.FC = () => {
                         <th className="px-3 py-2 text-left font-semibold whitespace-nowrap">स्थिती</th>
                         <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">रक्कम</th>
                         <th className="px-3 py-2 text-center font-semibold whitespace-nowrap">पावती</th>
+                        {isAdmin && <th className="px-3 py-2 text-center font-semibold whitespace-nowrap">क्रिया</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-100 bg-white">
@@ -1469,6 +1504,38 @@ const Programs: React.FC = () => {
                                 <span className="text-xs text-stone-400">-</span>
                               )}
                             </td>
+                            {isAdmin && (
+                              <td className="px-3 py-2 text-center whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1">
+                                  {!row.cancelled && row.approval_status === 'APPROVED' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingTransaction(row)}
+                                      className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100"
+                                      aria-label="व्यवहार संपादित करा"
+                                    >
+                                      <Edit2 className="h-3.5 w-3.5" />
+                                      <span>संपादित</span>
+                                    </button>
+                                  )}
+                                  {!row.cancelled && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setPendingCancelTransaction(row);
+                                        setTransactionCancelReason('');
+                                        setTransactionActionError('');
+                                      }}
+                                      className="inline-flex items-center gap-1 rounded border border-red-300 bg-red-50 px-2 py-1 text-xs font-medium text-red-800 hover:bg-red-100"
+                                      aria-label="व्यवहार हटवा किंवा रद्द करा"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                      <span>हटवा</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            )}
                           </tr>
                         );
                       })}
@@ -1480,6 +1547,106 @@ const Programs: React.FC = () => {
               <p className="text-xs text-stone-500">
                 फक्त मंजूर व रद्द न केलेले व्यवहार वरील आर्थिक एकूण रकमेत धरले जातात. बंद झालेल्या कार्यक्रमांचा संपूर्ण इतिहास कायम सुरक्षित ठेवला जातो.
               </p>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Edit a transaction from its program detail */}
+      <Modal
+        isOpen={Boolean(editingTransaction)}
+        onClose={() => setEditingTransaction(null)}
+        title={editingTransaction?.tx_type === 'INCOME' ? 'कार्यक्रम जमा व्यवहार संपादित करा' : 'कार्यक्रम खर्च व्यवहार संपादित करा'}
+        maxWidthClass="max-w-3xl"
+      >
+        {editingTransaction && selectedProgram && (
+          editingTransaction.tx_type === 'INCOME' ? (
+            <IncomeForm
+              editTransaction={toIncomeTransaction(editingTransaction)}
+              fixedProgramId={selectedProgram.id}
+              fixedProgramName={selectedProgram.name}
+              onCancelEdit={() => setEditingTransaction(null)}
+              onSuccess={() => {
+                setEditingTransaction(null);
+                void loadAll(true);
+              }}
+            />
+          ) : (
+            <ExpenseForm
+              editTransaction={toExpenseTransaction(editingTransaction)}
+              fixedProgramId={selectedProgram.id}
+              fixedProgramName={selectedProgram.name}
+              onCancelEdit={() => setEditingTransaction(null)}
+              onSuccess={() => {
+                setEditingTransaction(null);
+                void loadAll(true);
+              }}
+            />
+          )
+        )}
+      </Modal>
+
+      {/* Cancel / remove a program transaction with audit-safe reason */}
+      <Modal
+        isOpen={Boolean(pendingCancelTransaction)}
+        onClose={() => {
+          if (transactionActionBusy) return;
+          setPendingCancelTransaction(null);
+          setTransactionCancelReason('');
+          setTransactionActionError('');
+        }}
+        title="कार्यक्रमातील व्यवहार हटवा / रद्द करा"
+      >
+        {pendingCancelTransaction && (
+          <div className="space-y-4">
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+              <p className="font-semibold">
+                {pendingCancelTransaction.tx_type === 'INCOME' ? 'जमा' : 'खर्च'} · {pendingCancelTransaction.category}
+              </p>
+              <p className="mt-1">{pendingCancelTransaction.description}</p>
+              <p className="mt-1 font-semibold">
+                {formatMoney(Number(pendingCancelTransaction.amount), currencySymbol)}
+              </p>
+            </div>
+            <p className="text-sm text-stone-700">
+              हा व्यवहार रद्द म्हणून नोंदवला जाईल. त्याचा audit history सुरक्षित राहील आणि आर्थिक एकूण रकमेत तो धरला जाणार नाही.
+            </p>
+            <label className="block text-sm font-medium text-stone-700">
+              रद्द करण्याचे कारण *
+              <textarea
+                value={transactionCancelReason}
+                onChange={(e) => setTransactionCancelReason(e.target.value)}
+                rows={3}
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-maroon focus:outline-none"
+                placeholder="व्यवहार का रद्द करत आहात ते लिहा"
+              />
+            </label>
+            {transactionActionError && (
+              <p role="alert" className="rounded border border-red-200 bg-red-50 p-2 text-sm text-red-700">
+                {transactionActionError}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={transactionActionBusy}
+                onClick={() => {
+                  setPendingCancelTransaction(null);
+                  setTransactionCancelReason('');
+                  setTransactionActionError('');
+                }}
+                className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700 disabled:opacity-50"
+              >
+                मागे
+              </button>
+              <button
+                type="button"
+                disabled={transactionActionBusy || !transactionCancelReason.trim()}
+                onClick={() => void handleCancelProgramTransaction()}
+                className="rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              >
+                {transactionActionBusy ? 'प्रक्रिया सुरू…' : 'व्यवहार हटवा / रद्द करा'}
+              </button>
             </div>
           </div>
         )}
