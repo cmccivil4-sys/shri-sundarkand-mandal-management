@@ -52,7 +52,7 @@ test('formatBackupActionError provides actionable Marathi guidance for missing m
     new Error('Could not find the function public.delete_cloud_backup_manifest'),
     'fallback'
   );
-  assert.match(msg, /20261222012000_manage_verified_backup_history\.sql/);
+  assert.match(msg, /20261223061000_manage_verified_backup_history\.sql/);
 
   const pinMsg = formatBackupActionError(
     new Error('A fresh Admin PIN verification is required before deleting a backup.'),
