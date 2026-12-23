@@ -22,6 +22,10 @@ export interface DashboardOverview {
   currencySymbol: string;
   month: DashboardTotals;
   lifetime: DashboardTotals;
+  monthRegular: DashboardTotals;
+  monthProgram: DashboardTotals;
+  lifetimeRegular: DashboardTotals;
+  lifetimeProgram: DashboardTotals;
   upcomingEvents: DashboardEventItem[];
 }
 
@@ -52,6 +56,13 @@ export function isSafeEventImageUrl(raw: unknown): raw is string {
   } catch {
     return false;
   }
+}
+
+function normalizeTotals(value: unknown): DashboardTotals {
+  const totals = value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+  return { income: toSafeNumber(totals.income), expense: toSafeNumber(totals.expense) };
 }
 
 function toSafeNumber(value: unknown): number {
@@ -122,6 +133,10 @@ export function normalizeDashboardOverview(raw: unknown): DashboardOverview | nu
       income: toSafeNumber(lifetimeObj.income),
       expense: toSafeNumber(lifetimeObj.expense),
     },
+    monthRegular: normalizeTotals(record.monthRegular),
+    monthProgram: normalizeTotals(record.monthProgram),
+    lifetimeRegular: normalizeTotals(record.lifetimeRegular),
+    lifetimeProgram: normalizeTotals(record.lifetimeProgram),
     upcomingEvents,
   };
 }

@@ -26,12 +26,20 @@ describe('Dashboard overview and role-based access', () => {
         currencySymbol: '₹',
         month: { income: 12000, expense: 4500 },
         lifetime: { income: 50000, expense: 18000 },
+        monthRegular: { income: 8000, expense: 2000 },
+        monthProgram: { income: 4000, expense: 2500 },
+        lifetimeRegular: { income: 30000, expense: 10000 },
+        lifetimeProgram: { income: 20000, expense: 8000 },
         upcomingEvents: [],
       });
       assert.ok(normalized);
       assert.equal(normalized.role, role);
       assert.equal(calculateDashboardBalance(normalized.month), 7500);
       assert.equal(calculateDashboardBalance(normalized.lifetime), 32000);
+      assert.equal(calculateDashboardBalance(normalized.monthRegular), 6000);
+      assert.equal(calculateDashboardBalance(normalized.monthProgram), 1500);
+      assert.equal(calculateDashboardBalance(normalized.lifetimeRegular), 20000);
+      assert.equal(calculateDashboardBalance(normalized.lifetimeProgram), 12000);
     }
 
     assert.equal(getDashboardRoleLabel('admin'), 'Admin');
@@ -54,6 +62,10 @@ describe('Dashboard overview and role-based access', () => {
       currencySymbol: '₹',
       month: { income: '1000', expense: '250.5' },
       lifetime: { income: 5000, expense: null },
+      monthRegular: { income: 600, expense: 100 },
+      monthProgram: { income: 400, expense: 150 },
+      lifetimeRegular: { income: 3000, expense: 1000 },
+      lifetimeProgram: { income: 2000, expense: 500 },
       transactions: [{ id: 'tx-secret', payer: 'Private Donor', amount: 1000 }],
       upcomingEvents: [
         {
@@ -88,6 +100,10 @@ describe('Dashboard overview and role-based access', () => {
     assert.equal(normalized.month.expense, 250.5);
     assert.equal(calculateDashboardBalance(normalized.month), 749.5);
     assert.equal(normalized.lifetime.expense, 0);
+    assert.equal(normalized.monthRegular.income, 600);
+    assert.equal(normalized.monthProgram.expense, 150);
+    assert.equal(normalized.lifetimeRegular.expense, 1000);
+    assert.equal(normalized.lifetimeProgram.income, 2000);
     assert.equal(normalized.upcomingEvents.length, 2);
     assert.equal(normalized.upcomingEvents[0].imageUrl, 'https://example.com/hanuman.jpg');
     assert.equal(normalized.upcomingEvents[0].abstract, 'भक्तिमय सुंदरकांड पाठ, भजन आणि महाप्रसादाचे आयोजन.');
