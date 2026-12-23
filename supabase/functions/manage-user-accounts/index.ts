@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Invalid request body." }, 400);
   }
 
-  const payload = rawPayload as { action?: unknown; targetUserId?: unknown; reason?: unknown };
+  const payload = rawPayload as { action?: unknown; targetUserId?: unknown; reason?: unknown; role?: unknown };
   const action = typeof payload.action === "string" ? payload.action : "";
 
   try {
@@ -183,6 +183,45 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+
+    // A verified signup submits its approval request here. This path is intentionally
+    // available to an authenticated new user before they have a Mandal membership.
+    if (action === "request_registration_approval") {
+      const { count: mandalCount, error: mandalCountError } = await admin
+        .from("mandals").select("id", { count: "exact", head: true });
+      if (mandalCountError || mandalCount !== 1) {
+        console.error("[manage-user-accounts] registration Mandal lookup failed.", mandalCountError?.message);
+        return json({ error: "Mandal registration is not available. Please contact the administrator." }, 409);
+      }
+      const { data: mandal, error: mandalError } = await admin.from("mandals").select("id").limit(1).single();
+      if (mandalError || !mandal) return json({ error: "Could not locate the Mandal." }, 500);
+      const { data: existingMembership, error: existingMembershipError } = await admin
+        .from("mandal_members").select("role,is_active")
+        .eq("mandal_id", mandal.id).eq("user_id", actorId).maybeSingle();
+      if (existingMembershipError) return json({ error: "Could not verify existing Mandal access." }, 500);
+      if (existingMembership?.is_active && ["admin", "sub_admin", "member"].includes(existingMembership.role)) {
+        return json({ success: true, status: "already_assigned" });
+      }
+      const fullName = typeof authData.user.user_metadata?.full_name === "string"
+        ? authData.user.user_metadata.full_name.trim().slice(0, 160) : "";
+      const email = (authData.user.email ?? "").trim().toLowerCase();
+      const { data: existingRequest, error: requestLookupError } = await admin
+        .from("registration_approval_requests").select("id,status")
+        .eq("user_id", actorId).maybeSingle();
+      if (requestLookupError) return json({ error: "Could not check the existing approval request." }, 500);
+      if (existingRequest?.status === "APPROVED") return json({ success: true, status: "approved" });
+      const requestWrite = await admin.from("registration_approval_requests").upsert({
+        mandal_id: mandal.id, user_id: actorId, full_name: fullName, email,
+        status: "PENDING", requested_at: new Date().toISOString(),
+        reviewed_at: null, reviewed_by: null, assigned_role: null, rejection_reason: null,
+      }, { onConflict: "user_id" });
+      if (requestWrite.error) {
+        console.error("[manage-user-accounts] registration approval request insert failed.", requestWrite.error.message);
+        return json({ error: "Could not submit the approval request." }, 500);
+      }
+      return json({ success: true, status: "pending" });
+    }
+
     const { data: actorMemberships, error: actorError } = await admin
       .from("mandal_members")
       .select("mandal_id, role")
@@ -211,6 +250,70 @@ Deno.serve(async (req: Request) => {
     }
     if (mandalCount !== 1) {
       return json({ error: "Global account listing is enabled only for this single-Mandal deployment." }, 403);
+    }
+
+
+    if (action === "list_registration_requests") {
+      const { data: requests, error: requestsError } = await admin
+        .from("registration_approval_requests")
+        .select("id,user_id,full_name,email,status,requested_at")
+        .eq("mandal_id", mandalId).eq("status", "PENDING")
+        .order("requested_at", { ascending: true });
+      if (requestsError) {
+        console.error("[manage-user-accounts] approval request list failed.", requestsError.message);
+        return json({ error: "Could not load pending registration requests." }, 500);
+      }
+      return json({ requests: requests ?? [] });
+    }
+
+    if (action === "decide_registration_request") {
+      const targetUserId = typeof payload.targetUserId === "string" ? payload.targetUserId.trim() : "";
+      const role = typeof payload.role === "string" ? payload.role : "";
+      const decision = typeof payload.reason === "string" ? payload.reason : "";
+      if (!targetUserId || !UUID_REGEX.test(targetUserId) || targetUserId.toLowerCase() === normalizedActorId) {
+        return json({ error: "A valid different target user is required." }, 400);
+      }
+      if (decision === "approve" && !["member", "sub_admin", "admin"].includes(role)) {
+        return json({ error: "Choose a valid designation before approval." }, 400);
+      }
+      if (decision !== "approve" && decision !== "reject") return json({ error: "Invalid approval decision." }, 400);
+      const { data: request, error: requestError } = await admin.from("registration_approval_requests")
+        .select("id,mandal_id,user_id,status").eq("mandal_id", mandalId)
+        .eq("user_id", targetUserId).eq("status", "PENDING").maybeSingle();
+      if (requestError || !request) return json({ error: "Pending registration request not found." }, 404);
+      if (decision === "approve") {
+        const { data: authTarget, error: authTargetError } = await admin.auth.admin.getUserById(targetUserId);
+        if (authTargetError || !authTarget?.user?.email_confirmed_at) {
+          return json({ error: "The user's email must be verified before approval." }, 409);
+        }
+        const { error: membershipWriteError } = await admin.from("mandal_members").upsert({
+          mandal_id: mandalId, user_id: targetUserId, role, is_active: true,
+          deactivated_at: null, deactivated_by: null, deactivation_reason: null,
+        }, { onConflict: "mandal_id,user_id" });
+        if (membershipWriteError) {
+          console.error("[manage-user-accounts] approved membership write failed.", membershipWriteError.message);
+          return json({ error: "Could not activate the approved designation." }, 500);
+        }
+      }
+      const { error: decisionError } = await admin.from("registration_approval_requests").update({
+        status: decision === "approve" ? "APPROVED" : "REJECTED",
+        reviewed_at: new Date().toISOString(), reviewed_by: actorId,
+        assigned_role: decision === "approve" ? role : null,
+        rejection_reason: decision === "reject" ? "Rejected by Mandal administrator" : null,
+      }).eq("id", request.id).eq("status", "PENDING");
+      if (decisionError) {
+        console.error("[manage-user-accounts] approval decision update failed.", decisionError.message);
+        return json({ error: "The decision could not be saved. Please refresh and verify account status." }, 500);
+      }
+      const { error: auditError } = await admin.from("admin_audit_log").insert({
+        mandal_id: mandalId, actor_user_id: actorId, target_user_id: targetUserId,
+        actor_email: authData.user.email ?? null,
+        target_email: (await admin.auth.admin.getUserById(targetUserId)).data?.user?.email ?? null,
+        action: decision === "approve" ? "USER_REGISTRATION_APPROVED" : "USER_REGISTRATION_REJECTED",
+        details: { assigned_role: decision === "approve" ? role : null },
+      });
+      if (auditError) console.error("[manage-user-accounts] registration decision audit failed.", auditError.message);
+      return json({ success: true, status: decision === "approve" ? "APPROVED" : "REJECTED", auditWarning: !!auditError });
     }
 
     if (action === "list") {
