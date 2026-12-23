@@ -202,11 +202,25 @@ Deno.serve(async (req: Request) => {
           }
         }
       }
+      const { data: priorApproval, error: priorApprovalError } = await admin
+        .from("registration_approval_requests")
+        .select("mandal_id,status,rejection_reason")
+        .eq("user_id", actorId)
+        .maybeSingle();
+      if (priorApprovalError) {
+        console.error("[manage-user-accounts] prior approval lookup failed.", priorApprovalError.message);
+        return json({ error: "Could not verify dashboard access." }, 500);
+      }
+      const approvedDashboardUser = !myMembership && !!priorApproval && (
+        priorApproval.status === "APPROVED" ||
+        (priorApproval.status === "WITHDRAWN" && priorApproval.rejection_reason === "Account designation changed to user")
+      );
+
       return json({
         hasMandal: (mandalCount ?? 0) > 0,
         role: myMembership ? normalizeRole(myMembership.role) : "user",
-        isActive: !!myMembership?.is_active,
-        mandalId: myMembership?.mandal_id ?? null,
+        isActive: !!myMembership?.is_active || approvedDashboardUser,
+        mandalId: myMembership?.mandal_id ?? (approvedDashboardUser ? priorApproval.mandal_id : null),
       });
     }
 
