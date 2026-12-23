@@ -37,6 +37,7 @@ export interface Program {
   date: string; // ISO date
   description?: string;
   status: 'PLANNED' | 'ONGOING' | 'COMPLETED';
+  imageUrl?: string;
 }
 
 export interface Summary {
