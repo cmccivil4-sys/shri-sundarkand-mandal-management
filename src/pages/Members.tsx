@@ -1,13 +1,48 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Users, Mail, Copy, Ban } from 'lucide-react';
+import { Users, Mail, Copy, Check, Ban, RefreshCw, AlertTriangle } from 'lucide-react';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
-import { createCloudInvitation, listCloudInvitations, revokeCloudInvitation, type CloudInvitation } from '../services/cloudInvitationService';
+import {
+  createCloudInvitation,
+  listCloudInvitations,
+  revokeCloudInvitation,
+  type CloudInvitation,
+} from '../services/cloudInvitationService';
 import { usePinVerification } from '../contexts/PinVerificationContext';
 import { UserAccountsPanel } from '../components/UserAccountsPanel';
 import { CollapsibleSection } from '../components/common/CollapsibleSection';
+import {
+  getInvitationStatusBadgeClass,
+  getInvitationStatusLabel,
+  INVITATION_VALIDITY_DAYS,
+  validateInvitationEmail,
+} from '../utils/invitations';
 
 type MembersSectionKey = 'accounts' | 'invite';
+type InviteNotice = { type: 'ok' | 'err' | 'warn'; text: string };
+
+async function copyTextToClipboard(text: string): Promise<void> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      // Fall through to execCommand fallback for restricted iframes/WebViews.
+    }
+  }
+  const el = document.createElement('textarea');
+  el.value = text;
+  el.setAttribute('readonly', '');
+  el.style.position = 'fixed';
+  el.style.opacity = '0';
+  document.body.appendChild(el);
+  el.select();
+  const ok = document.execCommand('copy');
+  document.body.removeChild(el);
+  if (!ok) {
+    throw new Error('Clipboard copy failed');
+  }
+}
 
 const Members: React.FC = () => {
   const location = useLocation();
@@ -16,9 +51,16 @@ const Members: React.FC = () => {
   const [isSubAdmin, setIsSubAdmin] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteBusy, setInviteBusy] = useState(false);
-  const [inviteMessage, setInviteMessage] = useState('');
+  const [inviteNotice, setInviteNotice] = useState<InviteNotice | null>(null);
   const [inviteLink, setInviteLink] = useState('');
+  const [inviteCreatedForEmail, setInviteCreatedForEmail] = useState('');
+  const [inviteIsLocalOrigin, setInviteIsLocalOrigin] = useState(false);
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const [copyError, setCopyError] = useState('');
   const [invitations, setInvitations] = useState<CloudInvitation[]>([]);
+  const [invitationsLoading, setInvitationsLoading] = useState(false);
+  const [invitationsError, setInvitationsError] = useState('');
+  const [revokingId, setRevokingId] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<MembersSectionKey | null>('accounts');
   const { requirePin } = usePinVerification();
 
@@ -26,18 +68,44 @@ const Members: React.FC = () => {
     setActiveSection((prev) => (prev === section ? null : section));
   };
 
+  const refreshInvitations = useCallback(async () => {
+    setInvitationsLoading(true);
+    setInvitationsError('');
+    try {
+      const rows = await listCloudInvitations();
+      setInvitations(rows);
+    } catch (error) {
+      setInvitationsError(
+        error instanceof Error ? error.message : 'आमंत्रण यादी लोड करता आली नाही.'
+      );
+    } finally {
+      setInvitationsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     setLoading(true);
     getActiveMandalContext()
       .then(async (context) => {
         if (!active) return;
-        setIsAdmin(context.role === 'admin');
+        const admin = context.role === 'admin';
+        setIsAdmin(admin);
         setIsSubAdmin(context.role === 'sub_admin');
-        if (context.role === 'admin') {
-          const rows = await listCloudInvitations();
-          if (active) {
-            setInvitations(rows);
+        if (admin) {
+          setInvitationsLoading(true);
+          setInvitationsError('');
+          try {
+            const rows = await listCloudInvitations();
+            if (active) setInvitations(rows);
+          } catch (error) {
+            if (active) {
+              setInvitationsError(
+                error instanceof Error ? error.message : 'आमंत्रण यादी लोड करता आली नाही.'
+              );
+            }
+          } finally {
+            if (active) setInvitationsLoading(false);
           }
         }
       })
@@ -72,33 +140,75 @@ const Members: React.FC = () => {
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inviteBusy) return;
+
+    const validationError = validateInvitationEmail(inviteEmail);
+    if (validationError) {
+      setInviteNotice({ type: 'err', text: validationError });
+      return;
+    }
+
     const pinOk = await requirePin({ actionLabel: 'नवीन सदस्य आमंत्रण तयार करा' });
     if (!pinOk) return;
+
     setInviteBusy(true);
-    setInviteMessage('');
+    setInviteNotice(null);
     setInviteLink('');
+    setInviteCreatedForEmail('');
+    setInviteIsLocalOrigin(false);
+    setInviteCopied(false);
+    setCopyError('');
+
     try {
       const result = await createCloudInvitation(inviteEmail);
       setInviteLink(result.url);
+      setInviteCreatedForEmail(result.email);
+      setInviteIsLocalOrigin(result.isLocalOrigin);
       setInviteEmail('');
-      setInviteMessage('आमंत्रण तयार झाले. खालील लिंक संबंधित ईमेल पत्त्यावर सुरक्षितपणे पाठवा. लिंक ७ दिवस वैध आहे.');
-      setInvitations(await listCloudInvitations());
+      setInviteNotice({
+        type: 'ok',
+        text: `आमंत्रण तयार झाले. खालील लिंक ${result.email} वर सुरक्षितपणे पाठवा. लिंक ${INVITATION_VALIDITY_DAYS} दिवस वैध आहे.`,
+      });
+      await refreshInvitations();
     } catch (error) {
-      setInviteMessage(error instanceof Error ? error.message : 'आमंत्रण तयार करता आले नाही.');
+      setInviteNotice({
+        type: 'err',
+        text: error instanceof Error ? error.message : 'आमंत्रण तयार करता आले नाही.',
+      });
     } finally {
       setInviteBusy(false);
     }
   };
 
+  const handleCopyInviteLink = async () => {
+    if (!inviteLink) return;
+    setCopyError('');
+    try {
+      await copyTextToClipboard(inviteLink);
+      setInviteCopied(true);
+      window.setTimeout(() => setInviteCopied(false), 2000);
+    } catch {
+      setCopyError('लिंक कॉपी करता आली नाही. कृपया वरील बॉक्समधील लिंक मॅन्युअली कॉपी करा.');
+    }
+  };
+
   const handleRevokeInvite = async (id: string) => {
+    if (revokingId) return;
     const pinOk = await requirePin({ actionLabel: 'सदस्य आमंत्रण रद्द करा' });
     if (!pinOk) return;
+    setRevokingId(id);
+    setInviteNotice(null);
     try {
       await revokeCloudInvitation(id);
-      setInvitations(await listCloudInvitations());
-      setInviteMessage('आमंत्रण रद्द केले.');
+      setInviteNotice({ type: 'ok', text: 'आमंत्रण रद्द केले.' });
+      await refreshInvitations();
     } catch (error) {
-      setInviteMessage(error instanceof Error ? error.message : 'आमंत्रण रद्द करता आले नाही.');
+      setInviteNotice({
+        type: 'err',
+        text: error instanceof Error ? error.message : 'आमंत्रण रद्द करता आले नाही.',
+      });
+    } finally {
+      setRevokingId(null);
     }
   };
 
@@ -137,83 +247,190 @@ const Members: React.FC = () => {
           onToggle={() => toggleSection('invite')}
         >
           <div className="space-y-4">
-            <form onSubmit={handleInvite} className="flex flex-col sm:flex-row gap-2">
+            <form noValidate onSubmit={handleInvite} className="flex flex-col sm:flex-row gap-2">
               <input
                 type="email"
-                required
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
                 placeholder="सदस्याचा ईमेल पत्ता"
-                className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm"
+                aria-label="सदस्याचा ईमेल पत्ता"
+                autoComplete="email"
+                className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gold"
               />
               <button
+                type="submit"
                 disabled={inviteBusy}
                 className="rounded-lg bg-forest px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 transition disabled:opacity-50"
               >
                 {inviteBusy ? 'तयार होत आहे…' : 'Invitation तयार करा'}
               </button>
             </form>
-            {inviteMessage && (
-              <p role="status" className="text-sm text-gray-700">
-                {inviteMessage}
-              </p>
+
+            {inviteNotice && (
+              <div
+                role={inviteNotice.type === 'err' ? 'alert' : 'status'}
+                className={`rounded-lg border px-3 py-2 text-sm break-words ${
+                  inviteNotice.type === 'err'
+                    ? 'border-red-200 bg-red-50 text-red-800'
+                    : inviteNotice.type === 'warn'
+                    ? 'border-amber-200 bg-amber-50 text-amber-900'
+                    : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                }`}
+              >
+                {inviteNotice.text}
+              </div>
             )}
+
             {inviteLink && (
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input readOnly value={inviteLink} className="min-w-0 flex-1 rounded border bg-gray-50 px-3 py-2 text-xs" />
+              <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-3">
+                {inviteCreatedForEmail && (
+                  <p className="text-xs font-medium text-emerald-900">
+                    आमंत्रित ईमेल: {inviteCreatedForEmail}
+                  </p>
+                )}
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    readOnly
+                    value={inviteLink}
+                    onFocus={(e) => e.currentTarget.select()}
+                    aria-label="तयार झालेली आमंत्रण लिंक"
+                    className="min-w-0 flex-1 rounded border bg-white px-3 py-2 text-xs text-gray-800"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCopyInviteLink}
+                    className="inline-flex items-center justify-center gap-2 rounded border border-emerald-300 bg-white px-3 py-2 text-sm font-medium text-emerald-900 hover:bg-emerald-50 transition"
+                  >
+                    {inviteCopied ? <Check className="h-4 w-4 text-emerald-700" /> : <Copy className="h-4 w-4" />}
+                    {inviteCopied ? 'कॉपी झाले' : 'लिंक कॉपी'}
+                  </button>
+                </div>
+                {copyError && (
+                  <p role="alert" className="text-xs text-red-700">
+                    {copyError}
+                  </p>
+                )}
+                {inviteIsLocalOrigin && (
+                  <p className="flex items-start gap-1.5 text-xs text-amber-800">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                    <span>
+                      ही लिंक स्थानिक (localhost) पत्त्यावर तयार झाली आहे. इतर सदस्यांना पाठवण्यासाठी ॲपच्या सार्वजनिक वेब आवृत्तीवरून लिंक तयार करा.
+                    </span>
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-gray-700">आमंत्रण इतिहास</h3>
                 <button
                   type="button"
-                  onClick={() => navigator.clipboard.writeText(inviteLink)}
-                  className="inline-flex items-center justify-center gap-2 rounded border px-3 py-2 text-sm hover:bg-gray-50"
+                  onClick={() => void refreshInvitations()}
+                  disabled={invitationsLoading}
+                  className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                 >
-                  <Copy className="h-4 w-4" />
-                  लिंक कॉपी
+                  <RefreshCw className={`h-3.5 w-3.5 ${invitationsLoading ? 'animate-spin' : ''}`} />
+                  रीफ्रेश
                 </button>
               </div>
-            )}
-            {invitations.length > 0 && (
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-sm">
-                  <thead>
-                    <tr className="border-b text-left text-gray-500">
-                      <th className="p-2">ईमेल</th>
-                      <th className="p-2">स्थिती</th>
-                      <th className="p-2">वैधता</th>
-                      <th className="p-2">क्रिया</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+
+              {invitationsError && (
+                <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 break-words">
+                  {invitationsError}
+                </div>
+              )}
+
+              {invitationsLoading && invitations.length === 0 ? (
+                <p className="text-sm text-gray-500 py-2">आमंत्रण यादी लोड होत आहे…</p>
+              ) : invitations.length === 0 ? (
+                !invitationsError && (
+                  <p className="text-sm text-gray-500 py-2">अद्याप कोणतेही आमंत्रण तयार केलेले नाही.</p>
+                )
+              ) : (
+                <>
+                  <div className="sm:hidden space-y-2.5">
                     {invitations.map((inv) => {
-                      const status = inv.used
-                        ? 'स्वीकारले'
-                        : inv.revoked_at
-                        ? 'रद्द'
-                        : new Date(inv.expires_at) <= new Date()
-                        ? 'कालबाह्य'
-                        : 'प्रलंबित';
+                      const status = getInvitationStatusLabel(inv);
                       return (
-                        <tr key={inv.id} className="border-b">
-                          <td className="p-2">{inv.email}</td>
-                          <td className="p-2">{status}</td>
-                          <td className="p-2">{new Date(inv.expires_at).toLocaleString('mr-IN')}</td>
-                          <td className="p-2">
+                        <div key={inv.id} className="rounded-lg border border-gray-200 bg-white p-3 space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="min-w-0 flex-1 text-sm font-medium text-gray-800 break-words">
+                              {inv.email}
+                            </p>
+                            <span
+                              className={`shrink-0 inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${getInvitationStatusBadgeClass(status)}`}
+                            >
+                              {status}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 text-xs text-gray-500">
+                            <span>वैधता: {new Date(inv.expires_at).toLocaleString('mr-IN')}</span>
                             {status === 'प्रलंबित' && (
                               <button
-                                onClick={() => handleRevokeInvite(inv.id)}
-                                className="inline-flex items-center gap-1 text-red-700"
+                                type="button"
+                                disabled={revokingId === inv.id}
+                                onClick={() => void handleRevokeInvite(inv.id)}
+                                className="inline-flex items-center gap-1 font-medium text-red-700 hover:text-red-900 disabled:opacity-50"
                               >
-                                <Ban className="h-4 w-4" />
-                                रद्द
+                                <Ban className="h-3.5 w-3.5" />
+                                {revokingId === inv.id ? 'रद्द होत आहे…' : 'रद्द'}
                               </button>
                             )}
-                          </td>
-                        </tr>
+                          </div>
+                        </div>
                       );
                     })}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                  </div>
+
+                  <div className="hidden sm:block overflow-x-auto">
+                    <table className="min-w-full text-sm">
+                      <thead>
+                        <tr className="border-b text-left text-gray-500">
+                          <th className="p-2">ईमेल</th>
+                          <th className="p-2">स्थिती</th>
+                          <th className="p-2">वैधता</th>
+                          <th className="p-2">क्रिया</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {invitations.map((inv) => {
+                          const status = getInvitationStatusLabel(inv);
+                          return (
+                            <tr key={inv.id} className="border-b">
+                              <td className="p-2 break-words">{inv.email}</td>
+                              <td className="p-2 whitespace-nowrap">
+                                <span
+                                  className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${getInvitationStatusBadgeClass(status)}`}
+                                >
+                                  {status}
+                                </span>
+                              </td>
+                              <td className="p-2 whitespace-nowrap">
+                                {new Date(inv.expires_at).toLocaleString('mr-IN')}
+                              </td>
+                              <td className="p-2 whitespace-nowrap">
+                                {status === 'प्रलंबित' && (
+                                  <button
+                                    type="button"
+                                    disabled={revokingId === inv.id}
+                                    onClick={() => void handleRevokeInvite(inv.id)}
+                                    className="inline-flex items-center gap-1 text-red-700 hover:text-red-900 disabled:opacity-50"
+                                  >
+                                    <Ban className="h-4 w-4" />
+                                    {revokingId === inv.id ? 'रद्द होत आहे…' : 'रद्द'}
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </CollapsibleSection>
       )}

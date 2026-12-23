@@ -16,6 +16,8 @@ import {
   type AccessStatusResponse,
 } from '../../utils/authAccessState';
 import { extractEdgeFunctionErrorMessage } from '../../utils/edgeFunctionError';
+import { sha256 } from '../../utils/hash';
+import { formatInvitationError } from '../../utils/invitations';
 import {
   AlertCircle,
   ArrowRight,
@@ -141,8 +143,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       if (inviteProcessing.current) return;
       inviteProcessing.current = true;
       try {
-        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inviteToken));
-        const tokenHash = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+        const tokenHash = await sha256(inviteToken);
         const { error: inviteError } = await supabase.rpc('accept_invitation', { p_token_hash: tokenHash });
         if (inviteError) throw inviteError;
         window.history.replaceState({}, document.title, window.location.pathname);
@@ -150,7 +151,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       } catch (inviteError) {
         setNotice({
           type: 'err',
-          text: inviteError instanceof Error ? inviteError.message : 'Invitation स्वीकारता आले नाही.',
+          text: formatInvitationError(inviteError, 'Invitation स्वीकारता आले नाही.'),
         });
       } finally {
         inviteProcessing.current = false;
