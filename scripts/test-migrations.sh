@@ -145,6 +145,7 @@ assert_migration_inventory() {
     20261223150000_restore_cancelled_transaction_delete_rpc.sql
     20261223160000_phase1_production_role_security_alignment.sql
     20261223161000_phase1_per_member_pin_and_cancel_verification.sql
+    20261223162000_phase1_consume_pin_proofs_once.sql
   )
 
   mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
