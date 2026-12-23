@@ -3,6 +3,27 @@
 -- Use is_current_user_account_manager() for Admin + Co-Admin management surfaces.
 BEGIN;
 
+-- Keep this predicate strict for operations reserved to the Main Admin.
+CREATE OR REPLACE FUNCTION public.is_current_admin(p_mandal uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+  SELECT CASE
+    WHEN auth.uid() IS NULL OR p_mandal IS NULL THEN false
+    ELSE EXISTS (
+      SELECT 1
+      FROM public.mandal_members
+      WHERE user_id = auth.uid()
+        AND mandal_id = p_mandal
+        AND role = 'admin'
+        AND is_active = true
+    )
+  END;
+$function$;
+
 -- Direct table reads must match the application role contract:
 -- Admin/Co-Admin: management data; Member/User: Dashboard aggregate RPC only.
 ALTER POLICY transactions_select ON public.transactions
