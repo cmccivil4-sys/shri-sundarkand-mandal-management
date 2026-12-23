@@ -139,6 +139,7 @@ assert_migration_inventory() {
     20261223063000_fix_member_invitations.sql
     20261223070000_add_program_abstract.sql
     20261223080000_fix_account_deletion_backup_creator_fk.sql
+    20261223081000_restore_main_admin_member_deletion.sql
   )
 
   mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
