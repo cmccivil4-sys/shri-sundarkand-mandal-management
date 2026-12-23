@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Modal } from './common/Modal';
+import { RegistrationApprovalPanel } from './RegistrationApprovalPanel';
 import { usePinVerification } from '../contexts/PinVerificationContext';
 import {
   CloudUserAccount,
@@ -230,6 +231,7 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
       id={embedded ? undefined : 'user-accounts'}
       className={embedded ? 'overflow-hidden' : 'rounded-xl border bg-white shadow-sm overflow-hidden'}
     >
+      <RegistrationApprovalPanel />
       <div className={`${embedded ? 'pb-4' : 'p-5'} border-b space-y-3`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           {!embedded ? (

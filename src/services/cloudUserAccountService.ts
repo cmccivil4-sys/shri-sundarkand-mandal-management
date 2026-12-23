@@ -88,3 +88,34 @@ export async function getCurrentUserAccountId(): Promise<string> {
   if (error || !data.user) throw error ?? new Error('Please sign in.');
   return data.user.id;
 }
+
+export type RegistrationApprovalRequest = {
+  id: string;
+  user_id: string;
+  full_name: string;
+  email: string;
+  status: 'PENDING';
+  requested_at: string;
+};
+
+export async function listRegistrationApprovalRequests(): Promise<RegistrationApprovalRequest[]> {
+  await accountManagerContext();
+  const data = await invokeManageUserAccounts<{ requests?: RegistrationApprovalRequest[] }>(
+    { action: 'list_registration_requests' },
+    'मंजुरीसाठी आलेल्या नोंदण्या लोड करता आल्या नाहीत.'
+  );
+  return data?.requests ?? [];
+}
+
+export async function decideRegistrationApproval(
+  userId: string,
+  decision: 'approve' | 'reject',
+  role?: Exclude<UserAccountRole, 'user'>
+): Promise<void> {
+  await accountManagerContext();
+  const data = await invokeManageUserAccounts<{ success?: boolean; error?: string }>(
+    { action: 'decide_registration_request', targetUserId: userId, reason: decision, ...(role ? { role } : {}) },
+    'नोंदणी मंजुरी प्रक्रिया पूर्ण करता आली नाही.'
+  );
+  if (!data?.success) throw new Error(data?.error || 'मंजुरीची पुष्टी मिळाली नाही.');
+}
