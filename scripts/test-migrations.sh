@@ -147,6 +147,7 @@ assert_migration_inventory() {
     20261223161000_phase1_per_member_pin_and_cancel_verification.sql
     20261223162000_phase1_consume_pin_proofs_once.sql
     20261223163000_phase1_restrict_internal_pin_helpers.sql
+    20261223170000_phase2_profiles_policy_hardening.sql
   )
 
   mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
