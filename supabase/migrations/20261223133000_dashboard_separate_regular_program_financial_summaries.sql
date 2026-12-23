@@ -62,20 +62,12 @@ BEGIN
     'currencySymbol', COALESCE(v_currency, '₹'),
     'month', jsonb_build_object(
       'income', COALESCE(SUM(t.amount) FILTER (
-        WHERE t.tx_type = 'INCOME' AND t.scope = 'REGULAR'
-          AND t.approval_status = 'APPROVED' AND NOT COALESCE(t.cancelled, false)
-          AND t.date >= v_month_start AND t.date < v_next_month_start
-      ), 0) + COALESCE(SUM(t.amount) FILTER (
-        WHERE t.tx_type = 'INCOME' AND t.scope = 'PROGRAM'
+        WHERE t.tx_type = 'INCOME'
           AND t.approval_status = 'APPROVED' AND NOT COALESCE(t.cancelled, false)
           AND t.date >= v_month_start AND t.date < v_next_month_start
       ), 0),
       'expense', COALESCE(SUM(t.amount) FILTER (
-        WHERE t.tx_type = 'EXPENSE' AND t.scope = 'REGULAR'
-          AND t.approval_status = 'APPROVED' AND NOT COALESCE(t.cancelled, false)
-          AND t.date >= v_month_start AND t.date < v_next_month_start
-      ), 0) + COALESCE(SUM(t.amount) FILTER (
-        WHERE t.tx_type = 'EXPENSE' AND t.scope = 'PROGRAM'
+        WHERE t.tx_type = 'EXPENSE'
           AND t.approval_status = 'APPROVED' AND NOT COALESCE(t.cancelled, false)
           AND t.date >= v_month_start AND t.date < v_next_month_start
       ), 0)
@@ -90,12 +82,12 @@ BEGIN
     ),
     'monthRegular', jsonb_build_object(
       'income', COALESCE(SUM(t.amount) FILTER (
-        WHERE t.tx_type = 'INCOME' AND t.scope = 'REGULAR'
+        WHERE t.tx_type = 'INCOME' AND COALESCE(t.scope, 'REGULAR') = 'REGULAR'
           AND t.approval_status = 'APPROVED' AND NOT COALESCE(t.cancelled, false)
           AND t.date >= v_month_start AND t.date < v_next_month_start
       ), 0),
       'expense', COALESCE(SUM(t.amount) FILTER (
-        WHERE t.tx_type = 'EXPENSE' AND t.scope = 'REGULAR'
+        WHERE t.tx_type = 'EXPENSE' AND COALESCE(t.scope, 'REGULAR') = 'REGULAR'
           AND t.approval_status = 'APPROVED' AND NOT COALESCE(t.cancelled, false)
           AND t.date >= v_month_start AND t.date < v_next_month_start
       ), 0)
@@ -114,11 +106,11 @@ BEGIN
     ),
     'lifetimeRegular', jsonb_build_object(
       'income', COALESCE(SUM(t.amount) FILTER (
-        WHERE t.tx_type = 'INCOME' AND t.scope = 'REGULAR'
+        WHERE t.tx_type = 'INCOME' AND COALESCE(t.scope, 'REGULAR') = 'REGULAR'
           AND t.approval_status = 'APPROVED' AND NOT COALESCE(t.cancelled, false)
       ), 0),
       'expense', COALESCE(SUM(t.amount) FILTER (
-        WHERE t.tx_type = 'EXPENSE' AND t.scope = 'REGULAR'
+        WHERE t.tx_type = 'EXPENSE' AND COALESCE(t.scope, 'REGULAR') = 'REGULAR'
           AND t.approval_status = 'APPROVED' AND NOT COALESCE(t.cancelled, false)
       ), 0)
     ),
