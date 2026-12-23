@@ -47,7 +47,7 @@ export async function uploadProgramImage(file: File): Promise<string> {
  if(!file.type.startsWith('image/')) throw new Error('कृपया JPG, PNG किंवा WEBP फोटो निवडा.');
  if(file.size>5*1024*1024) throw new Error('फोटोचा आकार 5 MB पेक्षा कमी असावा.');
  const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
- const path=\u0060\u007bmandalId\u007d/\u007bcrypto.randomUUID()\u007d.\u007bext\u007d\u0060;
+ const path=mandalId + '/' + crypto.randomUUID() + '.' + ext;
  const {error}=await db.storage.from('program-event-photos').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});
  if(error) throw error;
  const {data}=db.storage.from('program-event-photos').getPublicUrl(path);
