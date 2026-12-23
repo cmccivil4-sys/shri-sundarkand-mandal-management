@@ -329,11 +329,26 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         type: 'signup',
       });
       if (error || !data.session) throw error ?? new Error('अवैध किंवा कालबाह्य OTP. पुन्हा प्रयत्न करा.');
+      const { data: approvalData, error: approvalError } = await supabase.functions.invoke<{ success?: boolean; status?: string; error?: string }>(
+        'manage-user-accounts',
+        {
+          body: { action: 'request_registration_approval' },
+          headers: { Authorization: `Bearer ${data.session.access_token}` },
+        }
+      );
+      if (approvalError || approvalData?.error || !approvalData?.success) {
+        throw new Error(approvalData?.error || approvalError?.message || 'मंजुरी विनंती पाठवता आली नाही. कृपया पुन्हा प्रयत्न करा.');
+      }
       setOtp('');
       setMode('signin');
       setAuthView('login');
       setPassword('');
-      setMessage('ईमेल पडताळणी यशस्वी झाली. आता आपल्या ईमेल व पासवर्डने Sign in करा.', 'ok');
+      setMessage(
+        approvalData.status === 'approved'
+          ? 'ईमेल पडताळणी यशस्वी. आपले खाते आधीच मंजूर आहे.'
+          : 'ईमेल पडताळणी यशस्वी. Admin कडे मंजुरीची विनंती पाठवली आहे.',
+        'ok'
+      );
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'OTP पडताळणी अयशस्वी झाली.', 'err');
     } finally {
