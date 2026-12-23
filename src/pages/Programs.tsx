@@ -22,6 +22,7 @@ import { ExpenseForm } from '../components/expenses/ExpenseForm';
 import { ReceiptShareModal } from '../components/ledger/ReceiptShareModal';
 import {
   createCloudProgram,
+  uploadProgramImage,
   deleteCloudProgram,
   listCloudPrograms,
   updateCloudProgram,
@@ -126,6 +127,8 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
             <span>{meta.shortLabel}</span>
           </span>
         </div>
+
+        {program.imageUrl && <img src={program.imageUrl} alt={program.name} loading="lazy" className="max-h-48 w-full rounded-lg object-cover" />}
 
         {program.description && (
           <p className="body-copy text-stone-600 line-clamp-2">
@@ -264,7 +267,9 @@ const Programs: React.FC = () => {
     date: string;
     description: string;
     status: ProgramStatus;
-  }>({ name: '', date: '', description: '', status: 'PLANNED' });
+    imageUrl: string;
+  }>({ name: '', date: '', description: '', status: 'PLANNED', imageUrl: '' });
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [formError, setFormError] = useState('');
 
   // Delete confirm / blocked info modal state
@@ -293,7 +298,7 @@ const Programs: React.FC = () => {
       ]);
       setPrograms(programList);
       setTransactions(txList);
-      setIsAdmin(ctx.role === 'admin');
+      setIsAdmin(ctx.role === 'admin' || ctx.role === 'sub_admin');
       setSettings(cloudSettings);
     } catch (error) {
       setNotice({
@@ -345,7 +350,8 @@ const Programs: React.FC = () => {
 
   const openAddModal = () => {
     setEditingProgram(null);
-    setForm({ name: '', date: '', description: '', status: 'PLANNED' });
+    setForm({ name: '', date: '', description: '', status: 'PLANNED', imageUrl: '' });
+    setImageFile(null);
     setFormError('');
     setIsFormModalOpen(true);
   };
@@ -357,7 +363,9 @@ const Programs: React.FC = () => {
       date: program.date,
       description: program.description ?? '',
       status: program.status,
+      imageUrl: program.imageUrl ?? '',
     });
+    setImageFile(null);
     setFormError('');
     setIsFormModalOpen(true);
   };
@@ -432,11 +440,13 @@ const Programs: React.FC = () => {
       if (!pinOk) return;
 
       try {
+        const imageUrl = imageFile ? await uploadProgramImage(imageFile) : form.imageUrl;
         await updateCloudProgram(editingProgram.id, {
           name: form.name,
           date: isProgramCompleted(editingProgram.status) ? editingProgram.date : form.date,
           description: form.description,
           status: isProgramCompleted(editingProgram.status) ? 'COMPLETED' : form.status,
+          imageUrl,
         });
         setNotice({ type: 'ok', text: `"${form.name.trim()}" कार्यक्रम यशस्वीरीत्या अद्यतनित केला.` });
         setIsFormModalOpen(false);
@@ -453,11 +463,13 @@ const Programs: React.FC = () => {
 
     try {
       // New programs ALWAYS start in आगामी कार्यक्रम (PLANNED)
+      const imageUrl = imageFile ? await uploadProgramImage(imageFile) : undefined;
       await createCloudProgram({
         name: form.name,
         date: form.date,
         description: form.description,
         status: 'PLANNED',
+        imageUrl,
       });
       setNotice({
         type: 'ok',
@@ -877,6 +889,13 @@ const Programs: React.FC = () => {
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 placeholder="कार्यक्रमाबद्दल संक्षिप्त माहिती"
               />
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="program-photo" className="block text-sm font-medium text-stone-700">कार्यक्रमाचा फोटो (ऐच्छिक)</label>
+              <input id="program-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { const file=e.target.files?.[0] ?? null; if(file && (!file.type.startsWith('image/') || file.size>5*1024*1024)){ setFormError('फक्त JPG, PNG किंवा WEBP फोटो (कमाल 5 MB) निवडा.'); e.currentTarget.value=''; return; } setFormError(''); setImageFile(file); if(file) setForm(current=>({...current,imageUrl:URL.createObjectURL(file)})); }} className="block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm" />
+              <p className="text-xs text-stone-500">JPG / PNG / WEBP · कमाल 5 MB · Admin आणि Co-Admin अपलोड करू शकतात.</p>
+              {form.imageUrl && <div className="space-y-2"><img src={form.imageUrl} alt="कार्यक्रम फोटो Preview" className="max-h-52 w-full rounded-lg border border-gold-light object-cover" /><button type="button" onClick={() => { setImageFile(null); setForm(current=>({...current,imageUrl:''})); }} className="text-xs font-medium text-red-700">फोटो काढा</button></div>}
             </div>
 
             {editingProgram ? (
