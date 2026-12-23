@@ -7,7 +7,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $function$
   SELECT CASE
     WHEN auth.uid() IS NULL OR p_mandal_id IS NULL THEN false
     ELSE EXISTS (
@@ -18,7 +18,7 @@ AS $
         AND mm.role IN ('admin', 'sub_admin')
     )
   END;
-$;
+$function$;
 REVOKE ALL ON FUNCTION public.is_current_user_account_manager(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_current_user_account_manager(uuid) TO authenticated;
 
