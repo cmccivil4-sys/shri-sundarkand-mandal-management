@@ -11,8 +11,11 @@ import {
 } from '../../utils/passwordRecovery';
 import {
   resolvePostAuthGateState,
+  resolveSignupApprovalNotice,
+  shouldIgnoreSignupAuthEvent,
   type AccessStatusResponse,
 } from '../../utils/authAccessState';
+import { extractEdgeFunctionErrorMessage } from '../../utils/edgeFunctionError';
 import {
   AlertCircle,
   ArrowRight,
@@ -79,6 +82,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [notice, setNotice] = useState<AuthNotice>(null);
   const inviteProcessing = useRef(false);
   const recoveryOtpInFlightRef = useRef(false);
+  const signupOtpInFlightRef = useRef(false);
   const isPasswordRecoveryRef = useRef(isPasswordRecovery);
   const authFormRef = useRef<HTMLFormElement | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -195,7 +199,12 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       } else {
         setMandalInitialized(null);
         if (statusError) {
-          console.warn('[AuthGate] Could not verify access status via Edge Function.', statusError.message);
+          const readableError = await extractEdgeFunctionErrorMessage(
+            statusError,
+            statusData,
+            'खाते प्रवेश स्थिती तपासता आली नाही.'
+          );
+          console.warn('[AuthGate] Could not verify access status via Edge Function.', readableError);
         }
       }
     } catch {
@@ -232,6 +241,9 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       if (alive) setLoading(false);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (shouldIgnoreSignupAuthEvent(signupOtpInFlightRef.current)) {
+        return;
+      }
       setSession(nextSession);
       if (!nextSession || event === 'SIGNED_OUT') {
         clearRecoveryState();
@@ -322,6 +334,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       return;
     }
     setBusy(true); setMessage('');
+    signupOtpInFlightRef.current = true;
     try {
       const { data, error } = await supabase.auth.verifyOtp({
         email: trimmedEmail,
@@ -337,21 +350,36 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         }
       );
       if (approvalError || approvalData?.error || !approvalData?.success) {
-        throw new Error(approvalData?.error || approvalError?.message || 'मंजुरी विनंती पाठवता आली नाही. कृपया पुन्हा प्रयत्न करा.');
+        const readableError = await extractEdgeFunctionErrorMessage(
+          approvalError,
+          approvalData,
+          'मंजुरी विनंती पाठवता आली नाही. कृपया पुन्हा Sign in करून प्रयत्न करा.'
+        );
+        await supabase.auth.signOut().catch(() => undefined);
+        setSession(null);
+        setMembership(null);
+        setMandalInitialized(null);
+        clearAuthInputs();
+        setMode('signin');
+        setAuthView('login');
+        setMessage(readableError, 'err');
+        return;
       }
-      setOtp('');
+
+      // Sign out cleanly after registering the approval request so the user returns
+      // to the login screen with the pending-approval confirmation instead of flashing the gate.
+      await supabase.auth.signOut().catch(() => undefined);
+      setSession(null);
+      setMembership(null);
+      setMandalInitialized(null);
+      clearAuthInputs();
       setMode('signin');
       setAuthView('login');
-      setPassword('');
-      setMessage(
-        approvalData.status === 'approved'
-          ? 'ईमेल पडताळणी यशस्वी. आपले खाते आधीच मंजूर आहे.'
-          : 'ईमेल पडताळणी यशस्वी. Admin कडे मंजुरीची विनंती पाठवली आहे.',
-        'ok'
-      );
+      setMessage(resolveSignupApprovalNotice(approvalData.status), 'ok');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'OTP पडताळणी अयशस्वी झाली.', 'err');
     } finally {
+      signupOtpInFlightRef.current = false;
       setBusy(false);
     }
   };
@@ -467,9 +495,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       clearRecoveryState();
       setSession(null);
       setMembership(null);
-      setOtp('');
-      setNewPassword('');
-      setConfirmPassword('');
+      clearAuthInputs();
       setMode('signin');
       setAuthView('login');
       setMessage('');
@@ -853,6 +879,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
                   <button
                     type="button"
                     onClick={() => {
+                      clearAuthInputs();
                       setAuthView('forgot');
                       setMessage('');
                     }}
@@ -866,6 +893,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
                   <button
                     type="button"
                     onClick={() => {
+                      setOtp('');
                       setAuthView('verify-otp');
                       setMessage('');
                     }}
@@ -916,7 +944,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
                       } else {
                         setMode(mode === 'signin' ? 'signup' : 'signin');
                       }
-                      setShowPassword(false);
+                      clearAuthInputs();
                       setMessage('');
                     }}
                     className="font-medium text-[#6B4E3B] hover:text-maroon transition"

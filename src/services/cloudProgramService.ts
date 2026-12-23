@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { Program } from '../types/Transaction';
+import { validateProgramPhotoFile } from '../utils/programPhotos';
 import { validateProgramUpdateGuard } from '../utils/programs';
 type ProgramRow={id:string;name:string;date:string;description:string|null;status:Program['status'];image_url:string|null};
 const map=(r:ProgramRow):Program=>({id:r.id,name:r.name,date:r.date,description:r.description??undefined,status:r.status,imageUrl:r.image_url??undefined});
@@ -44,8 +45,8 @@ export async function deleteCloudProgram(id:string):Promise<void>{
 /** Upload a public event image. Storage RLS restricts writes to Admin/Co-Admin. */
 export async function uploadProgramImage(file: File): Promise<string> {
  const {db,mandalId}=await context();
- if(!file.type.startsWith('image/')) throw new Error('कृपया JPG, PNG किंवा WEBP फोटो निवडा.');
- if(file.size>5*1024*1024) throw new Error('फोटोचा आकार 5 MB पेक्षा कमी असावा.');
+ const validation=validateProgramPhotoFile(file);
+ if(!validation.valid) throw new Error(validation.error);
  const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
  const path=mandalId + '/' + crypto.randomUUID() + '.' + ext;
  const {error}=await db.storage.from('program-event-photos').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});

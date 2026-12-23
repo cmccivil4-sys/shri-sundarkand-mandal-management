@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -54,6 +54,10 @@ import {
   type ProgramFinancialSummary,
   type ProgramStatus,
 } from '../utils/programs';
+import {
+  formatProgramPhotoSize,
+  validateProgramPhotoFile,
+} from '../utils/programPhotos';
 
 const formatMoney = (value: number, symbol = '₹'): string =>
   `${symbol}${value.toLocaleString('mr-IN', { maximumFractionDigits: 2 })}`;
@@ -100,6 +104,12 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
   const isClosed = isProgramCompleted(program.status);
   const statusOptions = getAllowedProgramStatusOptions(program.status);
 
+  const [imageBroken, setImageBroken] = useState(false);
+
+  useEffect(() => {
+    setImageBroken(false);
+  }, [program.imageUrl]);
+
   return (
     <article
       className="flex flex-col justify-between rounded-xl border border-gold-light/80 bg-white p-4 shadow-sm transition hover:border-amber-400 hover:shadow-md"
@@ -128,7 +138,15 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
           </span>
         </div>
 
-        {program.imageUrl && <img src={program.imageUrl} alt={program.name} loading="lazy" className="max-h-48 w-full rounded-lg object-cover" />}
+        {program.imageUrl && !imageBroken && (
+          <img
+            src={program.imageUrl}
+            alt={program.name}
+            loading="lazy"
+            onError={() => setImageBroken(true)}
+            className="h-44 sm:h-48 w-full rounded-lg border border-gold-light/50 object-cover"
+          />
+        )}
 
         {program.description && (
           <p className="body-copy text-stone-600 line-clamp-2">
@@ -271,6 +289,23 @@ const Programs: React.FC = () => {
   }>({ name: '', date: '', description: '', status: 'PLANNED', imageUrl: '' });
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [formError, setFormError] = useState('');
+  const [isSavingForm, setIsSavingForm] = useState(false);
+  const [detailImageBroken, setDetailImageBroken] = useState(false);
+  const photoObjectUrlRef = useRef<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+
+  const revokePhotoObjectUrl = useCallback(() => {
+    if (photoObjectUrlRef.current) {
+      URL.revokeObjectURL(photoObjectUrlRef.current);
+      photoObjectUrlRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      revokePhotoObjectUrl();
+    };
+  }, [revokePhotoObjectUrl]);
 
   // Delete confirm / blocked info modal state
   const [pendingDeleteProgram, setPendingDeleteProgram] = useState<Program | null>(null);
@@ -349,6 +384,8 @@ const Programs: React.FC = () => {
   );
 
   const openAddModal = () => {
+    revokePhotoObjectUrl();
+    if (photoInputRef.current) photoInputRef.current.value = '';
     setEditingProgram(null);
     setForm({ name: '', date: '', description: '', status: 'PLANNED', imageUrl: '' });
     setImageFile(null);
@@ -357,6 +394,8 @@ const Programs: React.FC = () => {
   };
 
   const openEditModal = (program: Program) => {
+    revokePhotoObjectUrl();
+    if (photoInputRef.current) photoInputRef.current.value = '';
     setEditingProgram(program);
     setForm({
       name: program.name,
@@ -370,7 +409,17 @@ const Programs: React.FC = () => {
     setIsFormModalOpen(true);
   };
 
+  const closeFormModal = () => {
+    if (isSavingForm) return;
+    revokePhotoObjectUrl();
+    if (photoInputRef.current) photoInputRef.current.value = '';
+    setImageFile(null);
+    setFormError('');
+    setIsFormModalOpen(false);
+  };
+
   const openDetailModal = (program: Program) => {
+    setDetailImageBroken(false);
     setSelectedProgramId(program.id);
     setTxTab('ALL');
     setEntryMode('NONE');
@@ -439,6 +488,7 @@ const Programs: React.FC = () => {
       const pinOk = await requirePin({ actionLabel: 'कार्यक्रम माहिती अद्यतनित करा' });
       if (!pinOk) return;
 
+      setIsSavingForm(true);
       try {
         const imageUrl = imageFile ? await uploadProgramImage(imageFile) : form.imageUrl;
         await updateCloudProgram(editingProgram.id, {
@@ -448,12 +498,17 @@ const Programs: React.FC = () => {
           status: isProgramCompleted(editingProgram.status) ? 'COMPLETED' : form.status,
           imageUrl,
         });
+        revokePhotoObjectUrl();
+        if (photoInputRef.current) photoInputRef.current.value = '';
+        setImageFile(null);
         setNotice({ type: 'ok', text: `"${form.name.trim()}" कार्यक्रम यशस्वीरीत्या अद्यतनित केला.` });
         setIsFormModalOpen(false);
         setFormError('');
         await loadAll(true);
       } catch (error) {
         setFormError(error instanceof Error ? error.message : 'कार्यक्रम जतन करता आला नाही.');
+      } finally {
+        setIsSavingForm(false);
       }
       return;
     }
@@ -461,6 +516,7 @@ const Programs: React.FC = () => {
     const pinOk = await requirePin({ actionLabel: 'नवीन कार्यक्रम जोडा' });
     if (!pinOk) return;
 
+    setIsSavingForm(true);
     try {
       // New programs ALWAYS start in आगामी कार्यक्रम (PLANNED)
       const imageUrl = imageFile ? await uploadProgramImage(imageFile) : undefined;
@@ -471,6 +527,9 @@ const Programs: React.FC = () => {
         status: 'PLANNED',
         imageUrl,
       });
+      revokePhotoObjectUrl();
+      if (photoInputRef.current) photoInputRef.current.value = '';
+      setImageFile(null);
       setNotice({
         type: 'ok',
         text: `"${form.name.trim()}" हा कार्यक्रम "आगामी कार्यक्रम" विभागात जोडला गेला.`,
@@ -480,6 +539,8 @@ const Programs: React.FC = () => {
       await loadAll(true);
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'कार्यक्रम जतन करता आला नाही.');
+    } finally {
+      setIsSavingForm(false);
     }
   };
 
@@ -831,7 +892,7 @@ const Programs: React.FC = () => {
       {isAdmin && (
         <Modal
           isOpen={isFormModalOpen}
-          onClose={() => setIsFormModalOpen(false)}
+          onClose={closeFormModal}
           title={editingProgram ? 'कार्यक्रम संपादित करा' : 'नवीन कार्यक्रम जोडा'}
         >
           <form onSubmit={(e) => void handleFormSubmit(e)} className="space-y-4">
@@ -892,10 +953,73 @@ const Programs: React.FC = () => {
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="program-photo" className="block text-sm font-medium text-stone-700">कार्यक्रमाचा फोटो (ऐच्छिक)</label>
-              <input id="program-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { const file=e.target.files?.[0] ?? null; if(file && (!file.type.startsWith('image/') || file.size>5*1024*1024)){ setFormError('फक्त JPG, PNG किंवा WEBP फोटो (कमाल 5 MB) निवडा.'); e.currentTarget.value=''; return; } setFormError(''); setImageFile(file); if(file) setForm(current=>({...current,imageUrl:URL.createObjectURL(file)})); }} className="block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm" />
-              <p className="text-xs text-stone-500">JPG / PNG / WEBP · कमाल 5 MB · Admin आणि Co-Admin अपलोड करू शकतात.</p>
-              {form.imageUrl && <div className="space-y-2"><img src={form.imageUrl} alt="कार्यक्रम फोटो Preview" className="max-h-52 w-full rounded-lg border border-gold-light object-cover" /><button type="button" onClick={() => { setImageFile(null); setForm(current=>({...current,imageUrl:''})); }} className="text-xs font-medium text-red-700">फोटो काढा</button></div>}
+              <label htmlFor="program-photo" className="block text-sm font-medium text-stone-700">
+                कार्यक्रमाचा फोटो (ऐच्छिक)
+              </label>
+              <input
+                ref={photoInputRef}
+                id="program-photo"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={isSavingForm}
+                onChange={(e) => {
+                  const file = e.target.files?.[0] ?? null;
+                  if (!file) {
+                    revokePhotoObjectUrl();
+                    setImageFile(null);
+                    setForm((current) => ({
+                      ...current,
+                      imageUrl: editingProgram?.imageUrl ?? '',
+                    }));
+                    return;
+                  }
+                  const validation = validateProgramPhotoFile(file);
+                  if (!validation.valid) {
+                    setFormError(validation.error);
+                    e.currentTarget.value = '';
+                    return;
+                  }
+                  revokePhotoObjectUrl();
+                  const nextPreviewUrl = URL.createObjectURL(file);
+                  photoObjectUrlRef.current = nextPreviewUrl;
+                  setFormError('');
+                  setImageFile(file);
+                  setForm((current) => ({ ...current, imageUrl: nextPreviewUrl }));
+                }}
+                className="block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm disabled:opacity-50"
+              />
+              <p className="text-xs text-stone-500">
+                JPG / PNG / WEBP · कमाल 5 MB · Admin आणि Co-Admin अपलोड करू शकतात.
+              </p>
+              {form.imageUrl && (
+                <div className="space-y-2 rounded-lg border border-gold-light/80 bg-cream/40 p-2.5">
+                  <img
+                    src={form.imageUrl}
+                    alt="कार्यक्रम फोटो Preview"
+                    className="h-36 sm:h-40 w-full rounded-lg border border-gold-light bg-[#FAF3E0] object-cover"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-stone-600 truncate">
+                      {imageFile
+                        ? `${imageFile.name} (${formatProgramPhotoSize(imageFile.size)})`
+                        : 'सध्याचा जतन केलेला फोटो'}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isSavingForm}
+                      onClick={() => {
+                        revokePhotoObjectUrl();
+                        if (photoInputRef.current) photoInputRef.current.value = '';
+                        setImageFile(null);
+                        setForm((current) => ({ ...current, imageUrl: '' }));
+                      }}
+                      className="font-medium text-red-700 hover:underline disabled:opacity-50"
+                    >
+                      फोटो काढा
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {editingProgram ? (
@@ -947,16 +1071,22 @@ const Programs: React.FC = () => {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setIsFormModalOpen(false)}
-                className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100"
+                disabled={isSavingForm}
+                onClick={closeFormModal}
+                className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
               >
                 रद्द करा
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-maroon px-4 py-2 text-sm font-medium text-[#FFF9EC] hover:bg-[#5c1618]"
+                disabled={isSavingForm}
+                className="rounded-lg bg-maroon px-4 py-2 text-sm font-medium text-[#FFF9EC] hover:bg-[#5c1618] disabled:opacity-50"
               >
-                {editingProgram ? 'अपडेट करा' : 'कार्यक्रम जोडा'}
+                {isSavingForm
+                  ? 'जतन होत आहे…'
+                  : editingProgram
+                  ? 'अपडेट करा'
+                  : 'कार्यक्रम जोडा'}
               </button>
             </div>
           </form>
@@ -1047,6 +1177,18 @@ const Programs: React.FC = () => {
                 </div>
               )}
             </div>
+
+            {selectedProgram.imageUrl && !detailImageBroken && (
+              <div className="overflow-hidden rounded-xl border border-gold-light/70 bg-white">
+                <img
+                  src={selectedProgram.imageUrl}
+                  alt={selectedProgram.name}
+                  loading="lazy"
+                  onError={() => setDetailImageBroken(true)}
+                  className="max-h-64 w-full object-cover"
+                />
+              </div>
+            )}
 
             {selectedProgram.status === 'COMPLETED' && (
               <div className="flex items-start gap-2 rounded-lg border border-stone-300 bg-stone-50 px-3.5 py-2.5 text-xs text-stone-700">
