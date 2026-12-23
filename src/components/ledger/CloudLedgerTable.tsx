@@ -23,8 +23,6 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
   const [search,setSearch]=useState('');
   const [category,setCategory]=useState('');
   const [payment,setPayment]=useState('');
-  const [scope,setScope]=useState('');
-  const [programId,setProgramId]=useState('');
   const [sortField,setSortField]=useState<'date'|'amount'>('date');
   const [sortAsc,setSortAsc]=useState(false);
   const [editRow,setEditRow]=useState<LedgerRow|null>(null);
@@ -38,7 +36,7 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
     setLoading(true);setError('');
     try{
       const [tx,ps,ctx,s]=await Promise.all([listLedgerTransactions(),listCloudPrograms(),getActiveMandalContext(),getCloudSettings().catch(()=>CLOUD_DEFAULT_SETTINGS)]);
-      setRows(tx.filter(r=>r.tx_type===kind&&!r.cancelled));setPrograms(ps);setIsAdmin(ctx.role==='admin');setSettings(s);
+      setRows(tx.filter(r=>r.tx_type===kind&&r.scope==='REGULAR'&&!r.cancelled));setPrograms(ps);setIsAdmin(ctx.role==='admin');setSettings(s);
     }catch(e){setError(e instanceof Error?e.message:'व्यवहार नोंदी लोड करता आल्या नाहीत.');}
     finally{setLoading(false);}
   },[kind]);
@@ -47,11 +45,11 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
   const filtered=useMemo(()=>rows.filter(r=>{
     const q=search.toLocaleLowerCase();
     const text=[r.description,r.category,kind==='INCOME'?r.payer:r.vendor].filter(Boolean).join(' ').toLocaleLowerCase();
-    return (!q||text.includes(q))&&(!category||r.category===category)&&(!payment||r.payment_mode===payment)&&(!scope||r.scope===scope)&&(!programId||r.program_id===programId);
+    return (!q||text.includes(q))&&(!category||r.category===category)&&(!payment||r.payment_mode===payment);
   }).sort((a,b)=>{
     const c=sortField==='date'?a.date.localeCompare(b.date):Number(a.amount)-Number(b.amount);
     return sortAsc?c:-c;
-  }),[rows,search,category,payment,scope,programId,sortField,sortAsc,kind]);
+  }),[rows,search,category,payment,sortField,sortAsc,kind]);
 
   const performReview=async(row:LedgerRow,decision:'APPROVED'|'REJECTED')=>{
     const pinOk=await requirePin({actionLabel:decision==='APPROVED'?'प्रलंबित खर्च मंजूर करा':'प्रलंबित खर्च नामंजूर करा'});
@@ -75,12 +73,10 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
 
   return <div className="space-y-4">
     {error&&<p role="alert" className="rounded bg-red-50 border border-red-200 p-3 text-sm text-red-700">{error}</p>}
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
       <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="शोध..." className="border rounded-lg px-2.5 py-2 text-base sm:text-sm" />
       <select value={category} onChange={e=>setCategory(e.target.value)} className="border rounded-lg px-2.5 py-2 text-base sm:text-sm"><option value="">सर्व वर्ग</option>{[...new Set(rows.map(r=>r.category))].sort().map(c=><option key={c}>{c}</option>)}</select>
       <select value={payment} onChange={e=>setPayment(e.target.value)} className="border rounded-lg px-2.5 py-2 text-base sm:text-sm"><option value="">सर्व पेमेंट मोड</option><option value="CASH">CASH</option><option value="BANK">BANK</option><option value="UPI">UPI</option></select>
-      <select value={scope} onChange={e=>setScope(e.target.value)} className="border rounded-lg px-2.5 py-2 text-base sm:text-sm"><option value="">सर्व खाते प्रकार</option><option value="REGULAR">नियमित मंडळ</option><option value="PROGRAM">कार्यक्रम</option></select>
-      <select value={programId} onChange={e=>setProgramId(e.target.value)} className="border rounded-lg px-2.5 py-2 text-base sm:text-sm"><option value="">सर्व कार्यक्रम</option>{programs.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
     </div>
     {loading?<p className="body-copy text-gray-500">नोंदी लोड होत आहेत…</p>:<div className="overflow-x-auto rounded-lg border">
       <table className="min-w-full bg-white table-responsive-text">
