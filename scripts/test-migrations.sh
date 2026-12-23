@@ -142,6 +142,7 @@ assert_migration_inventory() {
     20261223081000_restore_main_admin_member_deletion.sql
     20261223082000_preserve_immutable_audit_user_ids.sql
     20261223133000_dashboard_separate_regular_program_financial_summaries.sql
+    20261223150000_restore_cancelled_transaction_delete_rpc.sql
   )
 
   mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)

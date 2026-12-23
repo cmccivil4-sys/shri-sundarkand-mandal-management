@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { downloadBlobFile } from './mobileDownload';
 
 export type ExcelCellValue = string | number | boolean | null | undefined;
 
@@ -199,12 +200,5 @@ export async function generateXlsxBlob(sheets: ExcelWorksheetInput[]): Promise<B
 
 export async function downloadXlsxWorkbook(sheets: ExcelWorksheetInput[], fileName: string): Promise<void> {
   const blob = await generateXlsxBlob(sheets);
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = fileName;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  await downloadBlobFile(blob, fileName);
 }

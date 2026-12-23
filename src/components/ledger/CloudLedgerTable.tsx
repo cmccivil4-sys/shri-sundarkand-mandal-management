@@ -36,7 +36,7 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
     setLoading(true);setError('');
     try{
       const [tx,ps,ctx,s]=await Promise.all([listLedgerTransactions(),listCloudPrograms(),getActiveMandalContext(),getCloudSettings().catch(()=>CLOUD_DEFAULT_SETTINGS)]);
-      setRows(tx.filter(r=>r.tx_type===kind&&r.scope==='REGULAR'&&!r.cancelled));setPrograms(ps);setIsAdmin(ctx.role==='admin');setSettings(s);
+      setRows(tx.filter(r=>r.tx_type===kind&&!r.cancelled));setPrograms(ps);setIsAdmin(ctx.role==='admin'||ctx.role==='sub_admin');setSettings(s);
     }catch(e){setError(e instanceof Error?e.message:'व्यवहार नोंदी लोड करता आल्या नाहीत.');}
     finally{setLoading(false);}
   },[kind]);
