@@ -25,6 +25,20 @@ ALTER POLICY profiles_update ON public.profiles
   USING (id = (SELECT auth.uid()))
   WITH CHECK (id = (SELECT auth.uid()));
 
+-- Avoid per-row re-evaluation of the caller identity in directory attribution checks.
+ALTER POLICY mandal_directory_members_insert ON public.mandal_directory_members
+  WITH CHECK (
+    public.is_current_user_account_manager(mandal_id)
+    AND (created_by IS NULL OR created_by = (SELECT auth.uid()))
+  );
+
+ALTER POLICY mandal_directory_members_update ON public.mandal_directory_members
+  USING (public.is_current_user_account_manager(mandal_id))
+  WITH CHECK (
+    public.is_current_user_account_manager(mandal_id)
+    AND (updated_by IS NULL OR updated_by = (SELECT auth.uid()))
+  );
+
 DO $phase2_profiles_check$
 DECLARE
   v_select_policy text;
