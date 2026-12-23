@@ -45,9 +45,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p production-backup
-          supabase db dump --remote="$SUPABASE_DB_URL" -f production-backup/roles.sql --role-only
-          supabase db dump --remote="$SUPABASE_DB_URL" --schema public -f production-backup/schema.sql
-          supabase db dump --remote="$SUPABASE_DB_URL" --schema public -f production-backup/data.sql --data-only --use-copy
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f production-backup/roles.sql --role-only
+          supabase db dump --db-url "$SUPABASE_DB_URL" --schema public -f production-backup/schema.sql
+          supabase db dump --db-url "$SUPABASE_DB_URL" --schema public -f production-backup/data.sql --data-only --use-copy
           test -s production-backup/roles.sql
           test -s production-backup/schema.sql
           test -f production-backup/data.sql
