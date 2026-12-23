@@ -60,7 +60,8 @@ describe('Dashboard overview and role-based access', () => {
           id: 'ev-1',
           name: 'हनुमान जयंती',
           date: '2027-04-20',
-          description: 'महाप्रसाद आणि सुंदरकांड पाठ',
+          description: 'कार्यक्रमाचे तपशील',
+          abstract: 'भक्तिमय सुंदरकांड पाठ, भजन आणि महाप्रसादाचे आयोजन.',
           imageUrl: 'https://example.com/hanuman.jpg',
           status: 'PLANNED',
           receiptNumber: 'R-999',
@@ -89,6 +90,7 @@ describe('Dashboard overview and role-based access', () => {
     assert.equal(normalized.lifetime.expense, 0);
     assert.equal(normalized.upcomingEvents.length, 2);
     assert.equal(normalized.upcomingEvents[0].imageUrl, 'https://example.com/hanuman.jpg');
+    assert.equal(normalized.upcomingEvents[0].abstract, 'भक्तिमय सुंदरकांड पाठ, भजन आणि महाप्रसादाचे आयोजन.');
     assert.equal('receiptNumber' in normalized.upcomingEvents[0], false);
     assert.equal(normalized.upcomingEvents[1].imageUrl, null);
     assert.equal(normalized.upcomingEvents[1].status, 'ONGOING');
