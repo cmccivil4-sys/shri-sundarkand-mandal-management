@@ -179,6 +179,26 @@ Deno.serve(async (req: Request) => {
       }
 
       const myMembership = myMemberships?.[0] ?? null;
+      // Safety net for accounts created before the approval queue was introduced:
+      // first verified login also creates the pending request if none exists.
+      if (!myMembership && (mandalCount ?? 0) === 1 && authData.user.email_confirmed_at) {
+        const { data: onlyMandal, error: onlyMandalError } = await admin.from("mandals").select("id").limit(1).single();
+        if (onlyMandalError || !onlyMandal) {
+          console.error("[manage-user-accounts] fallback registration Mandal lookup failed.", onlyMandalError?.message);
+        } else {
+          const fullName = typeof authData.user.user_metadata?.full_name === "string"
+            ? authData.user.user_metadata.full_name.trim().slice(0, 160) : "";
+          const { data: priorRequest, error: priorRequestError } = await admin
+            .from("registration_approval_requests").select("status").eq("user_id", actorId).maybeSingle();
+          if (!priorRequestError && priorRequest?.status !== "APPROVED") {
+            const { error: fallbackInsertError } = await admin.from("registration_approval_requests").upsert({
+              mandal_id: onlyMandal.id, user_id: actorId, full_name: fullName,
+              email: (authData.user.email ?? "").trim().toLowerCase(), status: "PENDING",
+            }, { onConflict: "user_id" });
+            if (fallbackInsertError) console.error("[manage-user-accounts] fallback approval request insert failed.", fallbackInsertError.message);
+          }
+        }
+      }
       return json({
         hasMandal: (mandalCount ?? 0) > 0,
         role: myMembership ? normalizeRole(myMembership.role) : "user",
