@@ -247,6 +247,12 @@ const Dashboard: React.FC = () => {
                     <p className="text-sm font-medium text-[#8A4B12]">
                       {formatDashboardEventDate(event.date)}
                     </p>
+                    {event.abstract && (
+                      <div className="mt-1 rounded-lg border border-[#E5C77E]/70 bg-[#FFF9EA] p-3">
+                        <p className="text-xs font-bold text-[#70430D]">कार्यक्रमाचा संक्षिप्त आढावा</p>
+                        <p className="mt-1 text-sm text-[#6B4E3B] leading-relaxed line-clamp-4 whitespace-pre-line">{event.abstract}</p>
+                      </div>
+                    )}
                     {event.description && (
                       <p className="text-sm text-[#6B4E3B] leading-relaxed line-clamp-3">
                         {event.description}
