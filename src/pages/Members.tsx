@@ -19,7 +19,7 @@ const Members: React.FC = () => {
   const [inviteMessage, setInviteMessage] = useState('');
   const [inviteLink, setInviteLink] = useState('');
   const [invitations, setInvitations] = useState<CloudInvitation[]>([]);
-  const [activeSection, setActiveSection] = useState<MembersSectionKey | null>(null);
+  const [activeSection, setActiveSection] = useState<MembersSectionKey | null>('accounts');
   const { requirePin } = usePinVerification();
 
   const toggleSection = (section: MembersSectionKey) => {
