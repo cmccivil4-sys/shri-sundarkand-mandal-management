@@ -27,6 +27,7 @@ test('supabase migrations have unique numeric/timestamp prefixes and preserve ap
     .sort();
 
   assert.ok(files.length >= 19);
+  assert.ok(files.includes('20261223062000_phase2_backend_atomicity_dashboard_role_hardening.sql'));
   assert.ok(files.includes('14_user_accounts_management.sql'));
   assert.ok(files.includes('15_user_accounts_service_role_permissions.sql'));
   assert.ok(files.includes('20261217030500_delete_cancelled_transactions.sql'));
