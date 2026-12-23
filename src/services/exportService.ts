@@ -1,5 +1,6 @@
 // src/services/exportService.ts
 import type { ExcelWorksheetInput } from '../utils/xlsxExport';
+import { downloadBlobFile } from '../utils/mobileDownload';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import notoFontUrl from '../assets/fonts/NotoSansDevanagari-Regular.ttf?url';
@@ -749,7 +750,7 @@ export async function exportMonthlyReportPdf(
   try {
     const doc = await buildMonthlyReportPdfDoc(selectedMonthKey, monthData, programs, { settingsOverride });
     const fileName = `Report_${selectedMonthKey}.pdf`;
-    doc.save(fileName);
+    await downloadBlobFile(doc.output('blob'), fileName);
     return { success: true, fileName, pageCount: doc.getNumberOfPages() };
   } catch (err: any) {
     console.error('Monthly PDF export failed:', err);
@@ -972,7 +973,7 @@ export async function exportConsolidatedReportPdf(): Promise<PdfExportResult> {
     const doc = await buildConsolidatedReportPdfDoc();
     const dateStr = new Date().toISOString().slice(0, 10);
     const fileName = `Consolidated_Report_${dateStr}.pdf`;
-    doc.save(fileName);
+    await downloadBlobFile(doc.output('blob'), fileName);
     return { success: true, fileName, pageCount: doc.getNumberOfPages() };
   } catch (err: any) {
     console.error('Consolidated PDF export failed:', err);
