@@ -5,6 +5,7 @@ export interface DashboardEventItem {
   name: string;
   date: string;
   description?: string | null;
+  abstract?: string | null;
   imageUrl?: string | null;
   status: 'PLANNED' | 'ONGOING';
 }
@@ -95,6 +96,7 @@ export function normalizeDashboardOverview(raw: unknown): DashboardOverview | nu
         name: typeof item.name === 'string' ? item.name : '',
         date: typeof item.date === 'string' ? item.date : '',
         description: typeof item.description === 'string' ? item.description : null,
+        abstract: typeof item.abstract === 'string' ? item.abstract : null,
         imageUrl: isSafeEventImageUrl(item.imageUrl) ? item.imageUrl.trim() : null,
         status,
       };
