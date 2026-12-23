@@ -1,5 +1,5 @@
 -- Phase 1 follow-up: internal PIN helpers must not be exposed as RPC endpoints.
--- They are invoked by SECURITY DEFINER RPCs and the trusted service-role Edge Function.
+-- They are invoked internally by protected RPCs and the trusted service-role Edge Function.
 BEGIN;
 
 REVOKE ALL ON FUNCTION public.enforce_recent_pin_before_delete() FROM PUBLIC, anon, authenticated;
