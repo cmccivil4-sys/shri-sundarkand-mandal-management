@@ -33,7 +33,6 @@ function resolveCorsState(req: Request): {
   headers: Record<string, string>;
   originHeaderPresent: boolean;
   originAllowed: boolean;
-  allowlistEmpty: boolean;
 } {
   const rawOrigin = req.headers.get("Origin")?.trim() ?? "";
   const originHeaderPresent = rawOrigin.length > 0;
@@ -46,13 +45,11 @@ function resolveCorsState(req: Request): {
   allowlist.add("capacitor://localhost");
   allowlist.add("https://localhost");
   allowlist.add("http://localhost");
-  const allowlistEmpty = allowlist.size === 0;
   const originAllowed = Boolean(normalizedOrigin && allowlist.has(normalizedOrigin));
 
   return {
     originHeaderPresent,
     originAllowed,
-    allowlistEmpty,
     headers: {
       ...(originAllowed ? { "Access-Control-Allow-Origin": normalizedOrigin, "Vary": "Origin" } : {}),
       "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-api-version",
@@ -96,13 +93,10 @@ function isUserBanned(bannedUntil: string | null | undefined, nowMs: number): bo
 }
 
 Deno.serve(async (req: Request) => {
-  const { headers: corsHeaders, originHeaderPresent, originAllowed, allowlistEmpty } = resolveCorsState(req);
+  const { headers: corsHeaders, originHeaderPresent, originAllowed } = resolveCorsState(req);
   const json = makeJsonResponder(corsHeaders);
 
   if (originHeaderPresent && !originAllowed) {
-    if (allowlistEmpty) {
-      console.error("[manage-user-accounts] ALLOWED_ORIGINS secret is unset or empty; rejecting browser origin.");
-    }
     return json({ error: "Origin not allowed." }, 403);
   }
 
@@ -293,6 +287,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const mandalId = actorMemberships[0].mandal_id;
+    const actorRole = actorMemberships[0].role;
     const { count: mandalCount, error: mandalCountError } = await admin
       .from("mandals")
       .select("id", { count: "exact", head: true });
@@ -329,43 +324,40 @@ Deno.serve(async (req: Request) => {
         return json({ error: "Choose a valid designation before approval." }, 400);
       }
       if (decision !== "approve" && decision !== "reject") return json({ error: "Invalid approval decision." }, 400);
+
       const { data: request, error: requestError } = await admin.from("registration_approval_requests")
-        .select("id,mandal_id,user_id,status").eq("mandal_id", mandalId)
+        .select("id,mandal_id,user_id,status,email").eq("mandal_id", mandalId)
         .eq("user_id", targetUserId).eq("status", "PENDING").maybeSingle();
       if (requestError || !request) return json({ error: "Pending registration request not found." }, 404);
+
+      let targetEmail = request.email ?? "";
       if (decision === "approve") {
         const { data: authTarget, error: authTargetError } = await admin.auth.admin.getUserById(targetUserId);
         if (authTargetError || !authTarget?.user?.email_confirmed_at) {
           return json({ error: "The user's email must be verified before approval." }, 409);
         }
-        const { error: membershipWriteError } = await admin.from("mandal_members").upsert({
-          mandal_id: mandalId, user_id: targetUserId, role, is_active: true,
-          deactivated_at: null, deactivated_by: null, deactivation_reason: null,
-        }, { onConflict: "mandal_id,user_id" });
-        if (membershipWriteError) {
-          console.error("[manage-user-accounts] approved membership write failed.", membershipWriteError.message);
-          return json({ error: "Could not activate the approved designation." }, 500);
+        targetEmail = authTarget.user.email ?? targetEmail;
+        if (actorMemberships[0].role === "sub_admin" && role !== "member") {
+          return json({ error: "Only the Admin can approve an Admin or Co-Admin designation." }, 403);
         }
       }
-      const { error: decisionError } = await admin.from("registration_approval_requests").update({
-        status: decision === "approve" ? "APPROVED" : "REJECTED",
-        reviewed_at: new Date().toISOString(), reviewed_by: actorId,
-        assigned_role: decision === "approve" ? role : null,
-        rejection_reason: decision === "reject" ? "Rejected by Mandal administrator" : null,
-      }).eq("id", request.id).eq("status", "PENDING");
-      if (decisionError) {
-        console.error("[manage-user-accounts] approval decision update failed.", decisionError.message);
-        return json({ error: "The decision could not be saved. Please refresh and verify account status." }, 500);
-      }
-      const { error: auditError } = await admin.from("admin_audit_log").insert({
-        mandal_id: mandalId, actor_user_id: actorId, target_user_id: targetUserId,
-        actor_email: authData.user.email ?? null,
-        target_email: (await admin.auth.admin.getUserById(targetUserId)).data?.user?.email ?? null,
-        action: decision === "approve" ? "USER_REGISTRATION_APPROVED" : "USER_REGISTRATION_REJECTED",
-        details: { assigned_role: decision === "approve" ? role : null },
+
+      const { data: decisionResult, error: decisionError } = await admin.rpc("decide_registration_request_atomic", {
+        p_mandal_id: mandalId,
+        p_actor_user_id: actorId,
+        p_target_user_id: targetUserId,
+        p_decision: decision,
+        p_role: decision === "approve" ? role : null,
+        p_actor_email: authData.user.email ?? null,
+        p_target_email: targetEmail,
       });
-      if (auditError) console.error("[manage-user-accounts] registration decision audit failed.", auditError.message);
-      return json({ success: true, status: decision === "approve" ? "APPROVED" : "REJECTED", auditWarning: !!auditError });
+      if (decisionError) {
+        console.error("[manage-user-accounts] atomic registration decision failed.", decisionError.message);
+        const message = decisionError.message ?? "";
+        const status = /Only the Admin|last active Admin|email must be verified|Pending registration request not found/i.test(message) ? 409 : 500;
+        return json({ error: message || "The registration decision could not be saved." }, status);
+      }
+      return json(decisionResult ?? { success: true, status: decision === "approve" ? "APPROVED" : "REJECTED" });
     }
 
     if (action === "list") {
@@ -391,22 +383,29 @@ Deno.serve(async (req: Request) => {
       const ids = users.map((user) => user.id);
       const profiles = new Map<string, string | null>();
       const memberships = new Map<string, { user_id: string; role: string; is_active: boolean }>();
+      const approvalRequests = new Map<string, { status: string; rejection_reason: string | null }>();
 
       // Chunk .in() lookups to stay safely within PostgREST URL length limits.
       for (const idChunk of chunkArray(ids, ID_CHUNK_SIZE)) {
-        const [profilesResult, membershipsResult] = await Promise.all([
+        const [profilesResult, membershipsResult, approvalResult] = await Promise.all([
           admin.from("profiles").select("id, full_name").in("id", idChunk),
           admin
             .from("mandal_members")
             .select("user_id, role, is_active")
             .eq("mandal_id", mandalId)
             .in("user_id", idChunk),
+          admin
+            .from("registration_approval_requests")
+            .select("user_id, status, rejection_reason")
+            .eq("mandal_id", mandalId)
+            .in("user_id", idChunk),
         ]);
 
-        if (profilesResult.error || membershipsResult.error) {
+        if (profilesResult.error || membershipsResult.error || approvalResult.error) {
           console.error("[manage-user-accounts] detail chunk query failed.", {
             profilesError: profilesResult.error?.message,
             membershipsError: membershipsResult.error?.message,
+            approvalError: approvalResult.error?.message,
           });
           return json({ error: "Could not load account details." }, 500);
         }
@@ -417,6 +416,9 @@ Deno.serve(async (req: Request) => {
         for (const row of (membershipsResult.data ?? []) as Array<{ user_id: string; role: string; is_active: boolean }>) {
           memberships.set(row.user_id, row);
         }
+        for (const row of (approvalResult.data ?? []) as Array<{ user_id: string; status: string; rejection_reason: string | null }>) {
+          approvalRequests.set(row.user_id, row);
+        }
       }
 
       const now = Date.now();
@@ -426,13 +428,16 @@ Deno.serve(async (req: Request) => {
         const metadataName = typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : "";
         const email = user.email ?? "";
         const banned = isUserBanned(user.banned_until, now);
+        const approval = approvalRequests.get(user.id);
+        const approvedDashboardUser = approval?.status === "APPROVED"
+          || (approval?.status === "WITHDRAWN" && approval.rejection_reason === "Account designation changed to user");
         return {
           user_id: user.id,
           full_name: profileName || metadataName || email.split("@")[0] || "नाव उपलब्ध नाही",
           email,
           created_at: user.created_at,
           role: membership ? normalizeRole(membership.role) : "user",
-          is_active: !banned && (membership?.is_active ?? true),
+          is_active: !banned && (membership ? membership.is_active : approvedDashboardUser),
           email_confirmed: !!user.email_confirmed_at,
         };
       });
@@ -465,6 +470,10 @@ Deno.serve(async (req: Request) => {
       if (targetMembershipError) {
         console.error("[manage-user-accounts] target membership check failed.", targetMembershipError.message);
         return json({ error: "Could not verify the target account." }, 500);
+      }
+
+      if (actorRole === "sub_admin" && ["admin", "sub_admin"].includes(targetMembership?.role ?? "")) {
+        return json({ error: "Only the Admin can remove an Admin or Co-Admin account." }, 403);
       }
 
       if (targetMembership?.role === "admin" && targetMembership.is_active) {

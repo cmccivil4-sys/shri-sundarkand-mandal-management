@@ -3,23 +3,42 @@ name: Validate Admin role management UI
 on:
   pull_request:
     branches:
-      - staging
+      - main
     paths:
       - 'src/pages/Members.tsx'
       - 'src/services/cloudMembershipService.ts'
+      - 'tests/**'
+      - 'package.json'
+      - 'bun.lock'
       - '.github/workflows/validate-admin-role-management.yml'
   push:
     branches:
-      - feature/admin-role-management-ui
+      - main
+    paths:
+      - 'src/pages/Members.tsx'
+      - 'src/services/cloudMembershipService.ts'
+      - 'tests/**'
+      - 'package.json'
+      - 'bun.lock'
+      - '.github/workflows/validate-admin-role-management.yml'
+
+permissions:
+  contents: read
 
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: npm install
+          node-version: '20'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - run: bun install --frozen-lockfile
+      - run: npx --yes tsc --noEmit --strict
       - run: npm run lint
-      - run: npm run build
+      - run: npm test
+      - run: bun run build

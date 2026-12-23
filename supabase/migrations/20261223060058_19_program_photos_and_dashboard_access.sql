@@ -78,7 +78,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path TO ''
+SET search_path = ''
 AS $function$
 DECLARE
   v_user_id uuid := auth.uid();

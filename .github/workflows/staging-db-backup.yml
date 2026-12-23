@@ -17,10 +17,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Supabase CLI
+      - name: Set up pinned Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.67.1
 
       - name: Verify staging connection and encryption secret
         shell: bash
@@ -31,10 +31,9 @@ jobs:
             exit 1
           fi
           case "$SUPABASE_DB_URL" in
-            *postgres.huxatfgikzdqptxpxbal:*@*.pooler.supabase.com:*)
-              ;;
+            *postgres.huxatfgikzdqptxpxbal:*@*.pooler.supabase.com:*) ;;
             *)
-              echo "::error::Use the Session pooler URI for staging project huxatfgikzdqptxpxbal (username postgres.huxatfgikzdqptxpxbal and a *.pooler.supabase.com host)."
+              echo "::error::Use the Session pooler URI for staging project huxatfgikzdqptxpxbal."
               exit 1
               ;;
           esac
@@ -54,7 +53,8 @@ jobs:
           test -f staging-backup/data.sql
           sha256sum staging-backup/*.sql > staging-backup/SHA256SUMS.txt
           tar -czf staging-backup.tar.gz staging-backup
-          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 --output staging-backup.tar.gz.gpg staging-backup.tar.gz
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
+            --symmetric --cipher-algo AES256 --output staging-backup.tar.gz.gpg staging-backup.tar.gz
           test -s staging-backup.tar.gz.gpg
           rm -rf staging-backup staging-backup.tar.gz
           ls -lh staging-backup.tar.gz.gpg

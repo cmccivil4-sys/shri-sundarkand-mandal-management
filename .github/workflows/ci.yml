@@ -52,7 +52,15 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Security audit (Bun)
-        run: bun audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Temporary, narrowly scoped exception: plist@3.1.1 is pulled in by
+          # @capacitor/cli as a dev/build tool. Upstream currently constrains
+          # plist to ^3.1.0; the advisory is fixed in plist >=5.0.1, which is
+          # outside that upstream range. Keep auditing every other advisory.
+          bun audit --ignore GHSA-rwwr-mcmf-whxp
+          echo "::warning::Known transitive dev-tool advisory GHSA-rwwr-mcmf-whxp remains in plist@3.1.1 until Capacitor CLI updates its dependency range."
 
       - name: Strict TypeScript check
         run: npx --yes tsc --noEmit --strict
