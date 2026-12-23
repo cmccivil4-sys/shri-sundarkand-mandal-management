@@ -2,8 +2,8 @@ import { supabase } from '../lib/supabase';
 import type { Program } from '../types/Transaction';
 import { validateProgramPhotoFile } from '../utils/programPhotos';
 import { validateProgramUpdateGuard } from '../utils/programs';
-type ProgramRow={id:string;name:string;date:string;description:string|null;status:Program['status'];image_url:string|null};
-const map=(r:ProgramRow):Program=>({id:r.id,name:r.name,date:r.date,description:r.description??undefined,status:r.status,imageUrl:r.image_url??undefined});
+type ProgramRow={id:string;name:string;date:string;description:string|null;abstract:string|null;status:Program['status'];image_url:string|null};
+const map=(r:ProgramRow):Program=>({id:r.id,name:r.name,date:r.date,description:r.description??undefined,abstract:r.abstract??undefined,status:r.status,imageUrl:r.image_url??undefined});
 async function context(){
  if(!supabase) throw new Error('Supabase configuration is missing.');
  const {data:u,error:ue}=await supabase.auth.getUser(); if(ue||!u.user) throw new Error('Please sign in.');
@@ -16,7 +16,7 @@ export async function listCloudPrograms():Promise<Program[]>{
 }
 export async function createCloudProgram(input:Omit<Program,'id'>):Promise<Program>{
  const {db,mandalId,userId}=await context();
- const {data,error}=await db.from('programs').insert({mandal_id:mandalId,name:input.name.trim(),date:input.date,description:input.description?.trim()||null,status:input.status,image_url:input.imageUrl||null,created_by:userId})
+ const {data,error}=await db.from('programs').insert({mandal_id:mandalId,name:input.name.trim(),date:input.date,description:input.description?.trim()||null,abstract:input.abstract?.trim()||null,status:input.status,image_url:input.imageUrl||null,created_by:userId})
  .select('*').single(); if(error) throw error; return map(data as ProgramRow);
 }
 export async function updateCloudProgram(id:string,input:Partial<Omit<Program,'id'>>):Promise<Program>{
@@ -32,6 +32,7 @@ export async function updateCloudProgram(id:string,input:Partial<Omit<Program,'i
  if(input.name!==undefined) patch.name=input.name.trim();
  if(input.date!==undefined) patch.date=input.date;
  if(input.description!==undefined) patch.description=input.description.trim()||null;
+ if(input.abstract!==undefined) patch.abstract=input.abstract.trim()||null;
  if(input.status!==undefined) patch.status=input.status;
  if(input.imageUrl!==undefined) patch.image_url=input.imageUrl||null;
  const {data,error}=await db.from('programs').update(patch).eq('id',id).select('*').single();

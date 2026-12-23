@@ -137,6 +137,7 @@ assert_migration_inventory() {
     20261223061000_manage_verified_backup_history.sql
     20261223062000_phase2_backend_atomicity_dashboard_role_hardening.sql
     20261223063000_fix_member_invitations.sql
+    20261223070000_add_program_abstract.sql
   )
 
   mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
