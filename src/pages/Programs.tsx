@@ -290,6 +290,7 @@ const Programs: React.FC = () => {
     name: string;
     date: string;
     description: string;
+    abstract: string;
     status: ProgramStatus;
     imageUrl: string;
   }>({ name: '', date: '', description: '', abstract: '', status: 'PLANNED', imageUrl: '' });
