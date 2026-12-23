@@ -15,7 +15,7 @@ describe('manage-user-accounts Edge Function safeguards', () => {
     assert.equal(edgeFnSource.includes('"Access-Control-Allow-Origin": "*"'), false);
     assert.ok(edgeFnSource.includes('Deno.env.get("ALLOWED_ORIGINS")'));
     assert.ok(edgeFnSource.includes('x-supabase-api-version'));
-    assert.ok(edgeFnSource.includes('ALLOWED_ORIGINS secret is unset or empty'));
+    assert.ok(edgeFnSource.includes('originHeaderPresent && !originAllowed'));
   });
 
   it('validates Bearer tokens strictly, rejects non-object JSON bodies, and guards .limit(2) membership lookup', () => {
