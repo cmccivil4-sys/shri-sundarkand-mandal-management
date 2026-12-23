@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Wallet, RefreshCw, ArrowUpRight, ArrowDownLeft, Sparkles } from 'lucide-react';
+import { CalendarDays, Wallet, RefreshCw, ArrowUpRight, ArrowDownLeft, Sparkles, Instagram } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { BRAND_TEXT, MandalLogo } from '../components/common/BrandAssets';
 import {
@@ -295,6 +295,39 @@ const Dashboard: React.FC = () => {
         <p className="text-xs text-gray-500 leading-relaxed">
           आर्थिक आकडेवारीमध्ये फक्त मंजूर आणि रद्द न केलेले व्यवहार समाविष्ट आहेत. Dashboard वर वैयक्तिक व्यवहार नोंदी दिसत नाहीत.
         </p>
+      </section>
+
+      {/* Mandal Instagram */}
+      <section
+        aria-labelledby="dashboard-instagram-heading"
+        className="flex flex-col gap-3 rounded-2xl border border-[#E8B7C8] bg-gradient-to-r from-[#FFF4F7] via-white to-[#FFF8EF] p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#833AB4] via-[#C13584] to-[#F77737] text-white shadow-sm">
+            <Instagram className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <h3 id="dashboard-instagram-heading" className="font-bold text-[#512D3B]">
+              आमच्या Instagram पेजला भेट द्या
+            </h3>
+            <p className="mt-0.5 break-all text-sm text-[#765365]">
+              @sundarkand_mandal_urjanagar
+            </p>
+            <p className="mt-1 text-xs text-[#765365]">
+              मंडळाचे कार्यक्रम, उपक्रम आणि छायाचित्रे पाहण्यासाठी आमच्याशी Instagram वर जोडले जा.
+            </p>
+          </div>
+        </div>
+        <a
+          href="https://www.instagram.com/sundarkand_mandal_urjanagar/"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="सुंदरकांड मंडळ ऊर्जानगर Instagram प्रोफाइल उघडा"
+          className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-lg bg-[#A83278] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#87245F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A83278]"
+        >
+          <Instagram className="h-4 w-4" aria-hidden="true" />
+          Instagram उघडा
+        </a>
       </section>
     </div>
   );
