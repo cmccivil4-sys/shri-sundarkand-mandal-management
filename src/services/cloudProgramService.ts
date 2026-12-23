@@ -1,8 +1,8 @@
 import { supabase } from '../lib/supabase';
 import type { Program } from '../types/Transaction';
 import { validateProgramUpdateGuard } from '../utils/programs';
-type ProgramRow={id:string;name:string;date:string;description:string|null;status:Program['status']};
-const map=(r:ProgramRow):Program=>({id:r.id,name:r.name,date:r.date,description:r.description??undefined,status:r.status});
+type ProgramRow={id:string;name:string;date:string;description:string|null;status:Program['status'];image_url:string|null};
+const map=(r:ProgramRow):Program=>({id:r.id,name:r.name,date:r.date,description:r.description??undefined,status:r.status,imageUrl:r.image_url??undefined});
 async function context(){
  if(!supabase) throw new Error('Supabase configuration is missing.');
  const {data:u,error:ue}=await supabase.auth.getUser(); if(ue||!u.user) throw new Error('Please sign in.');
@@ -15,7 +15,7 @@ export async function listCloudPrograms():Promise<Program[]>{
 }
 export async function createCloudProgram(input:Omit<Program,'id'>):Promise<Program>{
  const {db,mandalId,userId}=await context();
- const {data,error}=await db.from('programs').insert({mandal_id:mandalId,name:input.name.trim(),date:input.date,description:input.description?.trim()||null,status:input.status,created_by:userId})
+ const {data,error}=await db.from('programs').insert({mandal_id:mandalId,name:input.name.trim(),date:input.date,description:input.description?.trim()||null,status:input.status,image_url:input.imageUrl||null,created_by:userId})
  .select('*').single(); if(error) throw error; return map(data as ProgramRow);
 }
 export async function updateCloudProgram(id:string,input:Partial<Omit<Program,'id'>>):Promise<Program>{
@@ -32,9 +32,24 @@ export async function updateCloudProgram(id:string,input:Partial<Omit<Program,'i
  if(input.date!==undefined) patch.date=input.date;
  if(input.description!==undefined) patch.description=input.description.trim()||null;
  if(input.status!==undefined) patch.status=input.status;
+ if(input.imageUrl!==undefined) patch.image_url=input.imageUrl||null;
  const {data,error}=await db.from('programs').update(patch).eq('id',id).select('*').single();
  if(error) throw error; return map(data as ProgramRow);
 }
 export async function deleteCloudProgram(id:string):Promise<void>{
  const {db}=await context(); const {error}=await db.from('programs').delete().eq('id',id); if(error) throw error;
+}
+
+
+/** Upload a public event image. Storage RLS restricts writes to Admin/Co-Admin. */
+export async function uploadProgramImage(file: File): Promise<string> {
+ const {db,mandalId}=await context();
+ if(!file.type.startsWith('image/')) throw new Error('कृपया JPG, PNG किंवा WEBP फोटो निवडा.');
+ if(file.size>5*1024*1024) throw new Error('फोटोचा आकार 5 MB पेक्षा कमी असावा.');
+ const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const path=mandalId + '/' + crypto.randomUUID() + '.' + ext;
+ const {error}=await db.storage.from('program-event-photos').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});
+ if(error) throw error;
+ const {data}=db.storage.from('program-event-photos').getPublicUrl(path);
+ return data.publicUrl;
 }
