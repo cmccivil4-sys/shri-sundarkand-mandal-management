@@ -101,6 +101,67 @@ $$;
 SQL
 }
 
+assert_migration_inventory() {
+  local migration_dir="$repo_root/supabase/migrations"
+  local expected actual
+  local -a expected_files actual_files
+
+  # Keep every current migration visible to CI, including historical drafts,
+  # same-prefix migrations, and timestamp-prefixed migrations. The database
+  # execution sequence is deliberately handled separately from filename sort.
+  expected_files=(
+    01_initial_schema.sql
+    02_security_hardening.sql
+    03_phase3_ledger_and_member_alignment.sql
+    04_phase3_rpc_rls_and_bootstrap.sql
+    05_phase3_1_preflight_and_ledger_alignment.sql
+    06_phase3_1_rpc_rls_and_security_corrections.sql
+    07_phase3_2_workflow_and_integrity_fixes.sql
+    08_revoke_direct_execute_on_trigger_functions.sql
+    09_admin_member_access_directory.sql
+    10_cloud_backup_storage.sql
+    11_admin_security_pin_preflight.sql
+    12_per_member_security_pin.sql
+    13_main_admin_delete_member.sql
+    14_user_accounts_management.sql
+    15_user_accounts_service_role_permissions.sql
+    16_user_accounts_hardening.sql
+    17_registration_approval_notifications.sql
+    18_user_account_role_activation_fix.sql
+    19_dashboard_overview_for_all_approved_roles.sql
+    19_program_photos_and_dashboard_access.sql
+    20_dashboard_role_revocation_hardening.sql
+    20261216113409_admin_factory_transaction_reset.sql
+    20261216190000_fix_expired_admin_pin_lockout_window.sql
+    20261217030500_delete_cancelled_transactions.sql
+    20261222012000_manage_verified_backup_history.sql
+  )
+
+  mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
+  mapfile -t expected_files < <(printf '%s\n' "${expected_files[@]}" | sort)
+
+  if ! diff -u <(printf '%s\n' "${expected_files[@]}") <(printf '%s\n' "${actual_files[@]}"); then
+    echo "::error::Migration inventory changed. Review the migration plan and update this explicit CI coverage list."
+    return 1
+  fi
+
+  for migration in "${actual_files[@]}"; do
+    test -s "$migration_dir/$migration" || {
+      echo "::error::Migration file is empty: $migration"
+      return 1
+    }
+  done
+
+  echo "Migration inventory check passed for ${#actual_files[@]} SQL files."
+}
+
+# The executable clean-install / rerun / legacy-upgrade integration sequence
+# intentionally remains limited to the verified 01-07 chain. The inventory
+# guard above ensures later and timestamped migrations cannot silently escape
+# CI; their executable integration coverage is expanded after migration
+# ordering and Supabase-only dependencies are normalized in the backend phase.
+assert_migration_inventory
+
 create_test_database "$clean_db"
 for migration in \
   01_initial_schema.sql \
@@ -136,4 +197,4 @@ do
 done
 assert_migration_schema "$upgrade_db"
 
-echo "Migration clean-install, rerun, and legacy-upgrade checks passed."
+echo "Migration clean-install, rerun, legacy-upgrade, and full-inventory checks passed."
