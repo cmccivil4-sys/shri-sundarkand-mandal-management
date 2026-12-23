@@ -13,7 +13,7 @@ const VALID_ROLES = new Set(["user", "member", "sub_admin", "admin"]);
 function normalizeOrigin(raw: string): string {
   try {
     const parsed = new URL(raw.trim());
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:" && parsed.protocol !== "capacitor:") return "";
     return parsed.origin;
   } catch {
     return "";
@@ -39,7 +39,7 @@ function resolveCorsState(req: Request): {
   const originHeaderPresent = rawOrigin.length > 0;
   const normalizedOrigin = originHeaderPresent ? normalizeOrigin(rawOrigin) : "";
   const allowlist = parseAllowedOrigins(Deno.env.get("ALLOWED_ORIGINS"));
-  const allowlistEmpty = allowlist.size === 0;
+  if (allowlist.size === 0) {\n    allowlist.add("https://shri-sundarkand-mandal-management.vercel.app");\n    allowlist.add("capacitor://localhost");\n  }\n  const allowlistEmpty = allowlist.size === 0;
   const originAllowed = Boolean(normalizedOrigin && allowlist.has(normalizedOrigin));
 
   return {
