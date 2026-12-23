@@ -211,7 +211,18 @@ Deno.serve(async (req: Request) => {
         console.error("[manage-user-accounts] prior approval lookup failed.", priorApprovalError.message);
         return json({ error: "Could not verify dashboard access." }, 500);
       }
-      const approvedDashboardUser = !myMembership && !!priorApproval && (
+      const { data: inactiveMembership, error: inactiveMembershipError } = await admin
+        .from("mandal_members")
+        .select("user_id")
+        .eq("user_id", actorId)
+        .eq("is_active", false)
+        .limit(1)
+        .maybeSingle();
+      if (inactiveMembershipError) {
+        console.error("[manage-user-accounts] inactive membership lookup failed.", inactiveMembershipError.message);
+        return json({ error: "Could not verify dashboard access." }, 500);
+      }
+      const approvedDashboardUser = !myMembership && !inactiveMembership && !!priorApproval && (
         priorApproval.status === "APPROVED" ||
         (priorApproval.status === "WITHDRAWN" && priorApproval.rejection_reason === "Account designation changed to user")
       );
