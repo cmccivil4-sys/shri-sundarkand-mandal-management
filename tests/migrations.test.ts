@@ -84,3 +84,19 @@ test('all client RPC calls match defined migration functions and post-07 SECURIT
     }
   }
 });
+
+test('phase two backend migration makes approval atomic and protects dashboard aggregates', () => {
+  const sql = fs.readFileSync(
+    path.join(MIGRATIONS_DIR, '20261223062000_phase2_backend_atomicity_dashboard_role_hardening.sql'),
+    'utf8'
+  );
+
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\\.decide_registration_request_atomic/i);
+  assert.match(sql, /FOR UPDATE/i);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\\.decide_registration_request_atomic[\\s\\S]*TO service_role/i);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\\.decide_registration_request_atomic[\\s\\S]*FROM PUBLIC, anon, authenticated/i);
+  assert.match(sql, /Only the Admin can approve an Admin or Co-Admin designation/i);
+  assert.match(sql, /Only the Admin can change Admin or Co-Admin designations/i);
+  assert.match(sql, /t\\.date < v_next_month_start/i);
+  assert.match(sql, /p\\.status = 'ONGOING'/i);
+});
