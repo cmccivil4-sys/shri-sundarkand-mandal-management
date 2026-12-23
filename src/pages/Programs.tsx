@@ -148,6 +148,12 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
           />
         )}
 
+        {program.abstract && (
+          <p className="body-copy text-stone-600 line-clamp-3">
+            <span className="font-semibold text-maroon">संक्षिप्त आढावा: </span>{program.abstract}
+          </p>
+        )}
+
         {program.description && (
           <p className="body-copy text-stone-600 line-clamp-2">
             {program.description}
@@ -284,9 +290,10 @@ const Programs: React.FC = () => {
     name: string;
     date: string;
     description: string;
+    abstract: string;
     status: ProgramStatus;
     imageUrl: string;
-  }>({ name: '', date: '', description: '', status: 'PLANNED', imageUrl: '' });
+  }>({ name: '', date: '', description: '', abstract: '', status: 'PLANNED', imageUrl: '' });
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [formError, setFormError] = useState('');
   const [isSavingForm, setIsSavingForm] = useState(false);
@@ -387,7 +394,7 @@ const Programs: React.FC = () => {
     revokePhotoObjectUrl();
     if (photoInputRef.current) photoInputRef.current.value = '';
     setEditingProgram(null);
-    setForm({ name: '', date: '', description: '', status: 'PLANNED', imageUrl: '' });
+    setForm({ name: '', date: '', description: '', abstract: '', status: 'PLANNED', imageUrl: '' });
     setImageFile(null);
     setFormError('');
     setIsFormModalOpen(true);
@@ -401,6 +408,7 @@ const Programs: React.FC = () => {
       name: program.name,
       date: program.date,
       description: program.description ?? '',
+      abstract: program.abstract ?? '',
       status: program.status,
       imageUrl: program.imageUrl ?? '',
     });
@@ -495,6 +503,7 @@ const Programs: React.FC = () => {
           name: form.name,
           date: isProgramCompleted(editingProgram.status) ? editingProgram.date : form.date,
           description: form.description,
+          abstract: form.abstract,
           status: isProgramCompleted(editingProgram.status) ? 'COMPLETED' : form.status,
           imageUrl,
         });
@@ -524,6 +533,7 @@ const Programs: React.FC = () => {
         name: form.name,
         date: form.date,
         description: form.description,
+        abstract: form.abstract,
         status: 'PLANNED',
         imageUrl,
       });
@@ -950,6 +960,22 @@ const Programs: React.FC = () => {
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 placeholder="कार्यक्रमाबद्दल संक्षिप्त माहिती"
               />
+            </div>
+
+            <div>
+              <label htmlFor="program-abstract" className="mb-1 block text-sm font-medium text-stone-700">
+                कार्यक्रमाचा संक्षिप्त आढावा (Abstract) (ऐच्छिक)
+              </label>
+              <textarea
+                id="program-abstract"
+                rows={4}
+                maxLength={1200}
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-maroon focus:outline-none"
+                value={form.abstract}
+                onChange={(e) => setForm({ ...form, abstract: e.target.value })}
+                placeholder="कार्यक्रमाचा उद्देश, प्रमुख उपक्रम आणि अपेक्षित माहिती थोडक्यात लिहा."
+              />
+              <p className="mt-1 text-xs text-stone-500">{form.abstract.length}/1200 अक्षरे</p>
             </div>
 
             <div className="space-y-2">
