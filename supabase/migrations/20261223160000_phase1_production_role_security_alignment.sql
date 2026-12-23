@@ -114,8 +114,7 @@ BEGIN
 
   RETURN v_new;
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.classify_legacy_transaction(p_transaction_id uuid, p_tx_type text, p_reason text, p_payer text DEFAULT NULL::text, p_reference_number text DEFAULT NULL::text, p_vendor text DEFAULT NULL::text, p_voucher_number text DEFAULT NULL::text, p_document_ref text DEFAULT NULL::text)
  RETURNS transactions
@@ -228,8 +227,7 @@ BEGIN
 
   RETURN v_new;
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.create_mandal_transaction(p_mandal_id uuid, p_tx_type text, p_date date, p_category text, p_description text, p_amount numeric, p_payment_mode text, p_scope text, p_program_id uuid DEFAULT NULL::uuid, p_notes text DEFAULT NULL::text, p_payer text DEFAULT NULL::text, p_reference_number text DEFAULT NULL::text, p_receipt_required boolean DEFAULT false, p_vendor text DEFAULT NULL::text, p_voucher_number text DEFAULT NULL::text, p_document_ref text DEFAULT NULL::text)
  RETURNS transactions
@@ -363,8 +361,7 @@ BEGIN
 
   RETURN v_tx;
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.edit_mandal_transaction(p_transaction_id uuid, p_date date, p_category text, p_description text, p_amount numeric, p_payment_mode text, p_scope text, p_program_id uuid DEFAULT NULL::uuid, p_notes text DEFAULT NULL::text, p_payer text DEFAULT NULL::text, p_reference_number text DEFAULT NULL::text, p_vendor text DEFAULT NULL::text, p_voucher_number text DEFAULT NULL::text, p_document_ref text DEFAULT NULL::text)
  RETURNS transactions
@@ -514,8 +511,7 @@ BEGIN
 
   RETURN v_new;
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.generate_receipt_number(p_mandal uuid)
  RETURNS text
@@ -549,8 +545,7 @@ BEGIN
       ELSE v_num_str
     END;
 END;
-$function$
-
+$function$;
 
 -- Fail this migration if the least-privilege contract is not installed.
 DO $phase1_check$
