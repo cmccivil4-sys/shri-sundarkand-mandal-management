@@ -62,7 +62,7 @@ function isManager(role: string): boolean {
 export const v2PathBookingService = {
   async listCalendarSlots(fromDate: string, toDate: string): Promise<V2BookingCalendarSlot[]> {
     const client = db();
-    await getActiveMandalContext();
+    const { mandalId } = await getActiveMandalContext();
     const { data, error } = await client.rpc('get_path_booking_calendar', {
       p_from_date: fromDate,
       p_to_date: toDate,
@@ -77,6 +77,7 @@ export const v2PathBookingService = {
     const { data: slotData, error: slotError } = await client
       .from('path_booking_slots')
       .select('id,service_date,start_time,end_time')
+      .eq('mandal_id', mandalId)
       .eq('is_active', true)
       .gte('service_date', fromDate)
       .lte('service_date', toDate);
@@ -103,7 +104,7 @@ export const v2PathBookingService = {
 
   async listRequests(): Promise<V2PathBookingRequest[]> {
     const client = db();
-    const { role } = await getActiveMandalContext();
+    const { mandalId, role } = await getActiveMandalContext();
     const manager = isManager(role);
     const columns = manager
       ? 'id,slot_id,status,created_at,updated_at,family_name,mobile,address,special_instructions,admin_notes'
@@ -113,6 +114,7 @@ export const v2PathBookingService = {
     const { data: bookingData, error: bookingError } = await client
       .from('path_bookings')
       .select(columns)
+      .eq('mandal_id', mandalId)
       .order('created_at', { ascending: false });
     if (bookingError) throw bookingError;
 
@@ -176,9 +178,9 @@ export const v2PathBookingService = {
 
   async deleteSlot(slotId: string): Promise<void> {
     const client = db();
-    const { role } = await getActiveMandalContext();
+    const { mandalId, role } = await getActiveMandalContext();
     if (!isManager(role)) throw new Error('Only Admin or Co-Admin can remove slots.');
-    const { error } = await client.from('path_booking_slots').delete().eq('id', slotId);
+    const { error } = await client.from('path_booking_slots').delete().eq('mandal_id', mandalId).eq('id', slotId);
     if (error) throw error;
   },
 
