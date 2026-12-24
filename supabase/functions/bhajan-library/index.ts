@@ -14,6 +14,15 @@ const encoder = new TextEncoder();
 function responseJson(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
 }
+function isAllowedOrigin(origin: string, allow: Set<string>) {
+  if (allow.has(origin)) return true;
+  try {
+    const host = new URL(origin).hostname;
+    return /^shri-sundarkand-mandal-management-[a-z0-9-]+-sundarkand-mandal\\.vercel\\.app$/.test(host);
+  } catch {
+    return false;
+  }
+}
 function cors(req: Request) {
   const origin = req.headers.get("Origin") ?? "";
   const allow = new Set([
@@ -28,7 +37,7 @@ function cors(req: Request) {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",
   };
-  if (allow.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  if (isAllowedOrigin(origin, allow)) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
 }
 function adminClient(): SupabaseClient {
