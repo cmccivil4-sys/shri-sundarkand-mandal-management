@@ -18,7 +18,7 @@ function isAllowedOrigin(origin: string, allow: Set<string>) {
   if (allow.has(origin)) return true;
   try {
     const host = new URL(origin).hostname;
-    return /^shri-sundarkand-mandal-management-[a-z0-9-]+-sundarkand-mandal\\.vercel\\.app$/.test(host);
+    return /^shri-sundarkand-mandal-management-[a-z0-9-]+-sundarkand-mandal\.vercel\.app$/.test(host);
   } catch {
     return false;
   }
