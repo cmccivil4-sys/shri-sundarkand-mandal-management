@@ -4,17 +4,22 @@ import {
   ArrowDownLeft,
   ArrowLeft,
   ArrowUpRight,
+  Bell,
   Calendar,
   CalendarDays,
+  Clock,
   Edit2,
   ExternalLink,
   Eye,
   FolderClosed,
   LayoutList,
   Lock,
+  MapPin,
   MessageCircle,
   Plus,
   RefreshCw,
+  Repeat,
+  Share2,
   Trash2,
   Wallet,
 } from 'lucide-react';
@@ -24,9 +29,17 @@ import { IncomeForm } from '../components/income/IncomeForm';
 import { ExpenseForm } from '../components/expenses/ExpenseForm';
 import { ReceiptShareModal } from '../components/ledger/ReceiptShareModal';
 import { PathBookingPanel } from '../components/programs/PathBookingPanel';
-import { ImportantEventsManager } from '../components/programs/ImportantEventsManager';
-import type { ImportantEvent } from '../services/importantEventService';
-import { MANDAL_EVENTS_CHANGED_EVENT } from '../utils/eventCalendarSync';
+import {
+  PROGRAM_EVENT_CATEGORY_OPTIONS,
+  PROGRAM_RECURRENCE_OPTIONS,
+  UNIFIED_CATEGORY_META_MAP,
+  buildEventShareText,
+  formatEventDateRangeMarathi,
+  resolveProgramCategory,
+  type ProgramEventCategory,
+  type ProgramRecurrenceRule,
+  type ProgramVisibility,
+} from '../utils/eventCalendarSync';
 import {
   createCloudProgram,
   uploadProgramImage,
@@ -52,7 +65,6 @@ import {
   canRescheduleProgram,
   canTransitionProgramStatus,
   filterProgramTransactionsByTab,
-  formatProgramDateMarathi,
   getAllowedProgramStatusOptions,
   getProgramCounts,
   getProgramTransactions,
@@ -92,24 +104,12 @@ type ProgramSectionView = 'overview' | 'upcoming' | 'running' | 'closed';
 const isProgramSectionView = (val: string | null): val is ProgramSectionView =>
   val === 'upcoming' || val === 'running' || val === 'closed';
 
-const programToImportantEvent = (p: Program): ImportantEvent => ({
-  id: p.id,
-  title: p.name,
-  titleEn: p.titleEn,
-  description: p.description,
-  eventDate: p.date.slice(0, 10),
-  endDate: p.endDate ? p.endDate.slice(0, 10) : undefined,
-  eventTime: p.eventTime,
-  location: p.location,
-  imageUrl: p.imageUrl ?? null,
-  visibility: p.visibility ?? 'PUBLIC',
-  category: p.category ?? 'MANDAL_PROGRAM',
-  recurrenceRule: p.recurrenceRule ?? 'NONE',
-  notifyEnabled: Boolean(p.notifyEnabled),
-  notifyVersion: p.notifyVersion ?? 1,
-  createdAt: p.date,
-  updatedAt: p.date,
-});
+const RECURRENCE_SHORT_LABELS: Record<ProgramRecurrenceRule, string> = {
+  NONE: 'एकदाच',
+  WEEKLY: 'साप्ताहिक',
+  MONTHLY: 'मासिक',
+  YEARLY: 'वार्षिक',
+};
 
 interface ProgramCardProps {
   program: Program;
@@ -118,6 +118,7 @@ interface ProgramCardProps {
   isAdmin: boolean;
   busyId: string | null;
   onOpenDetail: (program: Program) => void;
+  onShare: (program: Program) => void;
   onStatusChange: (program: Program, nextStatus: ProgramStatus) => void;
   onEdit: (program: Program) => void;
   onRequestDelete: (program: Program) => void;
@@ -130,11 +131,15 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
   isAdmin,
   busyId,
   onOpenDetail,
+  onShare,
   onStatusChange,
   onEdit,
   onRequestDelete,
 }) => {
   const meta = PROGRAM_STATUS_META[program.status];
+  const categoryMeta = UNIFIED_CATEGORY_META_MAP[resolveProgramCategory(program)];
+  const visibility: ProgramVisibility = program.visibility ?? 'PUBLIC';
+  const recurrenceRule: ProgramRecurrenceRule = program.recurrenceRule ?? 'NONE';
   const isBusy = busyId === program.id;
   const isClosed = isProgramCompleted(program.status);
   const statusOptions = getAllowedProgramStatusOptions(program.status);
@@ -156,10 +161,11 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
             <h4 className="card-title text-maroon break-words">
               {program.name}
             </h4>
-            <p className="mt-1 flex items-center gap-1.5 meta-text text-stone-600">
-              <Calendar className="h-3.5 w-3.5 shrink-0 text-amber-700" />
-              <span>{formatProgramDateMarathi(program.date)}</span>
-            </p>
+            {program.titleEn && (
+              <p className="mt-0.5 text-xs font-medium text-[#8B6239] break-words">
+                {program.titleEn}
+              </p>
+            )}
           </div>
           <span
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 badge-text ${meta.badgeClass}`}
@@ -171,6 +177,58 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
             )}
             <span>{meta.shortLabel}</span>
           </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-semibold ${categoryMeta.badgeClass}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${categoryMeta.dotClass}`} aria-hidden="true" />
+            <span>{categoryMeta.label}</span>
+          </span>
+          <span
+            className={`inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-semibold ${
+              visibility === 'PUBLIC'
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                : 'border-amber-300 bg-amber-100 text-[#70430D]'
+            }`}
+          >
+            {visibility === 'PUBLIC' ? (
+              <Eye className="h-3 w-3" aria-hidden="true" />
+            ) : (
+              <Lock className="h-3 w-3" aria-hidden="true" />
+            )}
+            <span>{visibility === 'PUBLIC' ? 'सार्वजनिक' : 'अंतर्गत'}</span>
+          </span>
+          {recurrenceRule !== 'NONE' && (
+            <span className="inline-flex items-center gap-1 rounded border border-purple-200 bg-purple-50 px-1.5 py-0.5 text-[11px] font-semibold text-purple-800">
+              <Repeat className="h-3 w-3" aria-hidden="true" />
+              <span>{RECURRENCE_SHORT_LABELS[recurrenceRule]}</span>
+            </span>
+          )}
+          {program.notifyEnabled && (
+            <span className="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-[#70430D]">
+              <Bell className="h-3 w-3 text-[#C85A17]" aria-hidden="true" />
+              <span>स्मरणपत्र सुरू</span>
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 meta-text text-stone-600">
+          <span className="inline-flex items-center gap-1.5">
+            <Calendar className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+            <span>{formatEventDateRangeMarathi(program.date, program.endDate)}</span>
+          </span>
+          {program.eventTime && (
+            <span className="inline-flex items-center gap-1">
+              <Clock className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+              <span>{program.eventTime}</span>
+            </span>
+          )}
+          {program.location && (
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+              <span>{program.location}</span>
+            </span>
+          )}
         </div>
 
         {program.imageUrl && !imageBroken && (
@@ -234,20 +292,32 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3">
-        <button
-          type="button"
-          onClick={() => onOpenDetail(program)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-maroon px-3 py-1.5 text-xs font-medium text-[#FFF9EC] transition hover:bg-[#5c1618]"
-        >
-          <Eye className="h-3.5 w-3.5" />
-          <span>
-            {isAdmin
-              ? isClosed
-                ? 'इतिहास व व्यवहार पहा'
-                : 'तपशील व व्यवहार पहा'
-              : 'कार्यक्रम तपशील पहा'}
-          </span>
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onOpenDetail(program)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-maroon px-3 py-1.5 text-xs font-medium text-[#FFF9EC] transition hover:bg-[#5c1618]"
+          >
+            <Eye className="h-3.5 w-3.5" />
+            <span>
+              {isAdmin
+                ? isClosed
+                  ? 'इतिहास व व्यवहार पहा'
+                  : 'तपशील व व्यवहार पहा'
+                : 'कार्यक्रम तपशील पहा'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onShare(program)}
+            aria-label={`${program.name} शेअर करा`}
+            className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-xs font-medium text-[#70430D] transition hover:bg-amber-100"
+          >
+            <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>शेअर करा</span>
+          </button>
+        </div>
 
         {isAdmin && (
           <div className="flex flex-wrap items-center gap-1.5">
@@ -346,12 +416,35 @@ const Programs: React.FC = () => {
   const [editingProgram, setEditingProgram] = useState<Program | null>(null);
   const [form, setForm] = useState<{
     name: string;
+    titleEn: string;
     date: string;
+    endDate: string;
+    eventTime: string;
+    location: string;
+    category: ProgramEventCategory;
+    visibility: ProgramVisibility;
+    recurrenceRule: ProgramRecurrenceRule;
+    notifyEnabled: boolean;
     description: string;
     abstract: string;
     status: ProgramStatus;
     imageUrl: string;
-  }>({ name: '', date: '', description: '', abstract: '', status: 'PLANNED', imageUrl: '' });
+  }>({
+    name: '',
+    titleEn: '',
+    date: '',
+    endDate: '',
+    eventTime: '',
+    location: '',
+    category: 'MANDAL_PROGRAM',
+    visibility: 'PUBLIC',
+    recurrenceRule: 'NONE',
+    notifyEnabled: false,
+    description: '',
+    abstract: '',
+    status: 'PLANNED',
+    imageUrl: '',
+  });
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [formError, setFormError] = useState('');
   const [isSavingForm, setIsSavingForm] = useState(false);
@@ -445,7 +538,6 @@ const Programs: React.FC = () => {
 
   const grouped = useMemo(() => groupProgramsByStatus(programs), [programs]);
   const counts = useMemo(() => getProgramCounts(programs), [programs]);
-  const importantEvents = useMemo(() => programs.map(programToImportantEvent), [programs]);
 
   const summariesByProgramId = useMemo(() => {
     const map = new Map<string, ProgramFinancialSummary>();
@@ -482,7 +574,22 @@ const Programs: React.FC = () => {
     revokePhotoObjectUrl();
     if (photoInputRef.current) photoInputRef.current.value = '';
     setEditingProgram(null);
-    setForm({ name: '', date: '', description: '', abstract: '', status: 'PLANNED', imageUrl: '' });
+    setForm({
+      name: '',
+      titleEn: '',
+      date: '',
+      endDate: '',
+      eventTime: '',
+      location: '',
+      category: 'MANDAL_PROGRAM',
+      visibility: 'PUBLIC',
+      recurrenceRule: 'NONE',
+      notifyEnabled: false,
+      description: '',
+      abstract: '',
+      status: 'PLANNED',
+      imageUrl: '',
+    });
     setImageFile(null);
     setFormError('');
     setIsFormModalOpen(true);
@@ -494,7 +601,15 @@ const Programs: React.FC = () => {
     setEditingProgram(program);
     setForm({
       name: program.name,
+      titleEn: program.titleEn ?? '',
       date: program.date,
+      endDate: program.endDate ?? '',
+      eventTime: program.eventTime ?? '',
+      location: program.location ?? '',
+      category: resolveProgramCategory(program),
+      visibility: program.visibility ?? 'PUBLIC',
+      recurrenceRule: program.recurrenceRule ?? 'NONE',
+      notifyEnabled: Boolean(program.notifyEnabled),
       description: program.description ?? '',
       abstract: program.abstract ?? '',
       status: program.status,
@@ -503,6 +618,20 @@ const Programs: React.FC = () => {
     setImageFile(null);
     setFormError('');
     setIsFormModalOpen(true);
+  };
+
+  const handleShareProgram = async (program: Program) => {
+    const text = buildEventShareText(program);
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: program.name, text });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        setNotice({ type: 'ok', text: `"${program.name}" कार्यक्रमाचा तपशील क्लिपबोर्डवर कॉपी झाला.` });
+      }
+    } catch {
+      // User cancelled share sheet
+    }
   };
 
   const closeFormModal = () => {
@@ -567,7 +696,14 @@ const Programs: React.FC = () => {
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim() || !form.date) {
-      setFormError('कार्यक्रमाचे नाव आणि तारीख आवश्यक आहे.');
+      setFormError('कार्यक्रमाचे नाव आणि सुरुवात तारीख आवश्यक आहे.');
+      return;
+    }
+
+    const effectiveDate =
+      editingProgram && isProgramCompleted(editingProgram.status) ? editingProgram.date : form.date;
+    if (form.endDate && form.endDate < effectiveDate) {
+      setFormError('समाप्ती तारीख सुरुवात तारखेपूर्वी असू शकत नाही.');
       return;
     }
 
@@ -589,7 +725,15 @@ const Programs: React.FC = () => {
         const imageUrl = imageFile ? await uploadProgramImage(imageFile) : form.imageUrl;
         await updateCloudProgram(editingProgram.id, {
           name: form.name,
-          date: isProgramCompleted(editingProgram.status) ? editingProgram.date : form.date,
+          titleEn: form.titleEn,
+          date: effectiveDate,
+          endDate: form.endDate,
+          eventTime: form.eventTime,
+          location: form.location,
+          category: form.category,
+          visibility: form.visibility,
+          recurrenceRule: form.recurrenceRule,
+          notifyEnabled: form.notifyEnabled,
           description: form.description,
           abstract: form.abstract,
           status: isProgramCompleted(editingProgram.status) ? 'COMPLETED' : form.status,
@@ -598,7 +742,10 @@ const Programs: React.FC = () => {
         revokePhotoObjectUrl();
         if (photoInputRef.current) photoInputRef.current.value = '';
         setImageFile(null);
-        setNotice({ type: 'ok', text: `"${form.name.trim()}" कार्यक्रम यशस्वीरीत्या अद्यतनित केला.` });
+        setNotice({
+          type: 'ok',
+          text: `"${form.name.trim()}" कार्यक्रम यशस्वीरीत्या अद्यतनित केला व दिनदर्शिकेशी समक्रमित झाला.`,
+        });
         setIsFormModalOpen(false);
         setFormError('');
         await loadAll(true);
@@ -619,7 +766,15 @@ const Programs: React.FC = () => {
       const imageUrl = imageFile ? await uploadProgramImage(imageFile) : undefined;
       await createCloudProgram({
         name: form.name,
+        titleEn: form.titleEn,
         date: form.date,
+        endDate: form.endDate,
+        eventTime: form.eventTime,
+        location: form.location,
+        category: form.category,
+        visibility: form.visibility,
+        recurrenceRule: form.recurrenceRule,
+        notifyEnabled: form.notifyEnabled,
         description: form.description,
         abstract: form.abstract,
         status: 'PLANNED',
@@ -630,7 +785,7 @@ const Programs: React.FC = () => {
       setImageFile(null);
       setNotice({
         type: 'ok',
-        text: `"${form.name.trim()}" हा कार्यक्रम "आगामी कार्यक्रम" विभागात जोडला गेला.`,
+        text: `"${form.name.trim()}" हा कार्यक्रम "आगामी कार्यक्रम" विभागात जोडला गेला व दिनदर्शिकेशी आपोआप समक्रमित झाला.`,
       });
       setIsFormModalOpen(false);
       setFormError('');
@@ -923,7 +1078,7 @@ const Programs: React.FC = () => {
           activeLabel={PROGRAM_STATUS_META[activeSectionMeta.status].sectionTitle}
           activeSubtitle={
             sectionView === 'upcoming'
-              ? 'नियोजित कार्यक्रम व Single Source of Truth (Dashboard व मराठी दिनदर्शिकेशी आपोआप समक्रमित).'
+              ? 'येथे जोडलेले / संपादित केलेले कार्यक्रम Dashboard आगामी कार्यक्रम, मुख्य मराठी पंचांग दिनदर्शिका आणि दोन्ही बुकिंग कॅलेंडरमध्ये आपोआप समक्रमित होतात.'
               : activeSectionMeta.subtitle
           }
           activeCount={activeSectionMeta.items.length}
@@ -960,24 +1115,12 @@ const Programs: React.FC = () => {
                   isAdmin={isAdmin}
                   busyId={busyId}
                   onOpenDetail={openDetailModal}
+                  onShare={(p) => void handleShareProgram(p)}
                   onStatusChange={(p, status) => void handleStatusChange(p, status)}
                   onEdit={openEditModal}
                   onRequestDelete={handleRequestDelete}
                 />
               ))}
-            </div>
-          )}
-
-          {sectionView === 'upcoming' && (
-            <div className="mt-6 border-t border-amber-200/80 pt-5">
-              <ImportantEventsManager
-                events={importantEvents}
-                canManage={isAdmin}
-                onRefresh={async () => {
-                  await loadAll(true);
-                  window.dispatchEvent(new Event(MANDAL_EVENTS_CHANGED_EVENT));
-                }}
-              />
             </div>
           )}
         </SectionPageFrame>
@@ -987,7 +1130,7 @@ const Programs: React.FC = () => {
           <SectionOverviewCard
             id="programs-upcoming"
             title={PROGRAM_STATUS_META.PLANNED.sectionTitle}
-            subtitle="नियोजित कार्यक्रम व Single Source of Truth (Dashboard व मराठी दिनदर्शिकेशी आपोआप समक्रमित)."
+            subtitle="येथे जोडलेले कार्यक्रम Dashboard, मुख्य मराठी पंचांग दिनदर्शिका व बुकिंग कॅलेंडरमध्ये आपोआप समक्रमित होतात."
             count={grouped.upcoming.length}
             icon={<span className="h-3 w-3 rounded-full bg-amber-500" aria-hidden="true" />}
             borderClassName="border-amber-200/90 hover:border-amber-400"
@@ -1043,41 +1186,174 @@ const Programs: React.FC = () => {
               </p>
             )}
 
-            <div>
-              <label htmlFor="program-name" className="mb-1 block text-sm font-medium text-stone-700">
-                कार्यक्रमाचे नाव
-              </label>
-              <input
-                id="program-name"
-                type="text"
-                required
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-maroon focus:outline-none"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="उदा. श्री हनुमान जयंती महोत्सव"
-              />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="program-name" className="mb-1 block text-sm font-medium text-stone-700">
+                  कार्यक्रमाचे नाव (मराठी) *
+                </label>
+                <input
+                  id="program-name"
+                  type="text"
+                  required
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-maroon focus:outline-none"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="उदा. श्री हनुमान जयंती महोत्सव"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="program-title-en" className="mb-1 block text-sm font-medium text-stone-700">
+                  Title (English, ऐच्छिक)
+                </label>
+                <input
+                  id="program-title-en"
+                  type="text"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-maroon focus:outline-none"
+                  value={form.titleEn}
+                  onChange={(e) => setForm({ ...form, titleEn: e.target.value })}
+                  placeholder="e.g. Hanuman Jayanti Utsav"
+                />
+              </div>
             </div>
 
-            <div>
-              <label htmlFor="program-date" className="mb-1 block text-sm font-medium text-stone-700">
-                तारीख
-              </label>
-              <input
-                id="program-date"
-                type="date"
-                required
-                disabled={Boolean(editingProgram && !canRescheduleProgram(editingProgram.status))}
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-maroon focus:outline-none disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-stone-600"
-                value={form.date}
-                onChange={(e) => setForm({ ...form, date: e.target.value })}
-              />
-              {editingProgram && !canRescheduleProgram(editingProgram.status) && (
-                <p className="mt-1 flex items-center gap-1 text-xs text-stone-600">
-                  <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>बंद झालेल्या कार्यक्रमाची तारीख बदलून तो पुन्हा नियोजित करता येत नाही.</span>
-                </p>
-              )}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="program-date" className="mb-1 block text-sm font-medium text-stone-700">
+                  सुरुवात तारीख *
+                </label>
+                <input
+                  id="program-date"
+                  type="date"
+                  required
+                  disabled={Boolean(editingProgram && !canRescheduleProgram(editingProgram.status))}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-maroon focus:outline-none disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-stone-600"
+                  value={form.date}
+                  onChange={(e) => setForm({ ...form, date: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="program-end-date" className="mb-1 block text-sm font-medium text-stone-700">
+                  समाप्ती तारीख (बहुदिवसीय असल्यास)
+                </label>
+                <input
+                  id="program-end-date"
+                  type="date"
+                  min={form.date || undefined}
+                  disabled={Boolean(editingProgram && !canRescheduleProgram(editingProgram.status))}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-maroon focus:outline-none disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-stone-600"
+                  value={form.endDate}
+                  onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                />
+              </div>
             </div>
+            {editingProgram && !canRescheduleProgram(editingProgram.status) && (
+              <p className="-mt-2 flex items-center gap-1 text-xs text-stone-600">
+                <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>बंद झालेल्या कार्यक्रमाची तारीख बदलून तो पुन्हा नियोजित करता येत नाही.</span>
+              </p>
+            )}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="program-time" className="mb-1 block text-sm font-medium text-stone-700">
+                  वेळ (ऐच्छिक)
+                </label>
+                <input
+                  id="program-time"
+                  type="text"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-maroon focus:outline-none"
+                  value={form.eventTime}
+                  onChange={(e) => setForm({ ...form, eventTime: e.target.value })}
+                  placeholder="उदा. संध्याकाळी 6:00 वाजता"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="program-location" className="mb-1 block text-sm font-medium text-stone-700">
+                  ठिकाण (ऐच्छिक)
+                </label>
+                <input
+                  id="program-location"
+                  type="text"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-maroon focus:outline-none"
+                  value={form.location}
+                  onChange={(e) => setForm({ ...form, location: e.target.value })}
+                  placeholder="श्री सुंदरकांड मंडळ मंदिर, ऊर्जानगर"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label htmlFor="program-category" className="mb-1 block text-sm font-medium text-stone-700">
+                  प्रकार (Category)
+                </label>
+                <select
+                  id="program-category"
+                  value={form.category}
+                  onChange={(e) =>
+                    setForm({ ...form, category: e.target.value as ProgramEventCategory })
+                  }
+                  className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs font-medium text-stone-800 focus:border-maroon focus:outline-none"
+                >
+                  {PROGRAM_EVENT_CATEGORY_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="program-recurrence" className="mb-1 block text-sm font-medium text-stone-700">
+                  पुनरावृत्ती
+                </label>
+                <select
+                  id="program-recurrence"
+                  value={form.recurrenceRule}
+                  onChange={(e) =>
+                    setForm({ ...form, recurrenceRule: e.target.value as ProgramRecurrenceRule })
+                  }
+                  className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs font-medium text-stone-800 focus:border-maroon focus:outline-none"
+                >
+                  {PROGRAM_RECURRENCE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="program-visibility" className="mb-1 block text-sm font-medium text-stone-700">
+                  दृश्यमानता
+                </label>
+                <select
+                  id="program-visibility"
+                  value={form.visibility}
+                  onChange={(e) =>
+                    setForm({ ...form, visibility: e.target.value as ProgramVisibility })
+                  }
+                  className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs font-medium text-stone-800 focus:border-maroon focus:outline-none"
+                >
+                  <option value="PUBLIC">सार्वजनिक (Public)</option>
+                  <option value="INTERNAL">अंतर्गत (Internal)</option>
+                </select>
+              </div>
+            </div>
+
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs font-semibold text-[#7A231D]">
+              <input
+                type="checkbox"
+                checked={form.notifyEnabled}
+                onChange={(e) => setForm({ ...form, notifyEnabled: e.target.checked })}
+                className="h-4 w-4 rounded border-amber-400 text-[#C85A17]"
+              />
+              <Bell className="h-3.5 w-3.5 text-[#C85A17]" aria-hidden="true" />
+              <span>स्मरणपत्र व बदलांच्या सूचना सक्षम करा</span>
+            </label>
 
             <div>
               <label htmlFor="program-description" className="mb-1 block text-sm font-medium text-stone-700">
@@ -1267,7 +1543,7 @@ const Programs: React.FC = () => {
           <div className="space-y-5">
             {/* Program Metadata & Status Control */}
             <div className="flex flex-col justify-between gap-3 rounded-xl border border-gold-light bg-cream p-4 sm:flex-row sm:items-start">
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium ${
@@ -1282,9 +1558,62 @@ const Programs: React.FC = () => {
                     />
                     <span>{PROGRAM_STATUS_META[selectedProgram.status].sectionTitle}</span>
                   </span>
-                  <span className="text-xs text-stone-600">
-                    {formatProgramDateMarathi(selectedProgram.date)}
+                  {(() => {
+                    const catMeta = UNIFIED_CATEGORY_META_MAP[resolveProgramCategory(selectedProgram)];
+                    return (
+                      <span className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-semibold ${catMeta.badgeClass}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${catMeta.dotClass}`} aria-hidden="true" />
+                        <span>{catMeta.label}</span>
+                      </span>
+                    );
+                  })()}
+                  <span
+                    className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-semibold ${
+                      (selectedProgram.visibility ?? 'PUBLIC') === 'PUBLIC'
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                        : 'border-amber-300 bg-amber-100 text-[#70430D]'
+                    }`}
+                  >
+                    {(selectedProgram.visibility ?? 'PUBLIC') === 'PUBLIC' ? (
+                      <Eye className="h-3 w-3" aria-hidden="true" />
+                    ) : (
+                      <Lock className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    <span>{(selectedProgram.visibility ?? 'PUBLIC') === 'PUBLIC' ? 'सार्वजनिक' : 'अंतर्गत'}</span>
                   </span>
+                </div>
+                {selectedProgram.titleEn && (
+                  <p className="text-xs font-medium text-[#8B6239]">{selectedProgram.titleEn}</p>
+                )}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-700">
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    <Calendar className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+                    <span>{formatEventDateRangeMarathi(selectedProgram.date, selectedProgram.endDate)}</span>
+                  </span>
+                  {selectedProgram.eventTime && (
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+                      <span>{selectedProgram.eventTime}</span>
+                    </span>
+                  )}
+                  {selectedProgram.location && (
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+                      <span>{selectedProgram.location}</span>
+                    </span>
+                  )}
+                  {(selectedProgram.recurrenceRule ?? 'NONE') !== 'NONE' && (
+                    <span className="inline-flex items-center gap-1 font-medium text-purple-800">
+                      <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{RECURRENCE_SHORT_LABELS[selectedProgram.recurrenceRule ?? 'NONE']}</span>
+                    </span>
+                  )}
+                  {selectedProgram.notifyEnabled && (
+                    <span className="inline-flex items-center gap-1 font-medium text-[#70430D]">
+                      <Bell className="h-3.5 w-3.5 text-[#C85A17]" aria-hidden="true" />
+                      <span>स्मरणपत्र सुरू</span>
+                    </span>
+                  )}
                 </div>
                 {selectedProgram.description && (
                   <p className="text-sm text-stone-700 leading-relaxed">{selectedProgram.description}</p>

@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Clock,
   Download,
+  Languages,
   List,
   MapPin,
   Moon,
@@ -12,6 +13,22 @@ import {
   Share2,
   X,
 } from 'lucide-react';
+import { TraditionalPanchangCalendar } from './TraditionalPanchangCalendar';
+import {
+  CALENDAR_LANG_STORAGE_KEY,
+  CALENDAR_STYLE_STORAGE_KEY,
+  CALENDAR_UI_STRINGS,
+  GREGORIAN_MONTHS,
+  WEEKDAYS_SHORT,
+  formatCalendarDisplayDate,
+  formatCalendarNumber,
+  getDailyPanchangInfo,
+  getLocalizedPanchangShortLabel,
+  getLocalizedPanchangTitle,
+  getLocalizedUnifiedCategoryLabel,
+  type CalendarLanguage,
+  type CalendarStyle,
+} from '../../utils/dailyPanchang';
 import type { Program } from '../../types/Transaction';
 import {
   DEFAULT_PANCHANG_LOCATION,
@@ -155,11 +172,47 @@ export const DevotionalBookingCalendar: React.FC<DevotionalBookingCalendarProps>
   const [viewYear, setViewYear] = useState(initialDate.getFullYear());
   const [viewMonth, setViewMonth] = useState(initialDate.getMonth());
   const [calendarLayout, setCalendarLayout] = useState<'grid' | 'list'>('grid');
+  const [calendarStyle, setCalendarStyle] = useState<CalendarStyle>(() => {
+    try {
+      const saved = window.localStorage.getItem(CALENDAR_STYLE_STORAGE_KEY);
+      return saved === 'modern' ? 'modern' : 'traditional';
+    } catch {
+      return 'traditional';
+    }
+  });
+  const [language, setLanguage] = useState<CalendarLanguage>(() => {
+    try {
+      const saved = window.localStorage.getItem(CALENDAR_LANG_STORAGE_KEY);
+      return saved === 'en' ? 'en' : 'mr';
+    } catch {
+      return 'mr';
+    }
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<UnifiedCalendarCategory | 'ALL'>('ALL');
   const [inspectedDateKey, setInspectedDateKey] = useState<string | null>(null);
   const [shareNote, setShareNote] = useState('');
   const [exportingPdf, setExportingPdf] = useState(false);
+
+  const handleStyleChange = (next: CalendarStyle) => {
+    setCalendarStyle(next);
+    try {
+      window.localStorage.setItem(CALENDAR_STYLE_STORAGE_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleLanguageChange = (next: CalendarLanguage) => {
+    setLanguage(next);
+    try {
+      window.localStorage.setItem(CALENDAR_LANG_STORAGE_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const ui = CALENDAR_UI_STRINGS[language];
 
   const isSaturdayMode = mode === 'SATURDAY_MANDIR';
 
@@ -193,11 +246,14 @@ export const DevotionalBookingCalendar: React.FC<DevotionalBookingCalendarProps>
       const unified = mapPanchangToUnifiedCategory(entry);
       if (activeCategory !== 'ALL' && unified !== activeCategory) return false;
       if (!q) return true;
+      const daily = getDailyPanchangInfo(entry.date, [entry]);
       return (
         entry.title.toLowerCase().includes(q) ||
         entry.shortLabel.toLowerCase().includes(q) ||
         entry.marathiMonth.toLowerCase().includes(q) ||
-        (entry.tithi ?? '').toLowerCase().includes(q)
+        (entry.tithi ?? '').toLowerCase().includes(q) ||
+        daily.nakshatraMr.toLowerCase().includes(q) ||
+        daily.nakshatraEn.toLowerCase().includes(q)
       );
     });
   }, [searchQuery, activeCategory]);
@@ -412,6 +468,47 @@ export const DevotionalBookingCalendar: React.FC<DevotionalBookingCalendarProps>
     }
   };
 
+  if (calendarStyle === 'traditional') {
+    return (
+      <div id="shared-marathi-calendar" data-booking-mode={mode}>
+        <TraditionalPanchangCalendar
+          viewYear={viewYear}
+          viewMonth={viewMonth}
+          todayKey={todayKey}
+          cells={cells}
+          marathiMonthSpans={marathiMonthSpans}
+          programsByDate={programsByDate}
+          panchangByDate={panchangByDate}
+          monthPrograms={monthPrograms}
+          monthPanchangList={monthPanchangList}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          activeCategory={activeCategory}
+          onCategoryChange={setActiveCategory}
+          calendarStyle={calendarStyle}
+          onStyleChange={handleStyleChange}
+          language={language}
+          onLanguageChange={handleLanguageChange}
+          onPrevMonth={goPrevMonth}
+          onNextMonth={goNextMonth}
+          onToday={goToday}
+          onJumpYear={jumpToYear}
+          onExportPdf={() => void handleExportPdf()}
+          exportingPdf={exportingPdf}
+          shareNote={shareNote}
+          onShareProgram={(p) => void handleShareProgram(p)}
+          bookingMode={mode}
+          selectedBookingDate={selectedDate}
+          bookings={bookings}
+          availability={availability}
+          onSelectAvailableDate={onSelectAvailableDate}
+          monthFilteredBookingSlots={monthFilteredBookingSlots}
+          showBookingRules
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       id="shared-marathi-calendar"
@@ -423,23 +520,62 @@ export const DevotionalBookingCalendar: React.FC<DevotionalBookingCalendarProps>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 space-y-1">
             <h4 className="font-serif text-lg font-semibold tracking-tight text-[#2E1D12] sm:text-xl">
-              {MONTH_NAMES_MR[viewMonth]} {toDevanagariDigits(viewYear)}
+              {GREGORIAN_MONTHS[language][viewMonth]} {formatCalendarNumber(viewYear, language)}
               <span className="ml-2 text-sm font-normal text-[#866A52] tabular-nums">
-                ({viewYear})
+                ({language === 'mr' ? viewYear : toDevanagariDigits(viewYear)})
               </span>
             </h4>
             <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#6B4F39]">
               <span className="font-medium text-[#6D1F1B]">
-                {marathiMonthSpans.map((s) => s.marathiLabel).join(' · ')}
+                {marathiMonthSpans
+                  .map((s) => (language === 'mr' ? s.marathiLabel : s.month))
+                  .join(' · ')}
               </span>
               <span aria-hidden="true" className="text-[#C7A667]">
                 ·
               </span>
-              <span>{DEFAULT_PANCHANG_LOCATION}</span>
+              <span>
+                {language === 'mr'
+                  ? DEFAULT_PANCHANG_LOCATION
+                  : 'Chandrapur, Maharashtra (IST)'}
+              </span>
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div
+              className="inline-flex shrink-0 rounded-lg border border-[#D8C39A] bg-[#FFFDF9] p-0.5"
+              role="group"
+              aria-label="Calendar Style"
+            >
+              <button
+                type="button"
+                onClick={() => handleStyleChange('traditional')}
+                aria-pressed={false}
+                className="rounded-md px-2 py-1 text-[11px] font-medium whitespace-nowrap text-[#133C75] transition-colors hover:bg-[#EAF1FA] sm:text-xs"
+              >
+                {ui.traditionalLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleStyleChange('modern')}
+                aria-pressed={true}
+                className="rounded-md bg-[#6D1F1B] px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-[#FFF9EE] sm:text-xs"
+              >
+                {ui.modernLabel}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleLanguageChange(language === 'mr' ? 'en' : 'mr')}
+              aria-label={`Switch language to ${ui.langToggleLabel}`}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#D8C39A] bg-[#FFFDF9] px-2 py-1.5 text-[11px] font-semibold text-[#133C75] whitespace-nowrap transition-colors hover:bg-[#F3EBDC] sm:text-xs"
+            >
+              <Languages className="h-3.5 w-3.5 text-[#B85014]" aria-hidden="true" />
+              <span>{ui.langToggleLabel}</span>
+            </button>
+
             <div className="inline-flex shrink-0 rounded-lg border border-[#D8C39A] bg-[#FFFDF9] p-0.5">
               {QUICK_YEARS.map((yr) => (
                 <button
@@ -453,7 +589,7 @@ export const DevotionalBookingCalendar: React.FC<DevotionalBookingCalendarProps>
                       : 'text-[#5E4431] hover:bg-[#F3EBDC]'
                   }`}
                 >
-                  {toDevanagariDigits(yr)}
+                  {formatCalendarNumber(yr, language)}
                 </button>
               ))}
             </div>
@@ -463,14 +599,14 @@ export const DevotionalBookingCalendar: React.FC<DevotionalBookingCalendarProps>
               onClick={goToday}
               className="rounded-lg border border-[#D8C39A] bg-[#FFFDF9] px-2.5 py-1.5 text-xs font-medium text-[#5E4431] whitespace-nowrap transition-colors hover:bg-[#F3EBDC]"
             >
-              आज
+              {ui.today}
             </button>
 
             <div className="inline-flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 onClick={goPrevMonth}
-                aria-label="मागील महिना"
+                aria-label={ui.prevMonth}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#D8C39A] bg-[#FFFDF9] text-[#5E4431] transition-colors hover:bg-[#F3EBDC]"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -478,7 +614,7 @@ export const DevotionalBookingCalendar: React.FC<DevotionalBookingCalendarProps>
               <button
                 type="button"
                 onClick={goNextMonth}
-                aria-label="पुढील महिना"
+                aria-label={ui.nextMonth}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#D8C39A] bg-[#FFFDF9] text-[#5E4431] transition-colors hover:bg-[#F3EBDC]"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -533,7 +669,7 @@ export const DevotionalBookingCalendar: React.FC<DevotionalBookingCalendarProps>
               ) : (
                 <CalendarDays className="h-3.5 w-3.5" />
               )}
-              <span>{calendarLayout === 'grid' ? 'यादी' : 'महिना'}</span>
+              <span>{calendarLayout === 'grid' ? ui.listView : ui.gridView}</span>
             </button>
 
             <button
@@ -543,7 +679,7 @@ export const DevotionalBookingCalendar: React.FC<DevotionalBookingCalendarProps>
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#6D1F1B] px-3 py-1.5 text-xs font-medium text-[#FFF9EE] whitespace-nowrap transition-colors hover:bg-[#561714] disabled:opacity-50"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>{exportingPdf ? 'तयार होत आहे…' : 'PDF डाउनलोड'}</span>
+              <span>{exportingPdf ? ui.downloadingPdf : ui.downloadPdf}</span>
             </button>
           </div>
         </div>
@@ -560,7 +696,7 @@ export const DevotionalBookingCalendar: React.FC<DevotionalBookingCalendarProps>
                 : 'text-[#5E4431] hover:bg-[#EFE6D5]'
             }`}
           >
-            सर्व
+            {ui.allFilter}
           </button>
           {visibleCategoryFilters.map((cat) => {
             const active = activeCategory === cat.key;
@@ -580,7 +716,7 @@ export const DevotionalBookingCalendar: React.FC<DevotionalBookingCalendarProps>
                   className={`h-1.5 w-1.5 rounded-full ${getFilterDotClass(cat.key)}`}
                   aria-hidden="true"
                 />
-                <span>{cat.label}</span>
+                <span>{getLocalizedUnifiedCategoryLabel(cat.key, language)}</span>
               </button>
             );
           })}
@@ -600,7 +736,7 @@ export const DevotionalBookingCalendar: React.FC<DevotionalBookingCalendarProps>
       {calendarLayout === 'grid' ? (
         <div className="w-full">
           <div className="grid grid-cols-7 gap-0.5 border-b border-[#D8C39A] pb-2 text-center text-[11px] font-semibold text-[#6D1F1B] sm:gap-1.5 sm:text-xs">
-            {WEEKDAYS_MR.map((wd, idx) => (
+            {WEEKDAYS_SHORT[language].map((wd, idx) => (
               <div
                 key={wd}
                 className={`py-1 ${
@@ -645,9 +781,9 @@ export const DevotionalBookingCalendar: React.FC<DevotionalBookingCalendarProps>
               );
               const primaryLabel =
                 dayPrograms[0]?.name ??
-                festivalEntry?.shortLabel ??
-                holidayEntry?.shortLabel ??
-                tithiEntry?.shortLabel ??
+                (festivalEntry ? getLocalizedPanchangShortLabel(festivalEntry, language) : undefined) ??
+                (holidayEntry ? getLocalizedPanchangShortLabel(holidayEntry, language) : undefined) ??
+                (tithiEntry ? getLocalizedPanchangShortLabel(tithiEntry, language) : undefined) ??
                 '';
 
               const dayBookingTypes = confirmedBookingTypesByDate.get(cell.dateKey);
@@ -918,15 +1054,15 @@ export const DevotionalBookingCalendar: React.FC<DevotionalBookingCalendarProps>
                     {' · '}
                     {entry.marathiMonth}
                   </p>
-                  <p className="font-semibold">{entry.title}</p>
+                  <p className="font-semibold">{getLocalizedPanchangTitle(entry, language)}</p>
                   <p className="text-[11px] text-[#5E4431]">
-                    {formatMarathiDisplayDate(entry.date)}
+                    {formatCalendarDisplayDate(entry.date, language)}
                   </p>
                   {entry.tithi && (
                     <p className="text-[11px] text-[#6B4F39]">{entry.tithi}</p>
                   )}
                   {entry.tithiWindow && (
-                    <p className="text-[10.5px] text-[#866A52]">तिथी: {entry.tithiWindow}</p>
+                    <p className="text-[10.5px] text-[#866A52]">{ui.tithiLabel}: {entry.tithiWindow}</p>
                   )}
                 </article>
               ))}
@@ -945,7 +1081,7 @@ export const DevotionalBookingCalendar: React.FC<DevotionalBookingCalendarProps>
           <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#EAE0CC] pb-2.5">
             <div>
               <h5 className="font-serif text-sm font-semibold text-[#2E1D12] sm:text-base">
-                {formatMarathiDisplayDate(inspectedDateKey)}
+                {formatCalendarDisplayDate(inspectedDateKey, language)}
                 <span className="ml-2 text-xs font-normal text-[#866A52] tabular-nums">
                   ({inspectedDateKey})
                 </span>

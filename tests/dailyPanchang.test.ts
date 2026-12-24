@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { MARATHI_PANCHANG_ENTRIES, groupPanchangByDate } from '../src/utils/marathiCalendar.ts';
+import {
+  NAKSHATRAS,
+  computeNakshatraIndex,
+  formatCalendarDisplayDate,
+  getDailyPanchangInfo,
+  getHighlightKind,
+  getLocalizedPanchangShortLabel,
+  getLocalizedPanchangTitle,
+  translateTithiText,
+} from '../src/utils/dailyPanchang.ts';
+
+test('computeNakshatraIndex always returns a valid 0..26 Nakshatra index and advances smoothly', () => {
+  const seen = new Set<number>();
+  const base = Date.UTC(2027, 0, 1);
+  for (let i = 0; i < 30; i++) {
+    const dt = new Date(base + i * 86_400_000);
+    const key = dt.toISOString().slice(0, 10);
+    const idx = computeNakshatraIndex(key);
+    assert.ok(idx >= 0 && idx <= 26, `Out of range Nakshatra ${idx} on ${key}`);
+    seen.add(idx);
+  }
+  // Over 30 days (> 27.32 sidereal month), most/all 27 nakshatras appear
+  assert.ok(seen.size >= 24, `Expected >=24 distinct nakshatras in 30 days, got ${seen.size}`);
+  assert.equal(NAKSHATRAS.length, 27);
+});
+
+test('getDailyPanchangInfo anchors to verified Panchang entries and Amanta month spans', () => {
+  const grouped = groupPanchangByDate(MARATHI_PANCHANG_ENTRIES);
+
+  // Verified Ekadashi: 2027-01-03 Saphala Ekadashi (Margashirsha Krishna Ekadashi)
+  const ekadashi = getDailyPanchangInfo('2027-01-03', grouped.get('2027-01-03') ?? []);
+  assert.equal(ekadashi.isVerifiedTithi, true);
+  assert.equal(ekadashi.isEkadashi, true);
+  assert.equal(ekadashi.paksha, 'KRISHNA');
+  assert.equal(ekadashi.tithiMr, 'एकादशी');
+  assert.equal(ekadashi.tithiEn, 'Ekadashi');
+  assert.equal(ekadashi.marathiMonthMr, 'मार्गशीर्ष');
+  assert.equal(ekadashi.marathiMonthEn, 'Margashirsha');
+
+  // Verified Amavasya: 2027-01-07
+  const amavasya = getDailyPanchangInfo('2027-01-07', grouped.get('2027-01-07') ?? []);
+  assert.equal(amavasya.isAmavasya, true);
+  assert.equal(amavasya.tithiMr, 'अमावस्या');
+  assert.equal(amavasya.tithiEn, 'Amavasya');
+
+  // Verified Purnima + Hanuman Jayanti: 2027-04-20
+  const purnima = getDailyPanchangInfo('2027-04-20', grouped.get('2027-04-20') ?? []);
+  assert.equal(purnima.isPurnima, true);
+  assert.equal(purnima.isFestival, true);
+  assert.equal(purnima.tithiMr, 'पौर्णिमा');
+  assert.equal(purnima.tithiEn, 'Purnima');
+  assert.equal(getHighlightKind(grouped.get('2027-04-20') ?? []), 'festival');
+
+  // Non-featured regular day still gets valid Amanta month, Paksha, Tithi, and Nakshatra
+  const regular = getDailyPanchangInfo('2027-01-12', grouped.get('2027-01-12') ?? []);
+  assert.equal(regular.marathiMonthMr, 'पौष');
+  assert.equal(regular.marathiMonthEn, 'Pausha');
+  assert.equal(regular.paksha, 'SHUKLA');
+  assert.ok(regular.tithiMr.length > 0 && regular.tithiEn.length > 0);
+  assert.ok(regular.nakshatraMr.length > 0 && regular.nakshatraEn.length > 0);
+});
+
+test('Marathi and English translation helpers cover titles, short labels, dates, and Tithi', () => {
+  const grouped = groupPanchangByDate(MARATHI_PANCHANG_ENTRIES);
+  const gudi = grouped.get('2027-04-07')?.find((e) => e.category === 'festival');
+  assert.ok(gudi);
+  assert.equal(getLocalizedPanchangTitle(gudi, 'mr'), 'गुढीपाडवा');
+  assert.equal(getLocalizedPanchangTitle(gudi, 'en'), 'Gudi Padwa');
+  assert.equal(getLocalizedPanchangShortLabel(gudi, 'en'), 'Gudi Padwa');
+
+  const shivjayanti = grouped.get('2027-02-19')?.find((e) => e.category === 'holiday');
+  assert.ok(shivjayanti);
+  assert.equal(getLocalizedPanchangTitle(shivjayanti, 'en'), 'Chhatrapati Shivaji Maharaj Jayanti');
+
+  assert.equal(translateTithiText('शुक्ल एकादशी', 'en'), 'Shukla Ekadashi');
+  assert.equal(translateTithiText('कृष्ण चतुर्थी (मंगळवार)', 'en'), 'Krishna Chaturthi (Tuesday)');
+  assert.match(formatCalendarDisplayDate('2026-12-26', 'mr'), /२६ डिसेंबर २०२६/);
+  assert.match(formatCalendarDisplayDate('2026-12-26', 'en'), /26 December 2026 \(Saturday\)/);
+});
+
+test('getHighlightKind prioritizes festivals, ekadashi, purnima, amavasya cleanly', () => {
+  const grouped = groupPanchangByDate(MARATHI_PANCHANG_ENTRIES);
+  assert.equal(getHighlightKind(grouped.get('2027-01-03') ?? []), 'ekadashi');
+  assert.equal(getHighlightKind(grouped.get('2027-01-22') ?? []), 'purnima');
+  assert.equal(getHighlightKind(grouped.get('2027-01-07') ?? []), 'amavasya');
+  assert.equal(getHighlightKind(grouped.get('2027-01-25') ?? []), 'sankashti');
+  assert.equal(getHighlightKind(grouped.get('2027-01-26') ?? []), 'holiday');
+  assert.equal(getHighlightKind([]), null);
+});

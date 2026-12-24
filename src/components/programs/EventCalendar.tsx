@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Clock,
   Download,
+  Languages,
   List,
   MapPin,
   Moon,
@@ -13,6 +14,18 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { TraditionalPanchangCalendar } from './TraditionalPanchangCalendar';
+import {
+  CALENDAR_LANG_STORAGE_KEY,
+  CALENDAR_STYLE_STORAGE_KEY,
+  CALENDAR_UI_STRINGS,
+  GREGORIAN_MONTHS,
+  formatCalendarNumber,
+  getDailyPanchangInfo,
+  getLocalizedUnifiedCategoryLabel,
+  type CalendarLanguage,
+  type CalendarStyle,
+} from '../../utils/dailyPanchang';
 import type { Program } from '../../types/Transaction';
 import { PROGRAM_STATUS_META } from '../../utils/programs';
 import {
@@ -78,11 +91,47 @@ export const EventCalendar: React.FC<EventCalendarProps> = ({ programs, onSelect
   const [viewYear, setViewYear] = useState(now.getFullYear());
   const [viewMonth, setViewMonth] = useState(now.getMonth());
   const [calendarLayout, setCalendarLayout] = useState<'grid' | 'list'>('grid');
+  const [calendarStyle, setCalendarStyle] = useState<CalendarStyle>(() => {
+    try {
+      const saved = window.localStorage.getItem(CALENDAR_STYLE_STORAGE_KEY);
+      return saved === 'modern' ? 'modern' : 'traditional';
+    } catch {
+      return 'traditional';
+    }
+  });
+  const [language, setLanguage] = useState<CalendarLanguage>(() => {
+    try {
+      const saved = window.localStorage.getItem(CALENDAR_LANG_STORAGE_KEY);
+      return saved === 'en' ? 'en' : 'mr';
+    } catch {
+      return 'mr';
+    }
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<UnifiedCalendarCategory | 'ALL'>('ALL');
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [shareNote, setShareNote] = useState('');
   const [exportingPdf, setExportingPdf] = useState(false);
+
+  const handleStyleChange = (next: CalendarStyle) => {
+    setCalendarStyle(next);
+    try {
+      window.localStorage.setItem(CALENDAR_STYLE_STORAGE_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleLanguageChange = (next: CalendarLanguage) => {
+    setLanguage(next);
+    try {
+      window.localStorage.setItem(CALENDAR_LANG_STORAGE_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const ui = CALENDAR_UI_STRINGS[language];
 
   // Non-PII approved booking slots so calendar distinguishes Saturday Mandir vs Other-Day Bookings
   const [bookings, setBookings] = useState<PathBookingRequest[]>([]);
@@ -135,11 +184,14 @@ export const EventCalendar: React.FC<EventCalendarProps> = ({ programs, onSelect
       const unified = mapPanchangToUnifiedCategory(entry);
       if (activeCategory !== 'ALL' && unified !== activeCategory) return false;
       if (!q) return true;
+      const daily = getDailyPanchangInfo(entry.date, [entry]);
       return (
         entry.title.toLowerCase().includes(q) ||
         entry.shortLabel.toLowerCase().includes(q) ||
         entry.marathiMonth.toLowerCase().includes(q) ||
-        (entry.tithi ?? '').toLowerCase().includes(q)
+        (entry.tithi ?? '').toLowerCase().includes(q) ||
+        daily.nakshatraMr.toLowerCase().includes(q) ||
+        daily.nakshatraEn.toLowerCase().includes(q)
       );
     });
   }, [searchQuery, activeCategory]);
@@ -274,6 +326,41 @@ export const EventCalendar: React.FC<EventCalendarProps> = ({ programs, onSelect
     );
   };
 
+  if (calendarStyle === 'traditional') {
+    return (
+      <TraditionalPanchangCalendar
+        viewYear={viewYear}
+        viewMonth={viewMonth}
+        todayKey={todayKey}
+        cells={cells}
+        marathiMonthSpans={marathiMonthSpans}
+        programsByDate={programsByDate}
+        panchangByDate={panchangByDate}
+        monthPrograms={monthPrograms}
+        monthPanchangList={monthPanchangList}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        activeCategory={activeCategory}
+        onCategoryChange={setActiveCategory}
+        calendarStyle={calendarStyle}
+        onStyleChange={handleStyleChange}
+        language={language}
+        onLanguageChange={handleLanguageChange}
+        onPrevMonth={goPrevMonth}
+        onNextMonth={goNextMonth}
+        onToday={goToday}
+        onJumpYear={jumpToYear}
+        onExportPdf={() => void handleExportPdf()}
+        exportingPdf={exportingPdf}
+        shareNote={shareNote}
+        onShareProgram={(p) => void handleShareProgram(p)}
+        onSelectProgramDetails={onSelectProgram}
+        bookings={bookings}
+        availability={availability}
+      />
+    );
+  }
+
   return (
     <section
       aria-labelledby="event-calendar-heading"
@@ -285,7 +372,7 @@ export const EventCalendar: React.FC<EventCalendarProps> = ({ programs, onSelect
           <div className="flex flex-wrap items-center gap-2">
             <CalendarDays className="h-5 w-5 shrink-0 text-[#7A231D]" aria-hidden="true" />
             <h3 id="event-calendar-heading" className="section-title text-[#7A231D]">
-              मराठी पंचांग व कार्यक्रम दिनदर्शिका — {MONTH_NAMES_MR[viewMonth]} {toDevanagariDigits(viewYear)} ({viewYear})
+              {GREGORIAN_MONTHS[language][viewMonth]} {formatCalendarNumber(viewYear, language)} ({viewYear})
             </h3>
           </div>
           <p className="inline-flex flex-wrap items-center gap-1.5 text-xs font-medium text-[#70430D]">
@@ -295,14 +382,50 @@ export const EventCalendar: React.FC<EventCalendarProps> = ({ programs, onSelect
                 key={`${span.year}-${span.month}`}
                 className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-[#7A231D]"
               >
-                {span.marathiLabel}
+                {language === 'mr' ? span.marathiLabel : span.month}
               </span>
             ))}
-            <span className="text-[#8B6239]">· {DEFAULT_PANCHANG_LOCATION}</span>
+            <span className="text-[#8B6239]">
+              ·{' '}
+              {language === 'mr'
+                ? DEFAULT_PANCHANG_LOCATION
+                : 'Chandrapur, Maharashtra (IST)'}
+            </span>
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <div
+            className="inline-flex rounded-lg border border-amber-300 bg-white p-0.5"
+            role="group"
+            aria-label="Calendar Style"
+          >
+            <button
+              type="button"
+              onClick={() => handleStyleChange('traditional')}
+              aria-pressed={false}
+              className="rounded-md px-2 py-1 text-[11px] font-medium text-[#133C75] hover:bg-[#EAF1FA] sm:text-xs"
+            >
+              {ui.traditionalLabel}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleStyleChange('modern')}
+              aria-pressed={true}
+              className="rounded-md bg-[#7A231D] px-2 py-1 text-[11px] font-semibold text-white sm:text-xs"
+            >
+              {ui.modernLabel}
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleLanguageChange(language === 'mr' ? 'en' : 'mr')}
+            aria-label={`Switch language to ${ui.langToggleLabel}`}
+            className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2 py-1.5 text-[11px] font-semibold text-[#133C75] hover:bg-amber-50 sm:text-xs"
+          >
+            <Languages className="h-3.5 w-3.5 text-[#C85A17]" aria-hidden="true" />
+            <span>{ui.langToggleLabel}</span>
+          </button>
           <div className="inline-flex rounded-lg border border-amber-300 bg-white p-0.5">
             {QUICK_YEARS.map((yr) => (
               <button
@@ -400,7 +523,7 @@ export const EventCalendar: React.FC<EventCalendarProps> = ({ programs, onSelect
                 }`}
               >
                 <span className={`h-2 w-2 rounded-full ${cat.dotClass}`} aria-hidden="true" />
-                <span>{cat.label}</span>
+                <span>{getLocalizedUnifiedCategoryLabel(cat.key, language)}</span>
               </button>
             );
           })}
