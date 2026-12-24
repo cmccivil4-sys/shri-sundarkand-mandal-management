@@ -35,7 +35,8 @@ function unb64(value: string) {
   return Uint8Array.from(binary, (c) => c.charCodeAt(0));
 }
 async function sha256(value: string) {
-  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))))\n    .map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))))
+    .map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 async function encryptToken(token: string) {
   const raw = Deno.env.get("GOOGLE_TOKEN_ENCRYPTION_KEY") ?? "";
