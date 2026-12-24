@@ -4,6 +4,7 @@ import { CalendarDays, Wallet, RefreshCw, ArrowUpRight, ArrowDownLeft } from 'lu
 import { loadCloudFinancialSnapshot, loadMemberDashboardSummary, loadUserDashboardOverview, buildCloudMonthSummary, buildCloudLifetimeSummary, type CloudFinancialSnapshot, type CloudScopedSummary, type MemberDashboardSummary, type UserDashboardOverview } from '../services/cloudReportingService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { getMonthKey } from '../utils/date';
+import { useLanguage } from '../contexts/LanguageContext';
 
 const appLocale = () => document.documentElement.lang === 'hi' ? 'hi-IN' : document.documentElement.lang === 'en' ? 'en-IN' : 'mr-IN';
 const money = (value: number, symbol = '₹') => `${symbol}${value.toLocaleString(appLocale(), { maximumFractionDigits: 2 })}`;
@@ -107,6 +108,8 @@ const UserDashboardView: React.FC<{data:UserDashboardOverview;onRefresh:()=>void
 );
 
 const Dashboard: React.FC = () => {
+  const { language } = useLanguage();
+  void language;
   const [snapshot,setSnapshot] = useState<CloudFinancialSnapshot|null>(null);
   const [memberSummary,setMemberSummary] = useState<MemberDashboardSummary|null>(null);
   const [userOverview,setUserOverview] = useState<UserDashboardOverview|null>(null);
