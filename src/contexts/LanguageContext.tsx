@@ -1140,6 +1140,11 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
   }
 };
 
+const reverseDictionaries: Record<'hi' | 'en', Record<string, string>> = {
+  hi: Object.fromEntries(Object.entries(dictionaries.hi).map(([source, translated]) => [translated, source])),
+  en: Object.fromEntries(Object.entries(dictionaries.en).map(([source, translated]) => [translated, source])),
+};
+
 const LanguageContext = createContext<{language:AppLanguage; setLanguage:(language:AppLanguage)=>Promise<void>; t:(value:string)=>string}>({
   language:'mr', setLanguage:async()=>{}, t:(value)=>value
 });
