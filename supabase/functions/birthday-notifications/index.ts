@@ -17,6 +17,15 @@ function localDateParts(timeZone: string) {
   const value = Object.fromEntries(parts.map((p) => [p.type, p.value]));
   return { date: `${value.year}-${value.month}-${value.day}`, monthDay: `${value.month}-${value.day}`, hour: Number(value.hour) };
 }
+async function sha256Hex(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function randomWebhookToken() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)))
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 function toIndianRecipient(phone: string) {
   const digits = phone.replace(/\D/g, "");
   if (digits.length === 10) return `91${digits}`;
@@ -111,17 +120,43 @@ Deno.serve(async (req: Request) => {
           .select("id,status").eq("directory_member_id", member.id)
           .eq("notification_date", local.date).eq("channel", "SMS").maybeSingle();
         if (existingSms && existingSms.status !== "FAILED") continue;
+
+        let smsLogId: string;
         if (existingSms) {
-          await db.from("birthday_notification_logs").update({
-            status: "QUEUED", error_code: null, provider_message_id: null, sent_at: new Date().toISOString(),
-          }).eq("id", existingSms.id);
+          const { data: resetLog, error: resetError } = await db.from("birthday_notification_logs")
+            .update({ status: "QUEUED", error_code: null, provider_message_id: null, sent_at: null })
+            .eq("id", existingSms.id).select("id").single();
+          if (resetError || !resetLog) { failures += 1; continue; }
+          smsLogId = resetLog.id;
         } else {
-          const { error: reserveError } = await db.from("birthday_notification_logs").insert({
+          const { data: reservedLog, error: reserveError } = await db.from("birthday_notification_logs").insert({
             mandal_id: setting.mandal_id, directory_member_id: member.id,
             notification_date: local.date, channel: "SMS", status: "QUEUED",
-          });
-          if (reserveError) { if (reserveError.code !== "23505") failures += 1; continue; }
+          }).select("id").single();
+          if (reserveError || !reservedLog) { if (reserveError?.code !== "23505") failures += 1; continue; }
+          smsLogId = reservedLog.id;
         }
+
+        const webhookToken = randomWebhookToken();
+        const tokenHash = await sha256Hex(webhookToken);
+        const tokenExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+        const { error: tokenError } = await db.from("birthday_notification_sms_webhook_tokens").upsert({
+          log_id: smsLogId, token_hash: tokenHash, expires_at: tokenExpiresAt,
+        }, { onConflict: "log_id" });
+        if (tokenError) {
+          await db.from("birthday_notification_logs").update({ status: "FAILED", error_code: "WEBHOOK_TOKEN_SETUP_FAILED" }).eq("id", smsLogId);
+          failures += 1;
+          continue;
+        }
+
+        const supabaseUrl = Deno.env.get("SUPABASE_URL");
+        if (!supabaseUrl) {
+          await db.from("birthday_notification_logs").update({ status: "FAILED", error_code: "SUPABASE_URL_MISSING" }).eq("id", smsLogId);
+          failures += 1;
+          continue;
+        }
+        const webhookUrl = new URL("/functions/v1/brevo-sms-status", supabaseUrl);
+        webhookUrl.searchParams.set("token", webhookToken);
 
         const smsResponse = await fetch("https://api.brevo.com/v3/transactionalSMS/send", {
           method: "POST",
@@ -134,21 +169,22 @@ Deno.serve(async (req: Request) => {
             type: "transactional",
             tag: "mandal-birthday",
             unicodeEnabled: true,
+            webUrl: webhookUrl.toString(),
           }),
         });
         const smsResult = await smsResponse.json().catch(() => ({}));
-        if (!smsResponse.ok) {
+        if (!smsResponse.ok || !smsResult.messageId) {
           failures += 1;
           await db.from("birthday_notification_logs").update({
             status: "FAILED",
-            error_code: String(smsResult.code ?? smsResponse.status).slice(0, 120),
-          }).eq("directory_member_id", member.id).eq("notification_date", local.date).eq("channel", "SMS");
+            error_code: String(smsResult.code ?? (smsResponse.ok ? "MISSING_MESSAGE_ID" : smsResponse.status)).slice(0, 120),
+          }).eq("id", smsLogId);
+          await db.from("birthday_notification_sms_webhook_tokens").delete().eq("log_id", smsLogId);
         } else {
           const { error: smsLogError } = await db.from("birthday_notification_logs").update({
-            status: "QUEUED",
-            provider_message_id: String(smsResult.messageId ?? ""),
+            provider_message_id: String(smsResult.messageId),
             sent_at: new Date().toISOString(),
-          }).eq("directory_member_id", member.id).eq("notification_date", local.date).eq("channel", "SMS");
+          }).eq("id", smsLogId);
           if (smsLogError) failures += 1;
           else smsQueued += 1;
         }
