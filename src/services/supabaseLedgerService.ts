@@ -18,14 +18,20 @@ function client() {
   return supabase;
 }
 
-export async function getActiveMandalContext(): Promise<{ mandalId: string; role: 'admin' | 'member' }> {
+export type MandalRole = 'admin' | 'sub_admin' | 'member' | 'user';
+
+export async function getActiveMandalContext(): Promise<{ mandalId: string; role: MandalRole }> {
   const db = client();
   const { data: userData, error: userError } = await db.auth.getUser();
   if (userError || !userData.user) throw new Error('Please sign in.');
-  const { data, error } = await db.from('mandal_members').select('mandal_id, role')
-    .eq('user_id', userData.user.id).eq('is_active', true).single();
+
+  const { data, error } = await db.rpc('get_current_mandal_context');
   if (error) throw error;
-  return { mandalId: data.mandal_id, role: data.role === 'admin' || data.role === 'sub_admin' ? 'admin' : 'member' };
+  const context = Array.isArray(data) ? data[0] : data;
+  if (!context?.mandal_id || !['admin', 'sub_admin', 'member', 'user'].includes(context.role)) {
+    throw new Error('Mandal access is not approved for this account.');
+  }
+  return { mandalId: context.mandal_id, role: context.role as MandalRole };
 }
 
 export async function getActiveMandalId(): Promise<string> {
