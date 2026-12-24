@@ -101,6 +101,56 @@ $$;
 SQL
 }
 
+
+assert_private_table_privilege_baseline() {
+  local db="$1"
+  psql --set=ON_ERROR_STOP=1 --dbname="$db" <<'SQL'
+CREATE TABLE IF NOT EXISTS public.admin_security_pin_events (id uuid PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS public.admin_security_pins (id uuid PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS public.bhajan_library_upload_sessions (id uuid PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS public.birthday_notification_sms_webhook_tokens (id uuid PRIMARY KEY);
+ALTER TABLE public.admin_security_pin_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.admin_security_pins ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.bhajan_library_upload_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.birthday_notification_sms_webhook_tokens ENABLE ROW LEVEL SECURITY;
+GRANT ALL PRIVILEGES ON TABLE
+  public.admin_security_pin_events,
+  public.admin_security_pins,
+  public.bhajan_library_upload_sessions,
+  public.birthday_notification_sms_webhook_tokens
+TO anon, authenticated;
+SQL
+  run_migration "$db" "20261224210000_staging_security_privilege_baseline.sql"
+  psql --set=ON_ERROR_STOP=1 --dbname="$db" <<'SQL'
+DO $assert$
+DECLARE
+  v_table text;
+BEGIN
+  FOREACH v_table IN ARRAY ARRAY[
+    'admin_security_pin_events',
+    'admin_security_pins',
+    'bhajan_library_upload_sessions',
+    'birthday_notification_sms_webhook_tokens'
+  ] LOOP
+    IF has_table_privilege('anon', format('public.%I', v_table), 'SELECT')
+       OR has_table_privilege('anon', format('public.%I', v_table), 'INSERT')
+       OR has_table_privilege('anon', format('public.%I', v_table), 'UPDATE')
+       OR has_table_privilege('anon', format('public.%I', v_table), 'DELETE')
+       OR has_table_privilege('authenticated', format('public.%I', v_table), 'SELECT')
+       OR has_table_privilege('authenticated', format('public.%I', v_table), 'INSERT')
+       OR has_table_privilege('authenticated', format('public.%I', v_table), 'UPDATE')
+       OR has_table_privilege('authenticated', format('public.%I', v_table), 'DELETE') THEN
+      RAISE EXCEPTION 'Direct client privileges remain on private table %', v_table;
+    END IF;
+    IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = format('public.%I', v_table)::regclass) THEN
+      RAISE EXCEPTION 'RLS is not enabled on private table %', v_table;
+    END IF;
+  END LOOP;
+END;
+$assert$;
+SQL
+}
+
 create_test_database "$clean_db"
 for migration in \
   01_initial_schema.sql \
@@ -112,6 +162,7 @@ do
   run_migration "$clean_db" "$migration"
 done
 assert_migration_schema "$clean_db"
+assert_private_table_privilege_baseline "$clean_db"
 
 for migration in \
   05_phase3_1_preflight_and_ledger_alignment.sql \
@@ -135,5 +186,6 @@ do
   run_migration "$upgrade_db" "$migration"
 done
 assert_migration_schema "$upgrade_db"
+assert_private_table_privilege_baseline "$upgrade_db"
 
-echo "Migration clean-install, rerun, and legacy-upgrade checks passed."
+echo "Migration clean-install, rerun, legacy-upgrade, and private-table privilege checks passed."
