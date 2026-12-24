@@ -21,3 +21,12 @@
     radial-gradient(circle at 85% 80%, rgba(198, 93, 0, 0.08) 0%, rgba(251, 246, 233, 0) 48%),
     linear-gradient(180deg, #fdf9ef 0%, #f8efd9 100%);
 }
+
+/* Keep Devanagari glyph shaping consistent across Marathi and Hindi layouts. */
+:lang(mr), :lang(hi) {
+  font-family: "Noto Sans Devanagari", system-ui, sans-serif;
+  font-synthesis: none;
+}
+:lang(en) {
+  font-family: "Noto Sans Devanagari", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
