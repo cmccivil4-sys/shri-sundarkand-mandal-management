@@ -19,11 +19,14 @@ const LanguageContext = createContext<{language:AppLanguage; setLanguage:(langua
 });
 
 function translateText(value: string, language: AppLanguage): string {
-  if (language === 'mr') return value;
-  const dictionary = dictionaries[language];
   const trimmed = value.trim();
-  const translated = dictionary[trimmed];
-  if (!translated) return value;
+  let sourceKey = trimmed;
+  for (const dictionary of [dictionaries.hi, dictionaries.en]) {
+    const original = Object.entries(dictionary).find(([, translated]) => translated === trimmed)?.[0];
+    if (original) { sourceKey = original; break; }
+  }
+  const translated = dictionaries[language][sourceKey];
+  if (!translated) return value.replace(trimmed, sourceKey);
   return value.replace(trimmed, translated);
 }
 
@@ -50,7 +53,7 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
     document.documentElement.lang = language === 'mr' ? 'mr' : language === 'hi' ? 'hi' : 'en';
     const apply = (root: Node) => {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      const nodes: Text[] = [];
+      const nodes: Text[] = root.nodeType === Node.TEXT_NODE ? [root as Text] : [];
       while (walker.nextNode()) nodes.push(walker.currentNode as Text);
       nodes.forEach(node => {
         const parent = node.parentElement;
