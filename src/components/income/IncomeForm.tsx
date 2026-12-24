@@ -7,18 +7,20 @@ import { createAdminTransaction, LedgerRow, updateLedgerTransaction } from '../.
 import { ReceiptShareModal } from '../ledger/ReceiptShareModal';
 import { canShareOfficialReceipt } from '../../utils/receiptShare';
 
-interface Props { onSuccess?: () => void; editTransaction?: IncomeTransaction; onCancelEdit?: () => void; defaultDate?: string; }
+
+interface Props { onSuccess?: () => void; editTransaction?: IncomeTransaction; onCancelEdit?: () => void; defaultDate?: string; fixedProgramId?: string; fixedProgramName?: string; }
 const categories = ['देणगी','वर्गणी','दानपेटी','सदस्य योगदान','कार्यक्रम देणगी','व्याज','इतर जमा'];
 
-export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCancelEdit, defaultDate }) => {
+export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCancelEdit, defaultDate, fixedProgramId, fixedProgramName }) => {
+  const lockedProgramId = fixedProgramId ?? '';
   const [date,setDate]=useState(editTransaction?.date??defaultDate??'');
   const [category,setCategory]=useState(editTransaction?.category??'');
   const [description,setDescription]=useState(editTransaction?.description??'');
   const [payer,setPayer]=useState(editTransaction?.payer??'');
   const [amount,setAmount]=useState(editTransaction?.amount?.toString()??'');
   const [paymentMode,setPaymentMode]=useState<PaymentMode>(editTransaction?.paymentMode??'CASH');
-  const [scope,setScope]=useState<AccountingScope>(editTransaction?.scope??'REGULAR');
-  const [programId,setProgramId]=useState(editTransaction?.programId??'');
+  const [scope,setScope]=useState<AccountingScope>(lockedProgramId ? 'PROGRAM' : (editTransaction?.scope??'REGULAR'));
+  const [programId,setProgramId]=useState(lockedProgramId || (editTransaction?.programId??''));
   const [referenceNumber,setReferenceNumber]=useState(editTransaction?.referenceNumber??'');
   const [notes,setNotes]=useState(editTransaction?.notes??'');
   const [receiptRequired,setReceiptRequired]=useState(editTransaction?.receiptRequired??false);
@@ -29,13 +31,18 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
   const [lastSavedRow,setLastSavedRow]=useState<LedgerRow|null>(null);
   const [shareModalOpen,setShareModalOpen]=useState(false);
 
+
   useEffect(()=>{ let active=true;
     Promise.all([listCloudPrograms(),getCloudSettings().catch(()=>CLOUD_DEFAULT_SETTINGS)]).then(([p,s])=>{
       if(!active)return; setPrograms(p);setDefaults(s);
-      if(!editTransaction){setPaymentMode(s.defaultPaymentMode);setScope(s.defaultScope);}
+      if(!editTransaction){
+        setPaymentMode(s.defaultPaymentMode);
+        if(lockedProgramId){setScope('PROGRAM');setProgramId(lockedProgramId);}
+        else{setScope(s.defaultScope);}
+      }
     }).catch(e=>{if(active)setErrors([e instanceof Error?e.message:'माहिती लोड करता आली नाही.']);});
     return ()=>{active=false;};
-  },[editTransaction]);
+  },[editTransaction,lockedProgramId]);
 
   const submit=async(e:React.FormEvent)=>{
     e.preventDefault(); const next:string[]=[];
@@ -54,7 +61,9 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
         setLastSavedRow(savedRow);
       }
       setDate(defaultDate??'');setCategory('');setDescription('');setPayer('');setAmount('');
-      setPaymentMode(defaults.defaultPaymentMode);setScope(defaults.defaultScope);setProgramId('');
+      setPaymentMode(defaults.defaultPaymentMode);
+      setScope(lockedProgramId ? 'PROGRAM' : defaults.defaultScope);
+      setProgramId(lockedProgramId);
       setReferenceNumber('');setNotes('');setReceiptRequired(false);
       onSuccess?.();onCancelEdit?.();
     }catch(e){setErrors([e instanceof Error?e.message:'जमा नोंद जतन करता आली नाही.']);}
@@ -78,8 +87,16 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
       <label className="sm:col-span-2 text-sm">वर्णन<textarea required value={description} onChange={e=>setDescription(e.target.value)} className="w-full border rounded px-2 py-1" rows={2}/></label>
       <label className="text-sm">रक्कम (₹)<input required type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} className="w-full border rounded px-2 py-1"/></label>
       <label className="text-sm">पेमेंट मोड<select value={paymentMode} onChange={e=>setPaymentMode(e.target.value as PaymentMode)} className="w-full border rounded px-2 py-1"><option value="CASH">CASH</option><option value="BANK">BANK</option><option value="UPI">UPI</option></select></label>
-      <label className="text-sm">खाते प्रकार<select value={scope} onChange={e=>setScope(e.target.value as AccountingScope)} className="w-full border rounded px-2 py-1"><option value="REGULAR">नियमित मंडळ</option><option value="PROGRAM">कार्यक्रम</option></select></label>
-      {scope==='PROGRAM'&&<label className="text-sm">कार्यक्रम<select value={programId} onChange={e=>setProgramId(e.target.value)} className="w-full border rounded px-2 py-1"><option value="">-- निवडा --</option>{programs.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+      {lockedProgramId ? (
+        <div className="sm:col-span-2 rounded-lg border border-gold-light bg-cream px-3 py-2 text-sm text-maroon">
+          <span className="font-medium">खाते प्रकार:</span> कार्यक्रम — <span className="font-semibold">{fixedProgramName || programs.find(p=>p.id===lockedProgramId)?.name || 'निवडलेला कार्यक्रम'}</span>
+        </div>
+      ) : (
+        <>
+          <label className="text-sm">खाते प्रकार<select value={scope} onChange={e=>setScope(e.target.value as AccountingScope)} className="w-full border rounded px-2 py-1"><option value="REGULAR">नियमित मंडळ</option><option value="PROGRAM">कार्यक्रम</option></select></label>
+          {scope==='PROGRAM'&&<label className="text-sm">कार्यक्रम<select value={programId} onChange={e=>setProgramId(e.target.value)} className="w-full border rounded px-2 py-1"><option value="">-- निवडा --</option>{programs.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+        </>
+      )}
       <label className="text-sm">देणेकर्ता / दाते<input value={payer} onChange={e=>setPayer(e.target.value)} className="w-full border rounded px-2 py-1"/></label>
       <label className="text-sm">संकेत क्रमांक<input value={referenceNumber} onChange={e=>setReferenceNumber(e.target.value)} className="w-full border rounded px-2 py-1"/></label>
       <label className="sm:col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={receiptRequired} onChange={e=>setReceiptRequired(e.target.checked)}/> रसीद आवश्यक आहे?</label>
