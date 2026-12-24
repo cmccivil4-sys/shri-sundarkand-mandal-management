@@ -1,0 +1,235 @@
+import { supabase } from '../lib/supabase';
+import { getActiveMandalContext } from './supabaseLedgerService';
+
+export type V2BookingAvailability = 'AVAILABLE' | 'BOOKED';
+export type V2BookingStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'RESCHEDULED' | 'CANCELLED';
+
+export interface V2BookingCalendarSlot {
+  id: string;
+  serviceDate: string;
+  startTime: string;
+  endTime: string;
+  availability: V2BookingAvailability;
+}
+
+export interface V2PathBookingRequest {
+  id: string;
+  slotId: string;
+  serviceDate: string;
+  startTime: string;
+  endTime: string;
+  status: V2BookingStatus;
+  createdAt: string;
+  updatedAt: string;
+  // Applicant details are returned only for the request owner or a manager,
+  // as enforced by the Staging path_bookings RLS policy.
+  familyName?: string;
+  mobile?: string;
+  address?: string;
+  specialInstructions?: string | null;
+  adminNotes?: string | null;
+}
+
+type BookingRow = {
+  id: string;
+  slot_id: string;
+  status: V2BookingStatus;
+  created_at: string;
+  updated_at: string;
+  family_name?: string;
+  mobile?: string;
+  address?: string;
+  special_instructions?: string | null;
+  admin_notes?: string | null;
+};
+
+type SlotRow = {
+  id: string;
+  service_date: string;
+  start_time: string;
+  end_time: string;
+};
+
+function db() {
+  if (!supabase) throw new Error('Supabase configuration is missing.');
+  return supabase;
+}
+
+function isManager(role: string): boolean {
+  return role === 'admin' || role === 'sub_admin';
+}
+
+export const v2PathBookingService = {
+  async listCalendarSlots(fromDate: string, toDate: string): Promise<V2BookingCalendarSlot[]> {
+    const client = db();
+    const { mandalId } = await getActiveMandalContext();
+    const { data, error } = await client.rpc('get_path_booking_calendar', {
+      p_from_date: fromDate,
+      p_to_date: toDate,
+    });
+    if (error) throw error;
+    const safeRows = (data ?? []) as Array<{
+      service_date: string; start_time: string; end_time: string;
+      availability: V2BookingAvailability;
+    }>;
+    if (safeRows.length === 0) return [];
+    // Slot metadata is readable to approved users; this query does not access booking rows.
+    const { data: slotData, error: slotError } = await client
+      .from('path_booking_slots')
+      .select('id,service_date,start_time,end_time')
+      .eq('mandal_id', mandalId)
+      .eq('is_active', true)
+      .gte('service_date', fromDate)
+      .lte('service_date', toDate);
+    if (slotError) throw slotError;
+    const slotRows = (slotData ?? []) as Array<{
+      id: string; service_date: string; start_time: string; end_time: string;
+    }>;
+    return safeRows.flatMap((row) => {
+      const match = slotRows.find((slot) =>
+        String(slot.service_date).slice(0, 10) === String(row.service_date).slice(0, 10)
+        && String(slot.start_time).slice(0, 5) === String(row.start_time).slice(0, 5)
+        && String(slot.end_time).slice(0, 5) === String(row.end_time).slice(0, 5)
+      );
+      if (!match) return [];
+      return [{
+        id: match.id,
+        serviceDate: String(row.service_date).slice(0, 10),
+        startTime: String(row.start_time).slice(0, 5),
+        endTime: String(row.end_time).slice(0, 5),
+        availability: row.availability,
+      }];
+    });
+  },
+
+  async listRequests(): Promise<V2PathBookingRequest[]> {
+    const client = db();
+    const { mandalId, role } = await getActiveMandalContext();
+    const manager = isManager(role);
+    const columns = manager
+      ? 'id,slot_id,status,created_at,updated_at,family_name,mobile,address,special_instructions,admin_notes'
+      : 'id,slot_id,status,created_at,updated_at';
+
+    // RLS limits non-managers to their own requests. Do not weaken or bypass it.
+    const { data: bookingData, error: bookingError } = await client
+      .from('path_bookings')
+      .select(columns)
+      .eq('mandal_id', mandalId)
+      .order('created_at', { ascending: false });
+    if (bookingError) throw bookingError;
+
+    const rows = (bookingData ?? []) as unknown as BookingRow[];
+    if (rows.length === 0) return [];
+    const slotIds = [...new Set(rows.map((row) => row.slot_id))];
+    const { data: slotData, error: slotError } = await client
+      .from('path_booking_slots')
+      .select('id,service_date,start_time,end_time')
+      .eq('mandal_id', mandalId)
+      .in('id', slotIds);
+    if (slotError) throw slotError;
+
+    const slots = new Map<string, SlotRow>(
+      ((slotData ?? []) as unknown as SlotRow[]).map((slot) => [slot.id, slot])
+    );
+    return rows.flatMap((row) => {
+      const slot = slots.get(row.slot_id);
+      if (!slot) return [];
+      return [{
+        id: row.id,
+        slotId: row.slot_id,
+        serviceDate: String(slot.service_date).slice(0, 10),
+        startTime: String(slot.start_time).slice(0, 5),
+        endTime: String(slot.end_time).slice(0, 5),
+        status: row.status,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        ...(manager ? {
+          familyName: row.family_name,
+          mobile: row.mobile,
+          address: row.address,
+          specialInstructions: row.special_instructions,
+          adminNotes: row.admin_notes,
+        } : {}),
+      }];
+    });
+  },
+
+  async createSlot(input: { serviceDate: string; startTime: string; endTime: string }): Promise<void> {
+    const client = db();
+    const { mandalId, role } = await getActiveMandalContext();
+    if (!isManager(role)) throw new Error('Only Admin or Co-Admin can create slots.');
+    if (new Date(input.serviceDate + 'T12:00:00').getDay() !== 6) {
+      throw new Error('पाठ बुकिंगसाठी फक्त शनिवारची तारीख निवडा.');
+    }
+    if (!input.startTime || !input.endTime || input.endTime <= input.startTime) {
+      throw new Error('योग्य सुरुवातीची आणि समाप्तीची वेळ निवडा.');
+    }
+    const { data: userData, error: userError } = await client.auth.getUser();
+    if (userError || !userData.user) throw new Error('Please sign in.');
+    const { error } = await client.from('path_booking_slots').insert({
+      mandal_id: mandalId,
+      service_date: input.serviceDate,
+      start_time: input.startTime,
+      end_time: input.endTime,
+      created_by: userData.user.id,
+      is_active: true,
+    });
+    if (error) throw error;
+  },
+
+  async deleteSlot(slotId: string): Promise<void> {
+    const client = db();
+    const { mandalId, role } = await getActiveMandalContext();
+    if (!isManager(role)) throw new Error('Only Admin or Co-Admin can remove slots.');
+    const { error } = await client.from('path_booking_slots').delete().eq('mandal_id', mandalId).eq('id', slotId);
+    if (error) throw error;
+  },
+
+  async createRequest(input: {
+    slotId: string;
+    familyName: string;
+    mobile: string;
+    address: string;
+    specialInstructions?: string;
+  }): Promise<string> {
+    const client = db();
+    await getActiveMandalContext();
+    if (!input.slotId) throw new Error('कृपया उपलब्ध वेळ निवडा.');
+    const { data, error } = await client.rpc('create_path_booking', {
+      p_slot_id: input.slotId,
+      p_family_name: input.familyName.trim(),
+      p_mobile: input.mobile.trim(),
+      p_address: input.address.trim(),
+      p_special_instructions: input.specialInstructions?.trim() || null,
+    });
+    if (error) throw error;
+    if (typeof data !== 'string' || !data) {
+      throw new Error('The booking request was not confirmed by the server.');
+    }
+    return data;
+  },
+
+  async reviewRequest(input: {
+    bookingId: string;
+    action: 'APPROVE' | 'REJECT' | 'RESCHEDULE' | 'CANCEL';
+    newSlotId?: string;
+    adminNotes?: string;
+  }): Promise<string> {
+    const client = db();
+    const { role } = await getActiveMandalContext();
+    if (!isManager(role)) {
+      throw new Error('Only Admin or Co-Admin can manage Path Bookings.');
+    }
+    const { data, error } = await client.rpc('review_path_booking', {
+      p_booking_id: input.bookingId,
+      p_action: input.action,
+      p_new_slot_id: input.newSlotId ?? null,
+      p_admin_notes: input.adminNotes?.trim() || null,
+    });
+    if (error) throw error;
+    if (typeof data !== 'string' || !data) {
+      throw new Error('The booking update was not confirmed by the server.');
+    }
+    return data;
+  },
+};

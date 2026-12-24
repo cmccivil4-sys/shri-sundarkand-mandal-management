@@ -1,0 +1,290 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { getActiveMandalContext } from '../../services/supabaseLedgerService';
+import {
+  v2PathBookingService,
+  type V2BookingCalendarSlot,
+  type V2PathBookingRequest,
+} from '../../services/v2PathBookingService';
+
+type Role = 'admin' | 'sub_admin' | 'member' | 'user';
+
+const isManager = (role: Role) => role === 'admin' || role === 'sub_admin';
+
+function localDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function dateLabel(value: string): string {
+  return new Date(`${value}T12:00:00`).toLocaleDateString('mr-IN', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  });
+}
+
+function timeLabel(value: string): string {
+  const [hour, minute] = value.split(':').map(Number);
+  const date = new Date();
+  date.setHours(hour, minute, 0, 0);
+  return date.toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+}
+
+const statusLabel: Record<string, string> = {
+  PENDING: 'मंजुरी प्रलंबित',
+  APPROVED: 'मंजूर',
+  REJECTED: 'नामंजूर',
+  RESCHEDULED: 'वेळ बदलली',
+  CANCELLED: 'रद्द',
+};
+
+const PathBookingPanel: React.FC = () => {
+  const today = useMemo(() => localDate(new Date()), []);
+  const endDate = useMemo(() => {
+    const date = new Date();
+    date.setDate(date.getDate() + 90);
+    return localDate(date);
+  }, []);
+  const [role, setRole] = useState<Role | null>(null);
+  const [slots, setSlots] = useState<V2BookingCalendarSlot[]>([]);
+  const [requests, setRequests] = useState<V2PathBookingRequest[]>([]);
+  const [selectedSlot, setSelectedSlot] = useState<V2BookingCalendarSlot | null>(null);
+  const [familyName, setFamilyName] = useState('');
+  const [mobile, setMobile] = useState('');
+  const [address, setAddress] = useState('');
+  const [instructions, setInstructions] = useState('');
+  const [slotDate, setSlotDate] = useState('');
+  const [slotStart, setSlotStart] = useState('09:00');
+  const [slotEnd, setSlotEnd] = useState('10:00');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; message: string } | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const context = await getActiveMandalContext();
+      setRole(context.role);
+      const [calendar, ownRequests] = await Promise.all([
+        v2PathBookingService.listCalendarSlots(today, endDate),
+        v2PathBookingService.listRequests(),
+      ]);
+      setSlots(calendar);
+      setRequests(ownRequests);
+      setSelectedSlot((current) => current
+        ? calendar.find((slot) => slot.availability === 'AVAILABLE' && slot.serviceDate === current.serviceDate && slot.startTime === current.startTime) ?? null
+        : null);
+    } catch (error) {
+      setNotice({ kind: 'error', message: error instanceof Error ? error.message : 'पाठ बुकिंग माहिती लोड करता आली नाही.' });
+    } finally {
+      setLoading(false);
+    }
+  }, [today, endDate]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const groupedSlots = useMemo(() => {
+    const groups = new Map<string, V2BookingCalendarSlot[]>();
+    slots.forEach((slot) => groups.set(slot.serviceDate, [...(groups.get(slot.serviceDate) ?? []), slot]));
+    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [slots]);
+
+  const manager = role !== null && isManager(role);
+
+  const submitBooking = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selectedSlot) return;
+    setSaving(true);
+    setNotice(null);
+    try {
+      await v2PathBookingService.createRequest({
+        slotId: selectedSlotSlotId(),
+        familyName,
+        mobile,
+        address,
+        specialInstructions: instructions,
+      });
+      setFamilyName(''); setMobile(''); setAddress(''); setInstructions(''); setSelectedSlot(null);
+      setNotice({ kind: 'ok', message: 'तुमची पाठ बुकिंग विनंती पाठवली आहे. मंजुरीची स्थिती खाली पाहू शकता.' });
+      await load();
+    } catch (error) {
+      setNotice({ kind: 'error', message: error instanceof Error ? error.message : 'बुकिंग विनंती पाठवता आली नाही.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  function selectedSlotSlotId(): string {
+    return selectedSlot?.id ?? '';
+  }
+
+  const addSlot = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSaving(true); setNotice(null);
+    try {
+      await v2PathBookingService.createSlot({ serviceDate: slotDate, startTime: slotStart, endTime: slotEnd });
+      setNotice({ kind: 'ok', message: 'नवीन वेळ उपलब्ध केली आहे.' });
+      await load();
+    } catch (error) {
+      setNotice({ kind: 'error', message: error instanceof Error ? error.message : 'वेळ जोडता आली नाही.' });
+    } finally { setSaving(false); }
+  };
+
+  const review = async (bookingId: string, action: 'APPROVE' | 'REJECT' | 'CANCEL') => {
+    setSaving(true); setNotice(null);
+    try {
+      await v2PathBookingService.reviewRequest({ bookingId, action });
+      setNotice({ kind: 'ok', message: 'बुकिंग स्थिती अद्ययावत केली आहे.' });
+      await load();
+    } catch (error) {
+      setNotice({ kind: 'error', message: error instanceof Error ? error.message : 'स्थिती बदलता आली नाही.' });
+    } finally { setSaving(false); }
+  };
+
+  const removeSlot = async (slotId: string) => {
+    setSaving(true); setNotice(null);
+    try {
+      await v2PathBookingService.deleteSlot(slotId);
+      setNotice({ kind: 'ok', message: 'वेळ काढून टाकली आहे.' });
+      await load();
+    } catch (error) {
+      setNotice({ kind: 'error', message: error instanceof Error ? error.message : 'वेळ काढता आली नाही. बुकिंग असलेली वेळ हटवता येणार नाही.' });
+    } finally { setSaving(false); }
+  };
+
+  return (
+    <section className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="text-lg font-bold text-forest">पाठ बुकिंग</h3>
+          <p className="text-sm text-gray-600">शनिवारच्या उपलब्ध वेळा आणि बुकिंग विनंत्या</p>
+        </div>
+        <button type="button" onClick={() => void load()} disabled={loading || saving}
+          className="rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50 disabled:opacity-50">
+          माहिती रिफ्रेश करा
+        </button>
+      </div>
+
+      {notice && <p role="status" className={`rounded-lg p-3 text-sm ${notice.kind === 'ok' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}>{notice.message}</p>}
+      {loading && <p className="text-sm text-gray-500">कॅलेंडर लोड होत आहे…</p>}
+
+      {manager && (
+        <form onSubmit={addSlot} className="grid grid-cols-1 gap-3 rounded-xl bg-amber-50 p-3 sm:grid-cols-4">
+          <div className="sm:col-span-4">
+            <h4 className="font-semibold text-gray-800">शनिवारची नवीन वेळ उपलब्ध करा</h4>
+          </div>
+          <label className="text-sm text-gray-700">तारीख
+            <input type="date" required min={today} max={endDate} value={slotDate} onChange={(e) => setSlotDate(e.target.value)}
+              className="mt-1 w-full rounded-lg border bg-white p-2" />
+          </label>
+          <label className="text-sm text-gray-700">सुरुवात
+            <input type="time" required value={slotStart} onChange={(e) => setSlotStart(e.target.value)}
+              className="mt-1 w-full rounded-lg border bg-white p-2" />
+          </label>
+          <label className="text-sm text-gray-700">समाप्ती
+            <input type="time" required value={slotEnd} onChange={(e) => setSlotEnd(e.target.value)}
+              className="mt-1 w-full rounded-lg border bg-white p-2" />
+          </label>
+          <div className="flex items-end">
+            <button type="submit" disabled={saving || !slotDate}
+              className="w-full rounded-lg bg-forest px-3 py-2 font-medium text-white disabled:opacity-50">वेळ जोडा</button>
+          </div>
+        </form>
+      )}
+
+      <div className="space-y-3">
+        <div className="flex flex-wrap gap-3 text-xs">
+          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-green-500" /> उपलब्ध</span>
+          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-red-500" /> बुक्ड</span>
+        </div>
+        {groupedSlots.length === 0 && !loading && <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-600">पुढील ९० दिवसांसाठी वेळा उपलब्ध नाहीत.</p>}
+        {groupedSlots.map(([date, daySlots]) => (
+          <div key={date} className="rounded-xl border border-gray-200 p-3">
+            <h4 className="mb-2 font-semibold text-gray-800">{dateLabel(date)}</h4>
+            <div className="flex flex-wrap gap-2">
+              {daySlots.map((slot) => {
+                const active = selectedSlot?.serviceDate === slot.serviceDate && selectedSlot?.startTime === slot.startTime;
+                return (
+                  <div key={`${slot.serviceDate}-${slot.startTime}`} className="flex items-center gap-1">
+                    <button type="button" disabled={slot.availability === 'BOOKED' || manager}
+                      onClick={() => setSelectedSlot(slot)}
+                      className={`rounded-lg border px-3 py-2 text-sm ${slot.availability === 'BOOKED' ? 'border-red-200 bg-red-50 text-red-700' : active ? 'border-forest bg-green-100 text-forest' : 'border-green-200 bg-green-50 text-green-800'} ${manager ? 'cursor-default' : 'hover:border-forest'}`}>
+                      {timeLabel(slot.startTime)} – {timeLabel(slot.endTime)} · {slot.availability === 'BOOKED' ? 'BOOKED' : 'AVAILABLE'}
+                    </button>
+                    {manager && <button type="button" onClick={() => {
+                      const slotId = slot.id;
+                      if (slotId) void removeSlot(slotId);
+                    }} className="rounded px-2 py-2 text-xs text-red-600 hover:bg-red-50" aria-label="वेळ हटवा">×</button>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {!manager && selectedSlot && (
+        <form onSubmit={submitBooking} className="space-y-3 rounded-xl border border-green-200 bg-green-50 p-3">
+          <h4 className="font-semibold text-gray-800">निवडलेली वेळ: {dateLabel(selectedSlot.serviceDate)} · {timeLabel(selectedSlot.startTime)}</h4>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="text-sm text-gray-700">कुटुंबाचे नाव
+              <input required minLength={2} maxLength={160} value={familyName} onChange={(e) => setFamilyName(e.target.value)}
+                className="mt-1 w-full rounded-lg border bg-white p-2" />
+            </label>
+            <label className="text-sm text-gray-700">मोबाईल क्रमांक
+              <input required inputMode="tel" minLength={10} maxLength={15} value={mobile} onChange={(e) => setMobile(e.target.value)}
+                className="mt-1 w-full rounded-lg border bg-white p-2" />
+            </label>
+            <label className="text-sm text-gray-700 sm:col-span-2">संपूर्ण पत्ता
+              <textarea required minLength={5} maxLength={1000} rows={2} value={address} onChange={(e) => setAddress(e.target.value)}
+                className="mt-1 w-full rounded-lg border bg-white p-2" />
+            </label>
+            <label className="text-sm text-gray-700 sm:col-span-2">विशेष सूचना (ऐच्छिक)
+              <textarea maxLength={2000} rows={2} value={instructions} onChange={(e) => setInstructions(e.target.value)}
+                className="mt-1 w-full rounded-lg border bg-white p-2" />
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={saving} className="rounded-lg bg-forest px-4 py-2 font-medium text-white disabled:opacity-50">बुकिंग विनंती पाठवा</button>
+            <button type="button" onClick={() => setSelectedSlot(null)} className="rounded-lg border px-4 py-2">रद्द करा</button>
+          </div>
+        </form>
+      )}
+
+      <div className="space-y-3">
+        <h4 className="font-semibold text-gray-800">{manager ? 'बुकिंग विनंत्या' : 'माझ्या बुकिंग विनंत्या'}</h4>
+        {requests.length === 0 ? <p className="text-sm text-gray-500">सध्या कोणतीही बुकिंग विनंती नाही.</p> : requests.map((request) => (
+          <article key={request.id} className="rounded-xl border border-gray-200 p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p className="font-medium text-gray-800">{dateLabel(request.serviceDate)} · {timeLabel(request.startTime)} – {timeLabel(request.endTime)}</p>
+                {manager && <div className="mt-1 text-sm text-gray-600">
+                  <p>{request.familyName} · {request.mobile}</p>
+                  <p>{request.address}</p>
+                  {request.specialInstructions && <p>सूचना: {request.specialInstructions}</p>}
+                  {request.adminNotes && <p>Admin नोंद: {request.adminNotes}</p>}
+                </div>}
+              </div>
+              <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700">{statusLabel[request.status] ?? request.status}</span>
+            </div>
+            {manager && request.status === 'PENDING' && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" disabled={saving} onClick={() => void review(request.id, 'APPROVE')}
+                  className="rounded-lg bg-green-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">मंजूर करा</button>
+                <button type="button" disabled={saving} onClick={() => void review(request.id, 'REJECT')}
+                  className="rounded-lg bg-red-600 px-3 py-1.5 text-sm text-white disabled:opacity-50">नामंजूर करा</button>
+              </div>
+            )}
+            {manager && ['APPROVED', 'RESCHEDULED', 'PENDING'].includes(request.status) && (
+              <button type="button" disabled={saving} onClick={() => void review(request.id, 'CANCEL')}
+                className="mt-2 rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-700 disabled:opacity-50">बुकिंग रद्द करा</button>
+            )}
+          </article>
+        ))}
+      </div>
+      <p className="text-xs text-gray-500">कॅलेंडरमध्ये इतर कुटुंबांची वैयक्तिक माहिती दाखवली जात नाही. Member/User यांना फक्त उपलब्धता आणि स्वतःच्या विनंत्यांची स्थिती दिसते.</p>
+    </section>
+  );
+};
+
+export default PathBookingPanel;
