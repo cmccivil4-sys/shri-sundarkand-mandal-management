@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -247,6 +248,8 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
 };
 
 const Programs: React.FC = () => {
+  const { language } = useLanguage();
+  void language;
   const [programs, setPrograms] = useState<Program[]>([]);
   const [transactions, setTransactions] = useState<LedgerRow[]>([]);
   const [settings, setSettings] = useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
