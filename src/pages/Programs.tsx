@@ -426,6 +426,11 @@ const Programs: React.FC = () => {
         return;
       }
 
+      if (editingProgram.status !== 'COMPLETED' && form.status === 'COMPLETED') {
+        const pinOk = await requirePin({ actionLabel: 'कार्यक्रम पूर्ण / बंद करा' });
+        if (!pinOk) return;
+      }
+
       try {
         await updateCloudProgram(editingProgram.id, {
           name: form.name,
