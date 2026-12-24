@@ -48,8 +48,12 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
       else if (active) setLanguageState('mr');
     };
     void load();
-    const {data:{subscription}} = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') void load();
+    const {data:{subscription}} = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || !session) setLanguageState('mr');
+      else if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') {
+        const saved = session.user.user_metadata?.preferred_language;
+        setLanguageState(saved === 'mr' || saved === 'hi' || saved === 'en' ? saved : 'mr');
+      }
     });
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
