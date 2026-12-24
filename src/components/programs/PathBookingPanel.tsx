@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { getActiveMandalContext } from '../../services/supabaseLedgerService';
 import {
   v2PathBookingService,
@@ -43,6 +44,8 @@ const statusLabel: Record<string, string> = {
 };
 
 const PathBookingPanel: React.FC = () => {
+  const { language } = useLanguage();
+  void language;
   const today = useMemo(() => localDate(new Date()), []);
   const endDate = useMemo(() => {
     const date = new Date();
