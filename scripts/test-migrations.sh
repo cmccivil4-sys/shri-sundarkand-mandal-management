@@ -122,7 +122,7 @@ TO anon, authenticated;
 SQL
   run_migration "$db" "20261224210000_staging_security_privilege_baseline.sql"
   psql --set=ON_ERROR_STOP=1 --dbname="$db" <<'SQL'
-DO $
+DO $assert$
 DECLARE
   v_table text;
 BEGIN
@@ -147,7 +147,7 @@ BEGIN
     END IF;
   END LOOP;
 END;
-$;
+$assert$;
 SQL
 }
 
