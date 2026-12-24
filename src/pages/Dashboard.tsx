@@ -4,11 +4,13 @@ import { CalendarDays, Wallet, RefreshCw, ArrowUpRight, ArrowDownLeft } from 'lu
 import { loadCloudFinancialSnapshot, loadMemberDashboardSummary, loadUserDashboardOverview, buildCloudMonthSummary, buildCloudLifetimeSummary, type CloudFinancialSnapshot, type CloudScopedSummary, type MemberDashboardSummary, type UserDashboardOverview } from '../services/cloudReportingService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { getMonthKey } from '../utils/date';
+import { useLanguage } from '../contexts/LanguageContext';
 
-const money = (value: number, symbol = '₹') => `${symbol}${value.toLocaleString('mr-IN', { maximumFractionDigits: 2 })}`;
+const appLocale = () => document.documentElement.lang === 'hi' ? 'hi-IN' : document.documentElement.lang === 'en' ? 'en-IN' : 'mr-IN';
+const money = (value: number, symbol = '₹') => `${symbol}${value.toLocaleString(appLocale(), { maximumFractionDigits: 2 })}`;
 const monthTitle = (key: string) => {
   const [year, month] = key.split('-').map(Number);
-  return `${['जानेवारी','फेब्रुवारी','मार्च','एप्रिल','मे','जून','जुलै','ऑगस्ट','सप्टेंबर','ऑक्टोबर','नोव्हेंबर','डिसेंबर'][month - 1] || key} ${year}`;
+  return new Date(year, month - 1, 1).toLocaleDateString(appLocale(), { month: 'long', year: 'numeric' });
 };
 
 const StatCard: React.FC<{label:string;value:number;symbol:string;kind:'income'|'expense'|'balance'}> = ({label,value,symbol,kind}) => (
@@ -92,7 +94,7 @@ const UserDashboardView: React.FC<{data:UserDashboardOverview;onRefresh:()=>void
               {event.imageUrl && <img src={event.imageUrl} alt="" className="h-40 w-full object-cover"/>}
               <div className="space-y-2 p-4">
                 <h4 className="font-semibold text-gray-900">{event.name}</h4>
-                <p className="text-sm text-gray-500">{new Date(event.date).toLocaleDateString('mr-IN',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'})}</p>
+                <p className="text-sm text-gray-500">{new Date(event.date).toLocaleDateString(appLocale(),{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'})}</p>
                 {event.description && <p className="text-sm text-gray-700">{event.description}</p>}
                 {event.abstract && <p className="text-sm text-gray-700">{event.abstract}</p>}
               </div>
@@ -106,6 +108,8 @@ const UserDashboardView: React.FC<{data:UserDashboardOverview;onRefresh:()=>void
 );
 
 const Dashboard: React.FC = () => {
+  const { language } = useLanguage();
+  void language;
   const [snapshot,setSnapshot] = useState<CloudFinancialSnapshot|null>(null);
   const [memberSummary,setMemberSummary] = useState<MemberDashboardSummary|null>(null);
   const [userOverview,setUserOverview] = useState<UserDashboardOverview|null>(null);

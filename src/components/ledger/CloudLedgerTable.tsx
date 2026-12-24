@@ -87,7 +87,7 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
         </tr></thead>
         <tbody>{filtered.length===0?<tr><td colSpan={kind==='EXPENSE'?10:9} className="p-4 text-center text-gray-500">{kind==='INCOME'?'कोणत्याही जमा नोंदी आढळल्या नाहीत.':'कोणत्याही खर्च नोंदी आढळल्या नाहीत.'}</td></tr>:filtered.map(row=><tr key={row.id} className="border-t">
           <td className="p-2 whitespace-nowrap">{row.date}</td><td className="p-2">{row.category}</td><td className="p-2">{row.description}</td>
-          <td className="p-2 text-right whitespace-nowrap">{Number(row.amount).toLocaleString('mr-IN')}</td><td className="p-2">{row.payment_mode}</td>
+          <td className="p-2 text-right whitespace-nowrap">{Number(row.amount).toLocaleString(document.documentElement.lang === 'hi' ? 'hi-IN' : document.documentElement.lang === 'en' ? 'en-IN' : 'mr-IN')}</td><td className="p-2">{row.payment_mode}</td>
           <td className="p-2">{row.scope==='REGULAR'?'नियमित':'कार्यक्रम'}</td>
           <td className="p-2">{row.scope==='PROGRAM'?programs.find(p=>p.id===row.program_id)?.name??'-':'-'}</td>
           <td className="p-2 whitespace-nowrap">{kind==='INCOME'?(row.receipt_number??'-'):(row.voucher_number??'-')}</td>

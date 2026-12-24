@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ExternalLink, Info, Music as MusicIcon, Play, Plus, Trash2 } from 'lucide-react';
 import { Modal } from '../components/common/Modal';
 import { musicPlaylistService } from '../services/musicPlaylistService';
+import { useLanguage } from '../contexts/LanguageContext';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import {
   MUSIC_CATEGORY_LABELS,
@@ -13,6 +14,7 @@ import {
 } from '../utils/music';
 
 const Music: React.FC = () => {
+  const { t } = useLanguage();
   const [canManage, setCanManage] = useState(false);
   const [tracks, setTracks] = useState<MusicTrack[]>([]);
   const [loading, setLoading] = useState(true);
@@ -80,7 +82,7 @@ const Music: React.FC = () => {
 
   const removeTrack = async (track: MusicTrack) => {
     if (!canManage || saving) return;
-    if (!window.confirm(`“${track.title}” प्लेलिस्टमधून हटवायचा आहे का?`)) return;
+    if (!window.confirm(t('“{title}” प्लेलिस्टमधून हटवायचा आहे का?').replace('{title}', track.title))) return;
     setSaving(true);
     setNotice(null);
     try {

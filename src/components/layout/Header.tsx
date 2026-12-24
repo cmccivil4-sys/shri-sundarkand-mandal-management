@@ -4,6 +4,7 @@ import { LockKeyhole, LogOut } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { usePinVerification } from '../../contexts/PinVerificationContext';
 import { MandalLogo } from '../common/BrandAssets';
+import { useLanguage, AppLanguage } from '../../contexts/LanguageContext';
 
 const routeTitles: Record<string, string> = {
   '/dashboard': 'डॅशबोर्ड',
@@ -20,6 +21,7 @@ export const Header: React.FC = () => {
   const location = useLocation();
   const [email, setEmail] = useState('');
   const { openManagePinModal } = usePinVerification();
+  const { language, setLanguage, t } = useLanguage();
 
   useEffect(() => {
     let alive = true;
@@ -36,7 +38,7 @@ export const Header: React.FC = () => {
     };
   }, []);
 
-  const title = routeTitles[location.pathname] || 'सुंदरकांड मंडळ, ऊर्जानगर';
+  const title = t(routeTitles[location.pathname] || 'सुंदरकांड मंडळ, ऊर्जानगर');
   const signOut = async () => {
     if (supabase) await supabase.auth.signOut();
   };
@@ -53,14 +55,20 @@ export const Header: React.FC = () => {
         <span className="hidden lg:block max-w-52 truncate text-xs text-[#F3E2B8]">
           {email}
         </span>
+        <label className="inline-flex items-center gap-1 rounded-lg border border-gold-light/50 bg-maroon-dark/50 px-2 py-2 text-xs text-[#FFF9EC]" aria-label={t('अॅपची भाषा')}>
+          <span className="hidden sm:inline">{t('भाषा')}</span>
+          <select value={language} onChange={(e) => { void setLanguage(e.target.value as AppLanguage).catch(() => window.alert(t('भाषा जतन करता आली नाही.'))); }} className="max-w-[92px] bg-transparent text-[#FFF9EC] outline-none" aria-label={t('भाषा निवडा')}>
+            <option className="text-gray-900" value="mr">मराठी</option><option className="text-gray-900" value="hi">हिंदी</option><option className="text-gray-900" value="en">English</option>
+          </select>
+        </label>
         <button
           type="button"
           onClick={openManagePinModal}
           className="inline-flex items-center gap-1.5 rounded-lg border border-gold-light/50 bg-maroon-dark/50 px-3 py-2 text-xs sm:text-sm font-medium text-[#FFF9EC] hover:bg-maroon-dark transition whitespace-nowrap shrink-0"
-          aria-label="माझा सुरक्षा PIN"
+          aria-label={t('माझा सुरक्षा PIN')}
         >
           <LockKeyhole className="h-4 w-4 text-gold-light" />
-          <span>माझा PIN</span>
+          <span>{t('माझा PIN')}</span>
         </button>
         <button
           onClick={signOut}
@@ -68,7 +76,7 @@ export const Header: React.FC = () => {
           aria-label="Sign out"
         >
           <LogOut className="h-4 w-4" />
-          <span className="hidden sm:inline">Sign out</span>
+          <span className="hidden sm:inline">{t('Sign out')}</span>
         </button>
       </div>
     </header>
