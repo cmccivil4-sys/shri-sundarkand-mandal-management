@@ -13,6 +13,16 @@ This document is the frontend integration contract for Version 2.0. All implemen
 - Do not query `transactions` or `monthly_archives` directly for User. Both are manager-only.
 - No Google Drive integration exists in the active plan. Do not call `google-drive-connect` (it returns HTTP 410).
 
+## User Accounts and privileged role changes
+
+- Use `set_mandal_user_account_role(p_mandal_id, p_target_user_id, p_role)` for ordinary designation changes such as `user`, `member`, and Admin-authorized Co-Admin changes.
+- This direct RPC deliberately rejects `p_role = 'admin'` and rejects direct demotion of an existing Admin.
+- Admin promotion must use `request_admin_promotion` followed by approval from a different active Admin using `approve_admin_promotion`.
+- Admin removal/demotion must use `request_admin_removal` followed by approval from a different active Admin using `approve_admin_removal`.
+- Admins can reject or withdraw eligible requests using `reject_admin_approval` and `withdraw_admin_approval`.
+- Co-Admins cannot grant or remove Admin/Co-Admin privileges.
+- The Staging project currently has only one active Admin, so the two-Admin approval flow cannot be end-to-end tested there until a second Admin account is available. Do not weaken the dual-approval requirement to make the test pass.
+
 ## Identity and Dashboard
 
 ### Current Mandal context
