@@ -13,7 +13,7 @@ export function formatMonthName(monthKey: string): string {
 }
 
 const money=(n:number,symbol='₹')=>`${symbol}${n.toLocaleString(appLocale(),{maximumFractionDigits:2})}`;
-const months=Array.from({length:12},(_,index)=>new Date(2026,index,1).toLocaleDateString(appLocale(),{month:'long'}));
+const getMonthNames=()=>Array.from({length:12},(_,index)=>new Date(2026,index,1).toLocaleDateString(appLocale(),{month:'long'}));
 const title=(key:string)=>{const [y,m]=key.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString(appLocale(),{month:'long',year:'numeric'});};
 // Export labels intentionally retain the original Marathi output, independent of the on-screen language.
 const exportTitle=(key:string)=>{const [y,m]=key.split('-').map(Number);return `${monthNamesMarathi[m-1] || ''} ${y}`.trim();};
@@ -47,6 +47,7 @@ function exportMonth(key:string,rows:CloudTransaction[],summary:ReturnType<typeo
 }
 
 const Reports:React.FC=()=>{
+ const months=getMonthNames();
  const [snapshot,setSnapshot]=useState<CloudFinancialSnapshot|null>(null);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState('');
