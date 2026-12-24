@@ -43,6 +43,12 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     'Language':'भाषा',
     'Select Language':'भाषा निवडा',
     'App Language':'अॅपची भाषा'
+  
+    "Supabase configuration missing":"Supabase कॉन्फिगरेशन उपलब्ध नाही",
+    "भजन":"भजन",
+    "सुंदरकांड":"सुंदरकांड",
+    "कीर्तन":"कीर्तन",
+    "ही विनंती आपण केली आहे. दुसऱ्या सक्रिय Admin ची मंजुरी आवश्यक आहे.":"ही विनंती आपणच केली आहे. यासाठी दुसऱ्या सक्रिय Admin ची मंजुरी आवश्यक आहे.",
   },
   hi: {
     'डॅशबोर्ड':'डैशबोर्ड',
@@ -593,6 +599,13 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     'Backup डाउनलोड करता आला नाही.':'Backup डाउनलोड नहीं हो सका।',
     'Cloud backup तयार करता आला नाही.':'Cloud backup तैयार नहीं हो सका।',
     'Cloud backup डाउनलोड किंवा पडताळता आला नाही.':'Cloud backup डाउनलोड या सत्यापित नहीं हो सका।'
+  
+    "भजन":"भजन",
+    "सुंदरकांड":"सुंदरकांड",
+    "कीर्तन":"कीर्तन",
+    "ही विनंती आपण केली आहे. दुसऱ्या सक्रिय Admin ची मंजुरी आवश्यक आहे.":"यह अनुरोध आपने किया है। इसके लिए दूसरे सक्रिय Admin की मंजूरी आवश्यक है।",
+    "Supabase configuration missing":"Supabase कॉन्फ़िगरेशन उपलब्ध नहीं है",
+    "Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in the app environment. Local-only mode is disabled to protect financial records.":"ऐप के वातावरण में VITE_SUPABASE_URL और VITE_SUPABASE_PUBLISHABLE_KEY सेट करें। वित्तीय रिकॉर्ड की सुरक्षा के लिए Local-only मोड बंद है।",
   },
   en: {
     'डॅशबोर्ड':'Dashboard',
@@ -1137,6 +1150,11 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     'Backup डाउनलोड करता आला नाही.':'Unable to download the backup.',
     'Cloud backup तयार करता आला नाही.':'Unable to create the cloud backup.',
     'Cloud backup डाउनलोड किंवा पडताळता आला नाही.':'Unable to download or verify the cloud backup.'
+  
+    "भजन":"Bhajan",
+    "सुंदरकांड":"Sundarkand",
+    "कीर्तन":"Kirtan",
+    "ही विनंती आपण केली आहे. दुसऱ्या सक्रिय Admin ची मंजुरी आवश्यक आहे.":"You initiated this request. Approval from another active Admin is required.",
   }
 };
 
