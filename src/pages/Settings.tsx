@@ -5,8 +5,10 @@ import { AccountingScope, MandalSettings, PaymentMode } from '../types/Transacti
 import { getCloudSettings, saveCloudSettings, CLOUD_DEFAULT_SETTINGS } from '../services/cloudSettingsService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import AdminPinPreflight from '../components/AdminPinPreflight';
+import { useLanguage, AppLanguage } from '../contexts/LanguageContext';
 
 const Settings: React.FC = () => {
+  const { language, setLanguage, t } = useLanguage();
   const [isAdmin, setIsAdmin] = useState(false);
   const [form, setForm] = useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
@@ -48,6 +50,14 @@ const Settings: React.FC = () => {
         </p>
       </div>
 
+      <section className="rounded-xl border bg-white p-5 space-y-3">
+        <div><h3 className="font-semibold text-gray-800">{t('अॅपची भाषा')}</h3><p className="text-sm text-gray-500">{t('भाषा बदलल्यावर अॅपमधील मजकूर लगेच बदलेल.')}</p></div>
+        <label className="block max-w-sm text-sm font-medium text-gray-700">{t('भाषा निवडा')}
+          <select value={language} onChange={(e) => { void setLanguage(e.target.value as AppLanguage).catch(() => setErrors([t('भाषा जतन करता आली नाही.')])); }} className="mt-1 w-full rounded-lg border px-3 py-2 bg-white">
+            <option value="mr">मराठी</option><option value="hi">हिंदी</option><option value="en">English</option>
+          </select>
+        </label>
+      </section>
       {loading && <p className="text-sm text-gray-500">सेटिंग्ज लोड होत आहेत…</p>}
       {!isAdmin && <p className="rounded border bg-amber-50 p-3 text-sm text-amber-800">ही सेटिंग्ज फक्त प्रशासक बदलू शकतात. आपण सध्याची माहिती पाहू शकता.</p>}
       {isAdmin && <>
