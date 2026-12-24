@@ -704,6 +704,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "६ अंकी PIN सेट करा": "6 अंकों का PIN सेट करें",
     "आपला वैयक्तिक PIN यशस्वीरीत्या बदलला.": "आपका व्यक्तिगत PIN सफलतापूर्वक बदल दिया गया।",
     "आपला वैयक्तिक ६ अंकी PIN यशस्वीरीत्या सेट झाला.": "आपका व्यक्तिगत 6 अंकों का PIN सफलतापूर्वक सेट हो गया।",
+    "“{title}” प्लेलिस्टमधून हटवायचा आहे का?": "क्या “{title}” को प्लेलिस्ट से हटाना है?",
 
   },
   en: {
@@ -1357,6 +1358,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "६ अंकी PIN सेट करा": "Set 6-digit PIN",
     "आपला वैयक्तिक PIN यशस्वीरीत्या बदलला.": "Your personal PIN was changed successfully.",
     "आपला वैयक्तिक ६ अंकी PIN यशस्वीरीत्या सेट झाला.": "Your personal 6-digit PIN was set successfully.",
+    "“{title}” प्लेलिस्टमधून हटवायचा आहे का?": "Remove “{title}” from the playlist?",
 
   }
 };
