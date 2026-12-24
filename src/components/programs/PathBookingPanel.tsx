@@ -72,7 +72,7 @@ const PathBookingPanel: React.FC = () => {
       setSlots(calendar);
       setRequests(ownRequests);
       setSelectedSlot((current) => current
-        ? calendar.find((slot) => slot.serviceDate === current.serviceDate && slot.startTime === current.startTime) ?? null
+        ? calendar.find((slot) => slot.availability === 'AVAILABLE' && slot.serviceDate === current.serviceDate && slot.startTime === current.startTime) ?? null
         : null);
     } catch (error) {
       setNotice({ kind: 'error', message: error instanceof Error ? error.message : 'पाठ बुकिंग माहिती लोड करता आली नाही.' });
