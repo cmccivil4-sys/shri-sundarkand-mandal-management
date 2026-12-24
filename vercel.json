@@ -32,13 +32,5 @@
         }
       ]
     }
-  ],
-  "schedules": {
-    "daily-birthday-notifications": {
-      "schedule": "0 9 * * *",
-      "timezone": "Asia/Kolkata",
-      "path": "/api/birthday-notifications",
-      "requestMethod": "POST"
-    }
-  }
+  ]
 }
