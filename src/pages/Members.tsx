@@ -6,6 +6,7 @@ import { listCloudMembers, createCloudMember, updateCloudMember } from '../servi
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { createCloudInvitation, listCloudInvitations, revokeCloudInvitation, type CloudInvitation } from '../services/cloudInvitationService';
 import { listCloudAccessMembers, setCloudAccessMemberStatus, listCloudAdminApprovals, getCurrentAdminUserId, promoteInitialCoAdmin, requestAdminPromotion, requestAdminRemoval, approveAdminRoleChange, rejectAdminRoleChange, type CloudAccessMember, type CloudAdminApproval } from '../services/cloudMembershipService';
+import { useLanguage } from '../contexts/LanguageContext';
 
 const ROLE_OPTIONS = [
   'सदस्य',
@@ -18,6 +19,8 @@ const ROLE_OPTIONS = [
 ];
 
 const Members: React.FC = () => {
+  const { language } = useLanguage();
+  void language;
   const [refreshKey, setRefreshKey] = useState(0);
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
