@@ -5,6 +5,7 @@ export type V2BookingAvailability = 'AVAILABLE' | 'BOOKED';
 export type V2BookingStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'RESCHEDULED' | 'CANCELLED';
 
 export interface V2BookingCalendarSlot {
+  id: string;
   serviceDate: string;
   startTime: string;
   endTime: string;
