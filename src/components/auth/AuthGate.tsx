@@ -97,7 +97,18 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       setMembership(null);
       return;
     }
-    setMembership(data);
+    if (data) {
+      setMembership(data);
+      return;
+    }
+    // Approved User accounts intentionally have no mandal_members row.
+    const { data: contextData, error: contextError } = await supabase.rpc('get_current_mandal_context');
+    const context = Array.isArray(contextData) ? contextData[0] : contextData;
+    if (!contextError && context?.mandal_id && context.role === 'user') {
+      setMembership({ mandal_id: context.mandal_id, role: 'user', is_active: true });
+      return;
+    }
+    setMembership(null);
   }, []);
 
   useEffect(() => {
@@ -122,14 +133,9 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
           setSession(data.session);
           await loadMembership(data.session.user.id);
         } else {
-          // Always show the three-tab welcome screen when the app link is opened.
-          // Clear only this browser's persisted session; do not revoke other sessions.
-          await supabase.auth.signOut({ scope: 'local' });
-          setSession(null);
-          setMembership(null);
-          setMode('signin');
-          setStartTab('login');
-          setAuthView('login');
+          // Keep the existing authenticated session until the user explicitly signs out.
+          setSession(data.session);
+          await loadMembership(data.session.user.id);
         }
       } else {
         setSession(null);
