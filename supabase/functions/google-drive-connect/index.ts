@@ -137,6 +137,7 @@ Deno.serve(async (req: Request) => {
     const { admin, user, mandalId } = await getManager(req);
 
     if (action === "auth_url") {
+      await admin.from("google_drive_oauth_states").delete().lt("expires_at", new Date().toISOString());
       const clientId = Deno.env.get("GOOGLE_CLIENT_ID");
       const redirectUri = Deno.env.get("GOOGLE_REDIRECT_URI");
       if (!clientId || !redirectUri) throw new Error("Google OAuth client configuration is incomplete.");
@@ -167,6 +168,24 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "disconnect") {
+      const { data: current } = await admin.from("mandal_google_drive_connections")
+        .select("encrypted_refresh_token").eq("mandal_id", mandalId).maybeSingle();
+      if (current?.encrypted_refresh_token) {
+        try {
+          const raw = Deno.env.get("GOOGLE_TOKEN_ENCRYPTION_KEY") ?? "";
+          const keyBytes = unb64(raw);
+          const [ivPart, dataPart] = current.encrypted_refresh_token.split(".");
+          const key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
+          const clear = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(ivPart) }, key, unb64(dataPart));
+          const refreshToken = new TextDecoder().decode(clear);
+          await fetch("https://oauth2.googleapis.com/revoke", {
+            method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({ token: refreshToken }),
+          });
+        } catch (revokeError) {
+          console.warn("[google-drive-connect] Google token revocation did not complete.", revokeError);
+        }
+      }
       const { error } = await admin.from("mandal_google_drive_connections").delete().eq("mandal_id", mandalId);
       if (error) throw new Error("Google Drive could not be disconnected.");
       return json({ success: true }, 200, headers);
