@@ -200,7 +200,7 @@ Deno.serve(async (req: Request) => {
         throw new Error("Uploaded file failed Drive ownership, format, or 50 MB validation.");
       }
       const { data, error } = await ctx.userClient.from("bhajan_library_items").insert({
-        mandal_id: ctx.mandalId, title, language: language || "मराठी",
+        mandal_id: ctx.mandalId, title, file_name: String(meta.name ?? fileName).slice(0, 200), language: language || "मराठी",
         first_line: firstLine || null, category: category || null,
         mime_type: meta.mimeType, file_size_bytes: size, drive_file_id: driveFileId,
         is_published: body.isPublished === true, uploaded_by: ctx.user.id,
@@ -215,14 +215,14 @@ Deno.serve(async (req: Request) => {
     if (action === "download") {
       const itemId = String(body.itemId ?? "");
       const { data: item, error } = await ctx.userClient.from("bhajan_library_items")
-        .select("title,mime_type,drive_file_id").eq("id", itemId).eq("mandal_id", ctx.mandalId).maybeSingle();
+        .select("title,file_name,mime_type,drive_file_id").eq("id", itemId).eq("mandal_id", ctx.mandalId).maybeSingle();
       if (error || !item) throw new Error("Bhajan file is not available for this account.");
       const { token } = await accessToken(ctx);
       const fileRes = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(item.drive_file_id)}?alt=media`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!fileRes.ok || !fileRes.body) throw new Error("Bhajan file could not be downloaded from Drive.");
-      const safeName = item.title.replace(/[\\r\\n"]/g, "").slice(0, 160) || "bhajan";
+      const safeName = String(item.file_name || item.title).replace(/[\\r\\n"]/g, "").slice(0, 200) || "bhajan";
       return new Response(fileRes.body, {
         status: 200,
         headers: {
