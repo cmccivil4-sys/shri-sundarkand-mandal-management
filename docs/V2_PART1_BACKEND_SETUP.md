@@ -79,11 +79,11 @@
 
 ## Staging verification performed
 
-- All seven Version 2.0 migrations applied successfully to Staging.
+- All eight Version 2.0 migrations applied successfully to Staging.
 - Program reader smoke tests: Member and approved User each saw a test Program row while seeing zero test transaction rows.
 - Library/Reader/Music/release smoke test: approved User saw only published/approved content; directory and financial rows remained hidden.
 - Path Booking conflict test: first overlapping request approved, second remained Pending after the expected conflict was caught; status notification was created.
-- Supabase `pg_cron` and `pg_net` enabled; hourly Staging job `v2-birthday-notifications-hourly` is active. Vault secret verification passed.
+- Supabase `pg_cron` and `pg_net` enabled; hourly Staging job `v2-birthday-notifications-hourly` is active. Vault secret verification passed; the Edge Function was invoked through pg_net and returned HTTP 200.
 - Edge Functions deployed to Staging:
   - `google-drive-connect` (JWT gateway disabled; callback uses single-use expiring OAuth state, while management actions verify the caller token and manager role)
   - `bhajan-library` (JWT verification enabled)
