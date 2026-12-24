@@ -692,6 +692,8 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     " · ईमेल नाही": " · ईमेल नहीं",
     "साइडबार उघडा": "साइडबार खोलें",
     "साइडबार बंद करा": "साइडबार बंद करें",
+    "एकूण": "कुल",
+    "व्यवहार": "लेन-देन",
 
   },
   en: {
@@ -1332,6 +1334,8 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     " · ईमेल नाही": " · No email",
     "साइडबार उघडा": "Open sidebar",
     "साइडबार बंद करा": "Close sidebar",
+    "एकूण": "Total",
+    "व्यवहार": "transactions",
 
   }
 };
@@ -1351,8 +1355,33 @@ function translateText(value: string, language: AppLanguage): string {
   const originalKey = reverseDictionaries.hi[trimmed] || reverseDictionaries.en[trimmed];
   if (originalKey) sourceKey = originalKey;
   const translated = dictionaries[language][sourceKey];
-  if (!translated) return value.replace(trimmed, sourceKey);
-  return value.replace(trimmed, translated);
+  if (translated) return value.replace(trimmed, translated);
+  if (language === 'mr') return value;
+
+  const dynamicPatterns: Array<[RegExp, (match: RegExpMatchArray) => string]> = language === 'hi'
+    ? [
+        [/^"(.+)" कार्यक्रम यशस्वीरीत्या अद्यतनित केला\.$/, m => `"${m[1]}" कार्यक्रम सफलतापूर्वक अपडेट किया गया।`],
+        [/^"(.+)" हा कार्यक्रम "आगामी कार्यक्रम" विभागात जोडला गेला\.$/, m => `"${m[1]}" कार्यक्रम को "आगामी कार्यक्रम" अनुभाग में जोड़ा गया।`],
+        [/^"(.+)" आता "(.+)" विभागात हलवला आहे\.$/, m => `"${m[1]}" को अब "${dictionaries.hi[m[2]] || m[2]}" अनुभाग में स्थानांतरित किया गया है।`],
+        [/^"(.+)" कार्यक्रम पूर्ण म्हणून बंद करण्यात आला आहे\. तो आता पुन्हा नियोजित किंवा सुरू करता येणार नाही\.$/, m => `"${m[1]}" कार्यक्रम को पूर्ण के रूप में बंद कर दिया गया है। इसे अब फिर से निर्धारित या शुरू नहीं किया जा सकता।`],
+        [/^"(.+)" कार्यक्रम यशस्वीरीत्या हटवला\.$/, m => `"${m[1]}" कार्यक्रम सफलतापूर्वक हटाया गया।`],
+        [/^PDF तयार झाला: (.+)$/, m => `PDF तैयार हुआ: ${m[1]}`],
+        [/^(.+) — स्वतंत्र हिशोब$/, m => `${m[1]} — अलग लेखा`],
+      ]
+    : [
+        [/^"(.+)" कार्यक्रम यशस्वीरीत्या अद्यतनित केला\.$/, m => `"${m[1]}" program updated successfully.`],
+        [/^"(.+)" हा कार्यक्रम "आगामी कार्यक्रम" विभागात जोडला गेला\.$/, m => `"${m[1]}" program was added to Upcoming Programs.`],
+        [/^"(.+)" आता "(.+)" विभागात हलवला आहे\.$/, m => `"${m[1]}" has been moved to the "${dictionaries.en[m[2]] || m[2]}" section.`],
+        [/^"(.+)" कार्यक्रम पूर्ण म्हणून बंद करण्यात आला आहे\. तो आता पुन्हा नियोजित किंवा सुरू करता येणार नाही\.$/, m => `"${m[1]}" program has been closed as completed. It can no longer be rescheduled or restarted.`],
+        [/^"(.+)" कार्यक्रम यशस्वीरीत्या हटवला\.$/, m => `"${m[1]}" program deleted successfully.`],
+        [/^PDF तयार झाला: (.+)$/, m => `PDF created: ${m[1]}`],
+        [/^(.+) — स्वतंत्र हिशोब$/, m => `${m[1]} — separate account`],
+      ];
+  for (const [pattern, render] of dynamicPatterns) {
+    const match = trimmed.match(pattern);
+    if (match) return value.replace(trimmed, render(match));
+  }
+  return value;
 }
 
 export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children}) => {
