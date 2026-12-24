@@ -5,8 +5,11 @@ const map=(r:ProgramRow):Program=>({id:r.id,name:r.name,date:r.date,description:
 async function context(){
  if(!supabase) throw new Error('Supabase configuration is missing.');
  const {data:u,error:ue}=await supabase.auth.getUser(); if(ue||!u.user) throw new Error('Please sign in.');
- const {data:m,error:me}=await supabase.from('mandal_members').select('mandal_id').eq('user_id',u.user.id).eq('is_active',true).single();
- if(me) throw me; return {db:supabase,mandalId:m.mandal_id,userId:u.user.id};
+ const {data,error}=await supabase.rpc('get_current_mandal_context');
+ if(error) throw error;
+ const m=Array.isArray(data)?data[0]:data;
+ if(!m?.mandal_id) throw new Error('Mandal access is not approved for this account.');
+ return {db:supabase,mandalId:m.mandal_id,userId:u.user.id,role:m.role as string};
 }
 export async function listCloudPrograms():Promise<Program[]>{
  const {db,mandalId}=await context(); const {data,error}=await db.from('programs').select('*').eq('mandal_id',mandalId).order('date',{ascending:false});
