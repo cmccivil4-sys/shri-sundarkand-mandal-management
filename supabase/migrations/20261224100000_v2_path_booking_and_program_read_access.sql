@@ -163,7 +163,7 @@ DROP POLICY IF EXISTS path_bookings_read_own_or_manager ON public.path_bookings;
 CREATE POLICY path_bookings_read_own_or_manager
 ON public.path_bookings FOR SELECT TO authenticated
 USING (
-  booked_by = (SELECT auth.uid())
+  (booked_by = (SELECT auth.uid()) AND public.is_current_user_program_reader(mandal_id))
   OR public.is_current_user_account_manager(mandal_id)
 );
 
@@ -209,8 +209,8 @@ BEGIN
   IF NOT public.is_current_user_program_reader(v_slot.mandal_id) THEN
     RAISE EXCEPTION 'Approved Mandal access is required.';
   END IF;
-  IF v_slot.service_date < CURRENT_DATE THEN
-    RAISE EXCEPTION 'Past booking dates are not available.';
+  IF ((v_slot.service_date + v_slot.end_time) AT TIME ZONE 'Asia/Kolkata') <= now() THEN
+    RAISE EXCEPTION 'Past booking times are not available.';
   END IF;
 
   INSERT INTO public.path_bookings (
@@ -294,7 +294,7 @@ BEGIN
     IF EXTRACT(ISODOW FROM v_slot.service_date) <> 6 THEN
       RAISE EXCEPTION 'Path Booking is available only on Saturdays.';
     END IF;
-    IF v_slot.service_date < CURRENT_DATE THEN RAISE EXCEPTION 'Past dates cannot be approved.'; END IF;
+    IF ((v_slot.service_date + v_slot.end_time) AT TIME ZONE 'Asia/Kolkata') <= now() THEN RAISE EXCEPTION 'Past booking times cannot be approved.'; END IF;
 
     SELECT COALESCE(travel_buffer_minutes, 0) INTO v_buffer
     FROM public.path_booking_settings WHERE mandal_id = v_booking.mandal_id;
