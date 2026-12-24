@@ -65,7 +65,7 @@
 - SMS opt-in defaults to false. A record cannot be opted in without a consent timestamp and method.
 - `birthday_notification_settings.sms_enabled` defaults to false.
 - `birthday-notifications` creates in-app reminders for Admin/Co-Admin and sends Brevo transactional SMS only when the Mandal setting is enabled, the individual member has recorded opt-in, and Brevo configuration is present.
-- Supabase Cron runs hourly and checks each Mandal's configured local send hour. The bearer secret is generated and stored in Supabase Vault as `v2_birthday_cron_secret`; the Edge Function validates it through a service-role-only RPC. `v2_project_url` and `v2_publishable_key` are also stored in Vault for `pg_net` requests.
+- Supabase Cron runs hourly and checks each Mandal's configured local send hour. The bearer secret is generated and stored in Supabase Vault as `v2_birthday_cron_secret`; the Edge Function validates the dedicated `x-cron-secret` header through a service-role-only RPC. `v2_project_url` and `v2_publishable_key` are also stored in Vault for `pg_net` requests.
 - Required Edge Function secrets:
   - `BREVO_API_KEY`
   - `BREVO_SMS_SENDER` (registered/approved sender for India)
@@ -81,7 +81,7 @@
 
 ## Staging verification performed
 
-- All nine Version 2.0 migrations applied successfully to Staging.
+- All ten Version 2.0 migrations applied successfully to Staging.
 - Program reader smoke tests: Member and approved User each saw a test Program row while seeing zero test transaction rows.
 - Library/Reader/Music/release smoke test: approved User saw only published/approved content; directory and financial rows remained hidden.
 - Path Booking conflict test: first overlapping request approved, second remained Pending after the expected conflict was caught; status notification was created.
