@@ -4,6 +4,7 @@ import { ShieldAlert } from 'lucide-react';
 
 import { AuthGate } from './components/auth/AuthGate';
 import { useMandalRole } from './hooks/useMandalRole';
+import { LanguageProvider } from './contexts/LanguageContext';
 
 const Layout = lazy(() => import('./components/layout/Layout').then((mod) => ({ default: mod.Layout })));
 const PinVerificationProvider = lazy(() => import('./contexts/PinVerificationContext').then((mod) => ({ default: mod.PinVerificationProvider })));
@@ -75,6 +76,7 @@ const ProgramRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 
 const ProtectedApp: React.FC = () => (
   <AuthGate>
+    <LanguageProvider>
     <Suspense fallback={<LoadingFallback />}>
       <PinVerificationProvider>
         <Layout>
@@ -97,6 +99,7 @@ const ProtectedApp: React.FC = () => (
         </Layout>
       </PinVerificationProvider>
     </Suspense>
+    </LanguageProvider>
   </AuthGate>
 );
 
