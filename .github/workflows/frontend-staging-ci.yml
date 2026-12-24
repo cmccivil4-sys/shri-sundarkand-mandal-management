@@ -12,6 +12,7 @@ on:
       - "src/**"
       - "package.json"
       - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
       - "vite.config.ts"
       - "tsconfig*.json"
       - ".github/workflows/frontend-staging-ci.yml"
@@ -29,12 +30,14 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - name: Enable pnpm
         run: corepack enable
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
       - name: TypeScript check
         run: npm run lint
+      - name: Program lifecycle tests
+        run: npm run test:programs
       - name: Production build
         run: npm run build
