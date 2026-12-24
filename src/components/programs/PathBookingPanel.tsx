@@ -1,10 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowLeft,
   Building2,
+  Calendar,
   CalendarCheck2,
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
   Home,
   Info,
   MapPin,
@@ -12,10 +18,12 @@ import {
   Search,
   Send,
   Share2,
+  Sparkles,
   Users,
   X,
   XCircle,
 } from 'lucide-react';
+import { Modal } from '../common/Modal';
 import { pathBookingService } from '../../services/pathBookingService';
 import { listCloudPrograms } from '../../services/cloudProgramService';
 import type { Program } from '../../types/Transaction';
@@ -29,6 +37,7 @@ import {
   buildWhatsAppBookingReceiptUrl,
   findClientSideSlotConflicts,
   getLocalTodayDateKey,
+  isSaturdayDateKey,
   validatePathBookingForType,
   type BookingAvailabilitySlot,
   type PathBookingInput,
@@ -36,15 +45,19 @@ import {
   type PathBookingType,
   type PathVenueType,
 } from '../../utils/pathBooking';
-import { formatMarathiDisplayDate } from '../../utils/marathiCalendar';
-import { MANDAL_EVENTS_CHANGED_EVENT } from '../../utils/eventCalendarSync';
+import { formatMarathiDisplayDate, toDevanagariDigits } from '../../utils/marathiCalendar';
+import {
+  MANDAL_EVENTS_CHANGED_EVENT,
+  buildEventShareText,
+  formatEventDateRangeMarathi,
+  selectUpcomingActiveEvents,
+} from '../../utils/eventCalendarSync';
+import { PROGRAM_STATUS_META } from '../../utils/programs';
 import { DevotionalBookingCalendar } from './DevotionalBookingCalendar';
 
 interface PathBookingPanelProps {
   canManage: boolean;
 }
-
-type ListFilter = 'ALL' | PathBookingType;
 
 const createEmptySaturdayForm = (): PathBookingInput => ({
   bookingType: 'SATURDAY_MANDIR',
@@ -72,20 +85,24 @@ const createEmptyOtherDayForm = (): PathBookingInput => ({
   notes: '',
 });
 
+const parseCalendarMode = (val: string | null): PathBookingType | null => {
+  if (val === 'SATURDAY_MANDIR' || val === 'OTHER_DAY') return val;
+  return null;
+};
+
 export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage }) => {
   const todayKey = useMemo(() => getLocalTodayDateKey(), []);
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  // Single shared calendar booking mode (month/year preserved when switching modes)
-  const [bookingMode, setBookingMode] = useState<PathBookingType>('SATURDAY_MANDIR');
+  // Separate calendar page synced to URL (?tab=booking&calendar=SATURDAY_MANDIR|OTHER_DAY)
+  const calendarMode = parseCalendarMode(searchParams.get('calendar'));
 
-  // Option 1 (SATURDAY_MANDIR) separate form state
-  const [satFormOpen, setSatFormOpen] = useState(false);
+  // Form states (opened only when user picks an available date from the calendar popup)
+  const [activeFormMode, setActiveFormMode] = useState<PathBookingType | null>(null);
   const [satForm, setSatForm] = useState<PathBookingInput>(createEmptySaturdayForm);
   const [satError, setSatError] = useState('');
   const [satSubmitting, setSatSubmitting] = useState(false);
 
-  // Option 2 (OTHER_DAY) separate form state
-  const [otherFormOpen, setOtherFormOpen] = useState(false);
   const [otherForm, setOtherForm] = useState<PathBookingInput>(createEmptyOtherDayForm);
   const [otherError, setOtherError] = useState('');
   const [otherSubmitting, setOtherSubmitting] = useState(false);
@@ -98,8 +115,12 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [latestReceiptBooking, setLatestReceiptBooking] = useState<PathBookingRequest | null>(null);
-  const [bookingSearch, setBookingSearch] = useState('');
-  const [listFilter, setListFilter] = useState<ListFilter>('ALL');
+
+  // Collapsible existing booking lists inside their respective main sections
+  const [showSatList, setShowSatList] = useState(canManage);
+  const [showOtherList, setShowOtherList] = useState(canManage);
+  const [satSearch, setSatSearch] = useState('');
+  const [otherSearch, setOtherSearch] = useState('');
 
   // Admin/Co-Admin reschedule state
   const [reschedulingId, setReschedulingId] = useState<string | null>(null);
@@ -107,6 +128,13 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
   const [rescheduleStart, setRescheduleStart] = useState('');
   const [rescheduleEnd, setRescheduleEnd] = useState('');
   const [adminNote, setAdminNote] = useState('');
+
+  useEffect(() => {
+    if (canManage) {
+      setShowSatList(true);
+      setShowOtherList(true);
+    }
+  }, [canManage]);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -133,27 +161,99 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
     void loadAll();
   }, [loadAll]);
 
-  // Automatically re-sync calendar markers whenever an Upcoming Event is created/edited/deleted
+  // Automatically re-sync whenever an Upcoming Event is created/edited/deleted
   useEffect(() => {
     const handler = () => void loadAll();
     window.addEventListener(MANDAL_EVENTS_CHANGED_EVENT, handler);
     return () => window.removeEventListener(MANDAL_EVENTS_CHANGED_EVENT, handler);
   }, [loadAll]);
 
-  const filteredBookings = useMemo(() => {
-    const q = bookingSearch.trim().toLowerCase();
-    return bookings.filter((b) => {
-      if (listFilter !== 'ALL' && b.bookingType !== listFilter) return false;
-      if (!q) return true;
-      return (
+  const saturdayBookings = useMemo(
+    () => bookings.filter((b) => b.bookingType === 'SATURDAY_MANDIR'),
+    [bookings]
+  );
+
+  const otherDayBookings = useMemo(
+    () => bookings.filter((b) => b.bookingType === 'OTHER_DAY'),
+    [bookings]
+  );
+
+  const filterList = (list: PathBookingRequest[], query: string) => {
+    const q = query.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (b) =>
         b.familyName.toLowerCase().includes(q) ||
         b.mobile.includes(q) ||
         b.preferredDate.includes(q) ||
         b.address.toLowerCase().includes(q) ||
         b.id.toLowerCase().includes(q)
-      );
+    );
+  };
+
+  const filteredSatBookings = useMemo(
+    () => filterList(saturdayBookings, satSearch),
+    [saturdayBookings, satSearch]
+  );
+  const filteredOtherBookings = useMemo(
+    () => filterList(otherDayBookings, otherSearch),
+    [otherDayBookings, otherSearch]
+  );
+
+  const upcomingPrograms = useMemo(
+    () => selectUpcomingActiveEvents(programs, todayKey),
+    [programs, todayKey]
+  );
+
+  const openCalendarPage = (mode: PathBookingType) => {
+    setActiveFormMode(null);
+    setSatError('');
+    setOtherError('');
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('tab', 'booking');
+      next.set('calendar', mode);
+      next.delete('section');
+      return next;
     });
-  }, [bookings, listFilter, bookingSearch]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const closeCalendarPage = () => {
+    setActiveFormMode(null);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('tab', 'booking');
+      next.delete('calendar');
+      return next;
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Strict booking flow: Saturday -> शनिवार मंदिर सुंदरकांड बुकिंग; Other days -> इतर दिवशी पाठ बुकिंग
+  const handleSelectCalendarDate = (dateKey: string) => {
+    const isSat = isSaturdayDateKey(dateKey);
+    if (isSat) {
+      setSatForm((prev) => ({
+        ...prev,
+        bookingType: 'SATURDAY_MANDIR',
+        venueType: 'MANDIR',
+        preferredDate: dateKey,
+        address: MANDIR_FIXED_ADDRESS,
+      }));
+      setSatError('');
+      setActiveFormMode('SATURDAY_MANDIR');
+    } else {
+      setOtherForm((prev) => ({
+        ...prev,
+        bookingType: 'OTHER_DAY',
+        preferredDate: dateKey,
+      }));
+      setOtherError('');
+      setActiveFormMode('OTHER_DAY');
+    }
+    setNotice(null);
+  };
 
   const handleCopyReceipt = async (booking: PathBookingRequest) => {
     const text = buildBookingReceiptMessage(booking);
@@ -169,6 +269,20 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
     }
   };
 
+  const handleShareProgram = async (program: Program) => {
+    const text = buildEventShareText(program);
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: program.name, text });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        setNotice({ type: 'ok', text: `"${program.name}" कार्यक्रमाचा तपशील कॉपी झाला!` });
+      }
+    } catch {
+      // User cancelled share
+    }
+  };
+
   const satConflicts =
     satForm.preferredDate && satForm.startTime && satForm.endTime && satForm.endTime > satForm.startTime
       ? findClientSideSlotConflicts(satForm, bookings)
@@ -181,49 +295,6 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
     otherForm.endTime > otherForm.startTime
       ? findClientSideSlotConflicts(otherForm, bookings)
       : [];
-
-  const handleSwitchBookingMode = (nextMode: PathBookingType) => {
-    setBookingMode(nextMode);
-    if (nextMode === 'SATURDAY_MANDIR') {
-      setOtherFormOpen(false);
-      setOtherError('');
-    } else {
-      setSatFormOpen(false);
-      setSatError('');
-    }
-    setNotice(null);
-  };
-
-  const handleSelectCalendarDate = (dateKey: string) => {
-    if (bookingMode === 'SATURDAY_MANDIR') {
-      setSatForm((prev) => ({
-        ...prev,
-        bookingType: 'SATURDAY_MANDIR',
-        venueType: 'MANDIR',
-        preferredDate: dateKey,
-        address: MANDIR_FIXED_ADDRESS,
-      }));
-      setSatFormOpen(true);
-      setOtherFormOpen(false);
-      setSatError('');
-    } else {
-      setOtherForm((prev) => ({
-        ...prev,
-        bookingType: 'OTHER_DAY',
-        preferredDate: dateKey,
-      }));
-      setOtherFormOpen(true);
-      setSatFormOpen(false);
-      setOtherError('');
-    }
-    setNotice(null);
-    window.setTimeout(() => {
-      document.getElementById('path-booking-form')?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'nearest',
-      });
-    }, 60);
-  };
 
   const handleSubmitSaturday = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -246,11 +317,11 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
     try {
       const created = await pathBookingService.createBooking(payload);
       setSatForm(createEmptySaturdayForm());
-      setSatFormOpen(false);
+      setActiveFormMode(null);
       setLatestReceiptBooking(created);
       setNotice({
         type: 'ok',
-        text: `${created.familyName} यांची "शनिवारचा पाठ – मंदिरात" बुकिंग विनंती नोंदवली गेली (स्थिती: प्रलंबित). मंजुरी मिळाल्यानंतरच स्लॉट राखीव होईल.`,
+        text: `${created.familyName} यांची "शनिवार मंदिर सुंदरकांड बुकिंग" विनंती नोंदवली गेली (स्थिती: प्रलंबित). मंजुरी मिळाल्यानंतरच स्लॉट राखीव होईल.`,
       });
       await loadAll();
     } catch (err) {
@@ -282,11 +353,11 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
     try {
       const created = await pathBookingService.createBooking(payload);
       setOtherForm(createEmptyOtherDayForm());
-      setOtherFormOpen(false);
+      setActiveFormMode(null);
       setLatestReceiptBooking(created);
       setNotice({
         type: 'ok',
-        text: `${created.familyName} यांची "इतर दिवशी पाठ – ${PATH_VENUE_TYPE_LABELS[venue]}" बुकिंग विनंती नोंदवली गेली (स्थिती: प्रलंबित).`,
+        text: `${created.familyName} यांची "इतर दिवशी पाठ बुकिंग – ${PATH_VENUE_TYPE_LABELS[venue]}" विनंती नोंदवली गेली (स्थिती: प्रलंबित).`,
       });
       await loadAll();
     } catch (err) {
@@ -328,248 +399,171 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
     setAdminNote(booking.adminNote ?? '');
   };
 
-  return (
-    <section
-      id="path-booking"
-      aria-labelledby="path-booking-heading"
-      className="space-y-5 rounded-xl border border-[#D8C39A] bg-[#FBF8F1] p-4 sm:p-6"
+  const renderBookingRequestCard = (b: PathBookingRequest) => (
+    <div
+      key={b.id}
+      className="flex flex-col justify-between gap-2 rounded-xl border border-[#E5D3A8] bg-[#FFFDF8] p-3.5 text-xs shadow-sm"
     >
-      {/* Single Main Tab Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5D6BA] pb-3.5">
-        <div>
-          <h3
-            id="path-booking-heading"
-            className="font-serif flex items-center gap-2 text-lg font-semibold text-[#2E1D12] sm:text-xl"
-          >
-            <CalendarClock className="h-5 w-5 shrink-0 text-[#B85014]" aria-hidden="true" />
-            <span>पाठ बुकिंग</span>
-          </h3>
-          <p className="mt-1 text-xs leading-relaxed text-[#5E4431] sm:text-[13px]">
-            खालील दोन पर्यायांपैकी एक निवडा आणि एकाच मराठी दिनदर्शिकेतून उपलब्ध तारीख तपासा. प्रलंबित विनंत्या तारीख ब्लॉक करत नाहीत — फक्त मंजूर बुकिंग लाल रंगात दिसतात.
-          </p>
-        </div>
-      </div>
-
-      {!backendConnected && !loading && (
-        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-          <p className="leading-relaxed">
-            <strong>Preview मोड:</strong> नवीन <code>path_bookings</code> SQL मायग्रेशन Supabase वर लागू झाल्यानंतर सर्व बुकिंग विनंत्या कायमस्वरूपी जतन होतील.
-          </p>
-        </div>
-      )}
-
-      {notice && (
-        <div
-          role={notice.type === 'err' ? 'alert' : 'status'}
-          className={`flex items-start justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-sm ${
-            notice.type === 'ok'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-              : 'border-red-200 bg-red-50 text-red-800'
-          }`}
-        >
-          <span>{notice.text}</span>
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            aria-label="सूचना बंद करा"
-            className="shrink-0 opacity-70 hover:opacity-100"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
-      {latestReceiptBooking && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-emerald-400 bg-emerald-50/90 px-4 py-3 text-xs text-emerald-950 shadow-sm">
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <p className="font-bold">
-              WhatsApp बुकिंग पावती तयार आहे — संदर्भ क्र. {latestReceiptBooking.id.slice(0, 8).toUpperCase()}
-            </p>
-            <p className="opacity-90">
-              {latestReceiptBooking.familyName} · {formatMarathiDisplayDate(latestReceiptBooking.preferredDate)} · {latestReceiptBooking.startTime}–{latestReceiptBooking.endTime}
+            <p className="font-bold text-[#7A231D]">{b.familyName}</p>
+            <p className="text-[11px] font-semibold text-[#8B6239]">
+              {PATH_BOOKING_TYPE_LABELS[b.bookingType]} · {PATH_VENUE_TYPE_LABELS[b.venueType]}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={buildWhatsAppBookingReceiptUrl(latestReceiptBooking)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#15803D]"
-            >
-              <MessageCircle className="h-4 w-4" /> WhatsApp पावती पाठवा
-            </a>
+          <span
+            className={`rounded-md border px-2 py-0.5 text-[10.5px] font-semibold ${PATH_BOOKING_STATUS_CLASSES[b.status]}`}
+          >
+            {PATH_BOOKING_STATUS_LABELS[b.status]}
+          </span>
+        </div>
+        <p className="font-medium text-stone-800">
+          {formatMarathiDisplayDate(b.preferredDate)} · {b.startTime} – {b.endTime}
+        </p>
+        <p className="text-stone-600">{b.address}</p>
+        <p className="inline-flex items-center gap-3 text-stone-600">
+          <span>मो.: {b.mobile}</span>
+          <span className="inline-flex items-center gap-1">
+            <Users className="h-3.5 w-3.5" /> {b.participantsCount} सहभागी
+          </span>
+        </p>
+        {b.notes && <p className="italic text-stone-600">टीप: {b.notes}</p>}
+        {b.adminNote && (
+          <p className="rounded border border-blue-200 bg-blue-50 px-2 py-1 text-blue-900">
+            प्रशासक टीप: {b.adminNote}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <a
+            href={buildWhatsAppBookingReceiptUrl(b)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1 font-semibold text-white hover:bg-[#15803D]"
+          >
+            <MessageCircle className="h-3.5 w-3.5" /> WhatsApp पावती
+          </a>
+          <button
+            type="button"
+            onClick={() => void handleCopyReceipt(b)}
+            className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold text-[#7A231D] hover:bg-amber-50"
+          >
+            <Share2 className="h-3 w-3" /> शेअर / कॉपी
+          </button>
+        </div>
+      </div>
+
+      {canManage && reschedulingId !== b.id && (
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-amber-200/70 pt-2">
+          {b.status !== 'APPROVED' && (
             <button
               type="button"
-              onClick={() => void handleCopyReceipt(latestReceiptBooking)}
-              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+              onClick={() => void handleStatusAction(b.id, 'APPROVED')}
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-900 hover:bg-emerald-100"
             >
-              <Share2 className="h-3.5 w-3.5" /> शेअर / कॉपी
+              <CheckCircle2 className="h-3.5 w-3.5" /> मंजूर करा
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => openReschedule(b)}
+            className="rounded-lg border border-blue-300 bg-blue-50 px-2.5 py-1 font-semibold text-blue-900 hover:bg-blue-100"
+          >
+            वेळ बदला
+          </button>
+          {b.status !== 'REJECTED' && (
+            <button
+              type="button"
+              onClick={() => void handleStatusAction(b.id, 'REJECTED')}
+              className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 font-semibold text-red-800 hover:bg-red-100"
+            >
+              <XCircle className="h-3.5 w-3.5" /> नाकारा
+            </button>
+          )}
+          {b.status !== 'CANCELLED' && (
+            <button
+              type="button"
+              onClick={() => void handleStatusAction(b.id, 'CANCELLED')}
+              className="rounded-lg border border-stone-300 bg-stone-100 px-2.5 py-1 font-semibold text-stone-700 hover:bg-stone-200"
+            >
+              रद्द करा
+            </button>
+          )}
+        </div>
+      )}
+
+      {canManage && reschedulingId === b.id && (
+        <div className="space-y-2 rounded-lg border border-blue-200 bg-blue-50/70 p-2.5">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <input
+              type="date"
+              value={rescheduleDate}
+              onChange={(e) => setRescheduleDate(e.target.value)}
+              className="rounded border border-blue-200 bg-white px-2 py-1 text-xs"
+            />
+            <input
+              type="time"
+              value={rescheduleStart}
+              onChange={(e) => setRescheduleStart(e.target.value)}
+              className="rounded border border-blue-200 bg-white px-2 py-1 text-xs"
+            />
+            <input
+              type="time"
+              value={rescheduleEnd}
+              onChange={(e) => setRescheduleEnd(e.target.value)}
+              className="rounded border border-blue-200 bg-white px-2 py-1 text-xs"
+            />
+          </div>
+          <input
+            type="text"
+            value={adminNote}
+            onChange={(e) => setAdminNote(e.target.value)}
+            placeholder="प्रशासक टीप (ऐच्छिक)"
+            className="w-full rounded border border-blue-200 bg-white px-2 py-1 text-xs"
+          />
+          <div className="flex justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => setReschedulingId(null)}
+              className="rounded border border-stone-300 bg-white px-2 py-1 font-semibold text-stone-700"
+            >
+              रद्द
             </button>
             <button
               type="button"
-              onClick={() => setLatestReceiptBooking(null)}
-              aria-label="पावती पट्टी बंद करा"
-              className="rounded p-1 opacity-70 hover:opacity-100"
+              onClick={() =>
+                void handleStatusAction(b.id, 'RESCHEDULED', {
+                  preferredDate: rescheduleDate,
+                  startTime: rescheduleStart,
+                  endTime: rescheduleEnd,
+                  adminNote,
+                })
+              }
+              className="rounded bg-blue-700 px-2.5 py-1 font-semibold text-white hover:bg-blue-800"
             >
-              <X className="h-4 w-4" />
+              जतन करा
             </button>
           </div>
         </div>
       )}
+    </div>
+  );
 
-      {/* TWO SEPARATE BOOKING OPTIONS SHARING ONE MARATHI CALENDAR */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2" role="group" aria-label="पाठ बुकिंग प्रकार निवडा">
-        {/* OPTION A: शनिवारचा पाठ – मंदिरात */}
-        <article
-          className={`flex flex-col justify-between gap-3.5 rounded-xl border bg-[#FFFDF9] p-4 transition-colors ${
-            bookingMode === 'SATURDAY_MANDIR'
-              ? 'border-[#B85014] ring-1 ring-[#B85014]'
-              : 'border-[#D8C39A] hover:border-[#C7A667]'
-          }`}
-        >
-          <div className="space-y-1.5">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span
-                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                    bookingMode === 'SATURDAY_MANDIR'
-                      ? 'bg-[#F5E6D3] text-[#B85014]'
-                      : 'bg-[#F4EDE0] text-[#6D1F1B]'
-                  }`}
-                >
-                  <Building2 className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <h4 className="text-sm font-semibold text-[#2E1D12] sm:text-[15px]">
-                    शनिवारचा पाठ – मंदिरात
-                  </h4>
-                  <p className="text-[11.5px] text-[#6B4F39]">
-                    फक्त शनिवारसाठी · ठिकाण निश्चित: मंदिर
-                  </p>
-                </div>
-              </div>
-              <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[#866A52]">
-                पर्याय १
-              </span>
-            </div>
-            <p className="text-xs leading-relaxed text-[#5E4431]">
-              श्री सुंदरकांड मंडळ मंदिरात दर शनिवारी होणाऱ्या साप्ताहिक पाठासाठी उपलब्ध शनिवार निवडा आणि बुकिंग विनंती सादर करा.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => handleSwitchBookingMode('SATURDAY_MANDIR')}
-            aria-pressed={bookingMode === 'SATURDAY_MANDIR'}
-            className={`inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap transition-colors sm:text-sm ${
-              bookingMode === 'SATURDAY_MANDIR'
-                ? 'bg-[#6D1F1B] text-[#FFF9EE]'
-                : 'border border-[#D8C39A] bg-[#FBF8F1] text-[#6D1F1B] hover:bg-[#F3EBDC]'
-            }`}
-          >
-            <CalendarCheck2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              {bookingMode === 'SATURDAY_MANDIR'
-                ? 'सक्रिय: शनिवारचा पाठ निवडा'
-                : 'शनिवारचा पाठ निवडा'}
-            </span>
-          </button>
-        </article>
-
-        {/* OPTION B: इतर दिवशी पाठ – घरी किंवा इतर ठिकाणी */}
-        <article
-          className={`flex flex-col justify-between gap-3.5 rounded-xl border bg-[#FFFDF9] p-4 transition-colors ${
-            bookingMode === 'OTHER_DAY'
-              ? 'border-[#B85014] ring-1 ring-[#B85014]'
-              : 'border-[#D8C39A] hover:border-[#C7A667]'
-          }`}
-        >
-          <div className="space-y-1.5">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span
-                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                    bookingMode === 'OTHER_DAY'
-                      ? 'bg-[#F5E6D3] text-[#B85014]'
-                      : 'bg-[#F4EDE0] text-[#6D1F1B]'
-                  }`}
-                >
-                  <Home className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <h4 className="text-sm font-semibold text-[#2E1D12] sm:text-[15px]">
-                    इतर दिवशी पाठ – घरी किंवा इतर ठिकाणी
-                  </h4>
-                  <p className="text-[11.5px] text-[#6B4F39]">
-                    रविवार ते शुक्रवार · शनिवार बंद
-                  </p>
-                </div>
-              </div>
-              <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[#866A52]">
-                पर्याय २
-              </span>
-            </div>
-            <p className="text-xs leading-relaxed text-[#5E4431]">
-              शनिवार सोडून इतर कोणत्याही दिवशी आपल्या घरी किंवा इतर ठिकाणी सुंदरकांड पाठाचे आयोजन करण्यासाठी तारीख निवडा.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => handleSwitchBookingMode('OTHER_DAY')}
-            aria-pressed={bookingMode === 'OTHER_DAY'}
-            className={`inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap transition-colors sm:text-sm ${
-              bookingMode === 'OTHER_DAY'
-                ? 'bg-[#B85014] text-[#FFFDF9]'
-                : 'border border-[#D8C39A] bg-[#FBF8F1] text-[#6D1F1B] hover:bg-[#F3EBDC]'
-            }`}
-          >
-            <CalendarCheck2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              {bookingMode === 'OTHER_DAY'
-                ? 'सक्रिय: इतर दिवस पाठ निवडा'
-                : 'इतर दिवस पाठ निवडा'}
-            </span>
-          </button>
-        </article>
-      </div>
-
-      {/* ONE SHARED MARATHI DEVOTIONAL CALENDAR */}
-      <DevotionalBookingCalendar
-        mode={bookingMode}
-        todayKey={todayKey}
-        selectedDate={
-          bookingMode === 'SATURDAY_MANDIR' ? satForm.preferredDate : otherForm.preferredDate
-        }
-        bookings={bookings}
-        availability={availability}
-        programs={programs}
-        onSelectAvailableDate={handleSelectCalendarDate}
-      />
-
-      {/* SEPARATE FORM 1: SATURDAY MANDIR BOOKING REQUEST */}
-      {bookingMode === 'SATURDAY_MANDIR' && satFormOpen && satForm.preferredDate && (
+  // Shared Booking Form Modal (Saturday -> शनिवार मंदिर सुंदरकांड बुकिंग; Other days -> इतर दिवशी पाठ बुकिंग)
+  const bookingFormModal = (
+    <>
+      <Modal
+        isOpen={activeFormMode === 'SATURDAY_MANDIR' && Boolean(satForm.preferredDate)}
+        onClose={() => setActiveFormMode(null)}
+        title="शनिवार मंदिर सुंदरकांड बुकिंग"
+        maxWidthClass="max-w-2xl"
+      >
         <form
           id="path-booking-form"
           noValidate
           onSubmit={(e) => void handleSubmitSaturday(e)}
-          className="space-y-3.5 rounded-xl border border-[#C7A667] bg-[#FFFDF9] p-4 sm:p-5"
+          className="space-y-3.5"
         >
-          <div className="flex items-center justify-between gap-2 border-b border-[#E5D6BA] pb-2.5">
-            <h5 className="font-serif text-base font-semibold text-[#2E1D12]">
-              शनिवार मंदिर पाठ बुकिंग अर्ज
-            </h5>
-            <button
-              type="button"
-              onClick={() => setSatFormOpen(false)}
-              aria-label="शनिवार अर्ज बंद करा"
-              className="rounded-lg border border-[#D8C39A] bg-[#FBF8F1] p-1.5 text-[#5E4431] hover:bg-[#F3EBDC]"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
           <div className="flex items-center gap-2 rounded-lg border border-[#DFD0B2] bg-[#FBF8F1] px-3 py-2 text-xs font-medium text-[#5E4431]">
             <MapPin className="h-4 w-4 shrink-0 text-[#B85014]" aria-hidden="true" />
             <span>ठिकाण (निश्चित / बदलता येत नाही): {MANDIR_FIXED_ADDRESS}</span>
@@ -588,7 +582,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="sat-applicant" className="mb-1 block text-xs font-medium text-[#5E4431]">
                 अर्जदार / कुटुंबाचे नाव *
@@ -620,7 +614,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
               />
             </div>
 
-            <div>
+            <div className="sm:col-span-2">
               <label htmlFor="sat-selected-date" className="mb-1 block text-xs font-medium text-[#5E4431]">
                 निवडलेली शनिवारची तारीख
               </label>
@@ -679,7 +673,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
               />
             </div>
 
-            <div className="sm:col-span-2 lg:col-span-3">
+            <div className="sm:col-span-2">
               <label htmlFor="sat-notes" className="mb-1 block text-xs font-medium text-[#5E4431]">
                 अतिरिक्त माहिती (ऐच्छिक)
               </label>
@@ -694,10 +688,10 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
             </div>
           </div>
 
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
-              onClick={() => setSatFormOpen(false)}
+              onClick={() => setActiveFormMode(null)}
               className="rounded-lg border border-[#D8C39A] bg-[#FBF8F1] px-3.5 py-2 text-xs font-medium text-[#5E4431] hover:bg-[#F3EBDC]"
             >
               रद्द करा
@@ -708,34 +702,24 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#6D1F1B] px-4 py-2 text-xs font-semibold text-[#FFF9EE] hover:bg-[#561714] disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
-              <span>{satSubmitting ? 'पाठवत आहे…' : 'शनिवार पाठ विनंती पाठवा'}</span>
+              <span>{satSubmitting ? 'पाठवत आहे…' : 'शनिवार मंदिर बुकिंग विनंती पाठवा'}</span>
             </button>
           </div>
         </form>
-      )}
+      </Modal>
 
-      {/* SEPARATE FORM 2: OTHER-DAY (HOME / OTHER LOCATION) BOOKING REQUEST */}
-      {bookingMode === 'OTHER_DAY' && otherFormOpen && otherForm.preferredDate && (
+      <Modal
+        isOpen={activeFormMode === 'OTHER_DAY' && Boolean(otherForm.preferredDate)}
+        onClose={() => setActiveFormMode(null)}
+        title="इतर दिवशी पाठ बुकिंग"
+        maxWidthClass="max-w-2xl"
+      >
         <form
           id="path-booking-form"
           noValidate
           onSubmit={(e) => void handleSubmitOtherDay(e)}
-          className="space-y-3.5 rounded-xl border border-[#C7A667] bg-[#FFFDF9] p-4 sm:p-5"
+          className="space-y-3.5"
         >
-          <div className="flex items-center justify-between gap-2 border-b border-[#E5D6BA] pb-2.5">
-            <h5 className="font-serif text-base font-semibold text-[#2E1D12]">
-              इतर दिवशी पाठ बुकिंग अर्ज (शनिवार सोडून)
-            </h5>
-            <button
-              type="button"
-              onClick={() => setOtherFormOpen(false)}
-              aria-label="इतर दिवस अर्ज बंद करा"
-              className="rounded-lg border border-[#D8C39A] bg-[#FBF8F1] p-1.5 text-[#5E4431] hover:bg-[#F3EBDC]"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
           {otherError && (
             <p role="alert" className="rounded-lg border border-[#CE7F78] bg-[#FBF0EE] px-3 py-2 text-xs text-[#7D2620]">
               {otherError}
@@ -749,7 +733,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="other-applicant" className="mb-1 block text-xs font-medium text-[#5E4431]">
                 अर्जदार / कुटुंबाचे नाव *
@@ -872,7 +856,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
               />
             </div>
 
-            <div className="sm:col-span-2 lg:col-span-3">
+            <div className="sm:col-span-2">
               <label htmlFor="other-notes" className="mb-1 block text-xs font-medium text-[#5E4431]">
                 अतिरिक्त माहिती (ऐच्छिक)
               </label>
@@ -887,10 +871,10 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
             </div>
           </div>
 
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
-              onClick={() => setOtherFormOpen(false)}
+              onClick={() => setActiveFormMode(null)}
               className="rounded-lg border border-[#D8C39A] bg-[#FBF8F1] px-3.5 py-2 text-xs font-medium text-[#5E4431] hover:bg-[#F3EBDC]"
             >
               रद्द करा
@@ -901,217 +885,441 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#B85014] px-4 py-2 text-xs font-semibold text-[#FFFDF9] hover:bg-[#97400D] disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
-              <span>{otherSubmitting ? 'पाठवत आहे…' : 'इतर दिवस पाठ विनंती पाठवा'}</span>
+              <span>{otherSubmitting ? 'पाठवत आहे…' : 'इतर दिवशी पाठ विनंती पाठवा'}</span>
             </button>
           </div>
         </form>
+      </Modal>
+    </>
+  );
+
+  // Shared Notice + Receipt Banner
+  const noticesBlock = (
+    <>
+      {!backendConnected && !loading && (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+          <p className="leading-relaxed">
+            <strong>Preview मोड:</strong> नवीन <code>path_bookings</code> SQL मायग्रेशन Supabase वर लागू झाल्यानंतर सर्व बुकिंग विनंत्या कायमस्वरूपी जतन होतील.
+          </p>
+        </div>
       )}
 
-      {/* Bookings List (Manager & Own Requests) */}
-      <div className="space-y-3 rounded-xl border border-amber-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <h4 className="text-sm font-bold text-[#7A231D]">
-            {canManage ? 'सर्व पाठ बुकिंग विनंत्या' : 'माझ्या पाठ बुकिंग विनंत्या'}
-          </h4>
-          <div className="relative w-full sm:max-w-xs">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8B6239]" />
-            <input
-              type="search"
-              value={bookingSearch}
-              onChange={(e) => setBookingSearch(e.target.value)}
-              placeholder="नाव, मोबाईल किंवा तारीख शोधा…"
-              className="w-full rounded-lg border border-amber-300 bg-white py-1.5 pl-8 pr-2.5 text-xs focus:border-[#C85A17] focus:outline-none"
-            />
+      {notice && (
+        <div
+          role={notice.type === 'err' ? 'alert' : 'status'}
+          className={`flex items-start justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-sm ${
+            notice.type === 'ok'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              : 'border-red-200 bg-red-50 text-red-800'
+          }`}
+        >
+          <span>{notice.text}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="सूचना बंद करा"
+            className="shrink-0 opacity-70 hover:opacity-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {latestReceiptBooking && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-emerald-400 bg-emerald-50/90 px-4 py-3 text-xs text-emerald-950 shadow-sm">
+          <div>
+            <p className="font-bold">
+              WhatsApp बुकिंग पावती तयार आहे — संदर्भ क्र. {latestReceiptBooking.id.slice(0, 8).toUpperCase()}
+            </p>
+            <p className="opacity-90">
+              {latestReceiptBooking.familyName} · {formatMarathiDisplayDate(latestReceiptBooking.preferredDate)} · {latestReceiptBooking.startTime}–{latestReceiptBooking.endTime}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={buildWhatsAppBookingReceiptUrl(latestReceiptBooking)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#15803D]"
+            >
+              <MessageCircle className="h-4 w-4" /> WhatsApp पावती पाठवा
+            </a>
+            <button
+              type="button"
+              onClick={() => void handleCopyReceipt(latestReceiptBooking)}
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+            >
+              <Share2 className="h-3.5 w-3.5" /> शेअर / कॉपी
+            </button>
+            <button
+              type="button"
+              onClick={() => setLatestReceiptBooking(null)}
+              aria-label="पावती पट्टी बंद करा"
+              className="rounded p-1 opacity-70 hover:opacity-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
+  // ── SEPARATE DEDICATED CALENDAR PAGE VIEW (shown ONLY after clicking an option) ──
+  if (calendarMode) {
+    return (
+      <section
+        id="path-booking-calendar-page"
+        aria-labelledby="path-booking-calendar-heading"
+        className="space-y-4"
+      >
+        <div className="flex flex-col gap-3 rounded-xl border border-[#D8C39A] bg-[#FBF8F1] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={closeCalendarPage}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8C39A] bg-[#FFFDF9] px-3 py-1.5 text-xs font-semibold text-[#6D1F1B] transition hover:bg-[#F3EBDC]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>पाठ बुकिंगवर परत जा</span>
+            </button>
+            <span className="text-xs font-medium text-[#6B4F39]">
+              कार्यक्रम व्यवस्थापन / पाठ बुकिंग / पंचांग दिनदर्शिका
+            </span>
+          </div>
+
+          <div
+            className="inline-flex shrink-0 rounded-lg border border-[#D8C39A] bg-white p-0.5"
+            role="group"
+            aria-label="बुकिंग प्रकार बदला"
+          >
+            <button
+              type="button"
+              onClick={() => openCalendarPage('SATURDAY_MANDIR')}
+              aria-pressed={calendarMode === 'SATURDAY_MANDIR'}
+              className={`rounded-md px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition sm:text-xs ${
+                calendarMode === 'SATURDAY_MANDIR'
+                  ? 'bg-[#6D1F1B] text-[#FFF9EE]'
+                  : 'text-[#6D1F1B] hover:bg-[#F3EBDC]'
+              }`}
+            >
+              शनिवार मंदिर बुकिंग
+            </button>
+            <button
+              type="button"
+              onClick={() => openCalendarPage('OTHER_DAY')}
+              aria-pressed={calendarMode === 'OTHER_DAY'}
+              className={`rounded-md px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition sm:text-xs ${
+                calendarMode === 'OTHER_DAY'
+                  ? 'bg-[#B85014] text-white'
+                  : 'text-[#6D1F1B] hover:bg-[#F3EBDC]'
+              }`}
+            >
+              इतर दिवशी पाठ बुकिंग
+            </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {([
-            { key: 'ALL', label: `सर्व (${bookings.length})` },
-            {
-              key: 'SATURDAY_MANDIR',
-              label: `शनिवार मंदिर (${bookings.filter((b) => b.bookingType === 'SATURDAY_MANDIR').length})`,
-            },
-            {
-              key: 'OTHER_DAY',
-              label: `इतर दिवस (${bookings.filter((b) => b.bookingType === 'OTHER_DAY').length})`,
-            },
-          ] as const).map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setListFilter(tab.key)}
-              className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
-                listFilter === tab.key
-                  ? 'border-[#7A231D] bg-[#7A231D] text-white'
-                  : 'border-amber-200 bg-amber-50/50 text-[#7A231D] hover:bg-amber-50'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <h3 id="path-booking-calendar-heading" className="sr-only">
+          {calendarMode === 'SATURDAY_MANDIR'
+            ? 'शनिवार मंदिर सुंदरकांड बुकिंग — पंचांग दिनदर्शिका'
+            : 'इतर दिवशी पाठ बुकिंग — पंचांग दिनदर्शिका'}
+        </h3>
+
+        {noticesBlock}
+
+        <DevotionalBookingCalendar
+          mode={calendarMode}
+          todayKey={todayKey}
+          selectedDate={
+            calendarMode === 'SATURDAY_MANDIR' ? satForm.preferredDate : otherForm.preferredDate
+          }
+          bookings={bookings}
+          availability={availability}
+          programs={programs}
+          onSelectAvailableDate={handleSelectCalendarDate}
+        />
+
+        {bookingFormModal}
+      </section>
+    );
+  }
+
+  // ── DEFAULT PATH BOOKING VIEW: NO CALENDAR — ONLY THE THREE MAIN SECTIONS ──
+  return (
+    <section
+      id="path-booking"
+      aria-labelledby="path-booking-heading"
+      className="space-y-5 rounded-xl border border-[#D8C39A] bg-[#FBF8F1] p-4 sm:p-6"
+    >
+      <div className="border-b border-[#E5D6BA] pb-3.5">
+        <h3
+          id="path-booking-heading"
+          className="font-serif flex items-center gap-2 text-lg font-semibold text-[#2E1D12] sm:text-xl"
+        >
+          <CalendarClock className="h-5 w-5 shrink-0 text-[#B85014]" aria-hidden="true" />
+          <span>पाठ बुकिंग</span>
+        </h3>
+        <p className="mt-1 text-xs leading-relaxed text-[#5E4431] sm:text-[13px]">
+          खालीलपैकी योग्य बुकिंग पर्याय निवडा. उपलब्ध तारीख निवडण्यासाठी स्वतंत्र पंचांग दिनदर्शिका उघडेल.
+        </p>
+      </div>
+
+      {noticesBlock}
+
+      {/* ── Section 1: शनिवार मंदिर बुकिंग ── */}
+      <section
+        id="booking-section-saturday"
+        className="space-y-3.5 rounded-2xl border-2 border-[#D4A024]/70 bg-[#FFFDF9] p-4 shadow-sm sm:p-5"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#6D1F1B] text-[#FFE59A] shadow-sm">
+              <Building2 className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="space-y-0.5">
+              <h4 className="font-serif text-base font-bold text-[#2E1D12] sm:text-lg">
+                शनिवार मंदिर बुकिंग
+              </h4>
+              <p className="text-xs text-[#6B4F39]">
+                फक्त शनिवारसाठी · ठिकाण निश्चित: {MANDIR_FIXED_ADDRESS}
+              </p>
+              <p className="text-xs leading-relaxed text-[#5E4431]">
+                श्री सुंदरकांड मंडळ मंदिरात दर शनिवारी होणाऱ्या साप्ताहिक पाठासाठी उपलब्ध शनिवार निवडा.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => openCalendarPage('SATURDAY_MANDIR')}
+            className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#6D1F1B] px-4 py-2.5 text-xs font-bold text-[#FFF9EE] shadow-sm transition hover:bg-[#561714] sm:text-sm"
+          >
+            <CalendarCheck2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>सक्रिय शनिवारचा पाठ निवडा</span>
+          </button>
+        </div>
+
+        {/* Preserved Saturday Booking Requests (same shared DB) */}
+        <div className="border-t border-[#EAE0CC] pt-3">
+          <button
+            type="button"
+            onClick={() => setShowSatList((v) => !v)}
+            className="flex w-full items-center justify-between text-xs font-semibold text-[#6D1F1B]"
+          >
+            <span>
+              {canManage ? 'शनिवार मंदिर बुकिंग विनंत्या' : 'माझ्या शनिवार मंदिर विनंत्या'} (
+              {toDevanagariDigits(saturdayBookings.length)})
+            </span>
+            {showSatList ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
+
+          {showSatList && (
+            <div className="mt-2.5 space-y-2.5">
+              {saturdayBookings.length > 0 && (
+                <div className="relative max-w-xs">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8B6239]" />
+                  <input
+                    type="search"
+                    value={satSearch}
+                    onChange={(e) => setSatSearch(e.target.value)}
+                    placeholder="नाव, मोबाईल किंवा तारीख शोधा…"
+                    className="w-full rounded-lg border border-amber-300 bg-white py-1.5 pl-8 pr-2.5 text-xs focus:border-[#C85A17] focus:outline-none"
+                  />
+                </div>
+              )}
+              {loading ? (
+                <p className="py-3 text-center text-xs text-stone-500">माहिती लोड होत आहे…</p>
+              ) : filteredSatBookings.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-[#DFCCA0] bg-[#FFFBF2] px-4 py-4 text-center text-xs text-[#6B4E3B]">
+                  अद्याप कोणत्याही शनिवार मंदिर बुकिंग विनंत्या नाहीत.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {filteredSatBookings.map(renderBookingRequestCard)}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ── Section 2: इतर दिवशी पाठ बुकिंग ── */}
+      <section
+        id="booking-section-other"
+        className="space-y-3.5 rounded-2xl border-2 border-[#D45E14]/50 bg-[#FFFDF9] p-4 shadow-sm sm:p-5"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#B85014] text-white shadow-sm">
+              <Home className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="space-y-0.5">
+              <h4 className="font-serif text-base font-bold text-[#2E1D12] sm:text-lg">
+                इतर दिवशी पाठ बुकिंग
+              </h4>
+              <p className="text-xs text-[#6B4F39]">
+                रविवार ते शुक्रवार · घरी किंवा इतर ठिकाणी · शनिवार बंद
+              </p>
+              <p className="text-xs leading-relaxed text-[#5E4431]">
+                शनिवार सोडून इतर कोणत्याही उपलब्ध दिवशी आपल्या घरी किंवा इतर ठिकाणी सुंदरकांड पाठासाठी तारीख निवडा.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => openCalendarPage('OTHER_DAY')}
+            className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#B85014] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#97400D] sm:text-sm"
+          >
+            <CalendarCheck2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>इतर दिवसाचा पाठ निवडा</span>
+          </button>
+        </div>
+
+        {/* Preserved Other-Day Booking Requests (same shared DB) */}
+        <div className="border-t border-[#EAE0CC] pt-3">
+          <button
+            type="button"
+            onClick={() => setShowOtherList((v) => !v)}
+            className="flex w-full items-center justify-between text-xs font-semibold text-[#B85014]"
+          >
+            <span>
+              {canManage ? 'इतर दिवशी पाठ बुकिंग विनंत्या' : 'माझ्या इतर दिवशी पाठ विनंत्या'} (
+              {toDevanagariDigits(otherDayBookings.length)})
+            </span>
+            {showOtherList ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
+          </button>
+
+          {showOtherList && (
+            <div className="mt-2.5 space-y-2.5">
+              {otherDayBookings.length > 0 && (
+                <div className="relative max-w-xs">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8B6239]" />
+                  <input
+                    type="search"
+                    value={otherSearch}
+                    onChange={(e) => setOtherSearch(e.target.value)}
+                    placeholder="नाव, मोबाईल किंवा तारीख शोधा…"
+                    className="w-full rounded-lg border border-amber-300 bg-white py-1.5 pl-8 pr-2.5 text-xs focus:border-[#C85A17] focus:outline-none"
+                  />
+                </div>
+              )}
+              {loading ? (
+                <p className="py-3 text-center text-xs text-stone-500">माहिती लोड होत आहे…</p>
+              ) : filteredOtherBookings.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-[#DFCCA0] bg-[#FFFBF2] px-4 py-4 text-center text-xs text-[#6B4E3B]">
+                  अद्याप कोणत्याही इतर दिवशी पाठ बुकिंग विनंत्या नाहीत.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {filteredOtherBookings.map(renderBookingRequestCard)}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ── Section 3: मंडळाचे आगामी कार्यक्रम ── */}
+      <section
+        id="booking-section-programs"
+        className="space-y-3.5 rounded-2xl border-2 border-[#133C75]/60 bg-[#FFFDF9] p-4 shadow-sm sm:p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EAE0CC] pb-2.5">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#133C75] text-[#FFE59A] shadow-sm">
+              <Sparkles className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h4 className="font-serif text-base font-bold text-[#133C75] sm:text-lg">
+                मंडळाचे आगामी कार्यक्रम
+              </h4>
+              <p className="text-xs text-[#5E4431]">
+                पंचांग दिनदर्शिकेत व कार्यक्रम यादीत आपोआप समक्रमित ({toDevanagariDigits(upcomingPrograms.length)})
+              </p>
+            </div>
+          </div>
         </div>
 
         {loading ? (
-          <p className="py-4 text-center text-xs text-stone-500">माहिती लोड होत आहे…</p>
-        ) : filteredBookings.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-amber-200 bg-amber-50/30 px-4 py-5 text-center text-xs text-[#6B4E3B]">
-            अद्याप कोणत्याही पाठ बुकिंग विनंत्या नाहीत.
+          <p className="py-4 text-center text-xs text-stone-500">कार्यक्रम लोड होत आहेत…</p>
+        ) : upcomingPrograms.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-[#D8C39A] bg-[#FFFBF2] px-4 py-6 text-center text-xs text-[#6B4E3B]">
+            सध्या कोणतेही आगामी कार्यक्रम नोंदलेले नाहीत.
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {filteredBookings.map((b) => (
-              <div
-                key={b.id}
-                className="flex flex-col justify-between gap-2 rounded-xl border border-amber-200 bg-[#FFFDF8] p-3.5 text-xs"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <p className="font-bold text-[#7A231D]">{b.familyName}</p>
-                      <p className="text-[11px] font-semibold text-[#8B6239]">
-                        {PATH_BOOKING_TYPE_LABELS[b.bookingType]} · {PATH_VENUE_TYPE_LABELS[b.venueType]}
+            {upcomingPrograms.map((p) => {
+              const statusMeta = PROGRAM_STATUS_META[p.status];
+              return (
+                <article
+                  key={p.id}
+                  className="flex flex-col justify-between gap-2.5 rounded-xl border border-[#D4A024]/70 bg-[#FFF8E6] p-3.5 text-xs text-[#2B1F12]"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-bold text-[#7A231D]">{p.name}</p>
+                        {p.titleEn && (
+                          <p className="text-[11px] font-medium text-[#8B6239]">{p.titleEn}</p>
+                        )}
+                      </div>
+                      <span
+                        className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${statusMeta.badgeClass}`}
+                      >
+                        {statusMeta.shortLabel}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5C442C]">
+                      <span className="inline-flex items-center gap-1 font-semibold text-[#133C75]">
+                        <Calendar className="h-3.5 w-3.5 text-[#D45E14]" aria-hidden="true" />
+                        {formatEventDateRangeMarathi(p.date, p.endDate)}
+                      </span>
+                      {p.eventTime && (
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5 text-[#D45E14]" aria-hidden="true" />
+                          {p.eventTime}
+                        </span>
+                      )}
+                      {p.location && (
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="h-3.5 w-3.5 text-[#D45E14]" aria-hidden="true" />
+                          {p.location}
+                        </span>
+                      )}
+                    </div>
+
+                    {(p.abstract || p.description) && (
+                      <p className="line-clamp-2 leading-relaxed text-[#4F3B27]">
+                        {p.abstract || p.description}
                       </p>
-                    </div>
-                    <span
-                      className={`rounded-md border px-2 py-0.5 text-[10.5px] font-semibold ${PATH_BOOKING_STATUS_CLASSES[b.status]}`}
-                    >
-                      {PATH_BOOKING_STATUS_LABELS[b.status]}
-                    </span>
+                    )}
                   </div>
-                  <p className="font-medium text-stone-800">
-                    {formatMarathiDisplayDate(b.preferredDate)} · {b.startTime} – {b.endTime}
-                  </p>
-                  <p className="text-stone-600">{b.address}</p>
-                  <p className="inline-flex items-center gap-3 text-stone-600">
-                    <span>मो.: {b.mobile}</span>
-                    <span className="inline-flex items-center gap-1">
-                      <Users className="h-3.5 w-3.5" /> {b.participantsCount} सहभागी
-                    </span>
-                  </p>
-                  {b.notes && <p className="italic text-stone-600">टीप: {b.notes}</p>}
-                  {b.adminNote && (
-                    <p className="rounded border border-blue-200 bg-blue-50 px-2 py-1 text-blue-900">
-                      प्रशासक टीप: {b.adminNote}
-                    </p>
-                  )}
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <a
-                      href={buildWhatsAppBookingReceiptUrl(b)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1 font-semibold text-white hover:bg-[#15803D]"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" /> WhatsApp पावती
-                    </a>
+
+                  <div className="flex justify-end border-t border-[#E5D3A8] pt-2">
                     <button
                       type="button"
-                      onClick={() => void handleCopyReceipt(b)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold text-[#7A231D] hover:bg-amber-50"
+                      onClick={() => void handleShareProgram(p)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#D4A024] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#7A231D] hover:bg-amber-50"
                     >
-                      <Share2 className="h-3 w-3" /> शेअर / कॉपी
+                      <Share2 className="h-3 w-3" aria-hidden="true" /> शेअर करा
                     </button>
                   </div>
-                </div>
-
-                {canManage && reschedulingId !== b.id && (
-                  <div className="flex flex-wrap items-center gap-1.5 border-t border-amber-200/70 pt-2">
-                    {b.status !== 'APPROVED' && (
-                      <button
-                        type="button"
-                        onClick={() => void handleStatusAction(b.id, 'APPROVED')}
-                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-900 hover:bg-emerald-100"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" /> मंजूर करा
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => openReschedule(b)}
-                      className="rounded-lg border border-blue-300 bg-blue-50 px-2.5 py-1 font-semibold text-blue-900 hover:bg-blue-100"
-                    >
-                      वेळ बदला
-                    </button>
-                    {b.status !== 'REJECTED' && (
-                      <button
-                        type="button"
-                        onClick={() => void handleStatusAction(b.id, 'REJECTED')}
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 font-semibold text-red-800 hover:bg-red-100"
-                      >
-                        <XCircle className="h-3.5 w-3.5" /> नाकारा
-                      </button>
-                    )}
-                    {b.status !== 'CANCELLED' && (
-                      <button
-                        type="button"
-                        onClick={() => void handleStatusAction(b.id, 'CANCELLED')}
-                        className="rounded-lg border border-stone-300 bg-stone-100 px-2.5 py-1 font-semibold text-stone-700 hover:bg-stone-200"
-                      >
-                        रद्द करा
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {canManage && reschedulingId === b.id && (
-                  <div className="space-y-2 rounded-lg border border-blue-200 bg-blue-50/70 p-2.5">
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                      <input
-                        type="date"
-                        value={rescheduleDate}
-                        onChange={(e) => setRescheduleDate(e.target.value)}
-                        className="rounded border border-blue-200 bg-white px-2 py-1 text-xs"
-                      />
-                      <input
-                        type="time"
-                        value={rescheduleStart}
-                        onChange={(e) => setRescheduleStart(e.target.value)}
-                        className="rounded border border-blue-200 bg-white px-2 py-1 text-xs"
-                      />
-                      <input
-                        type="time"
-                        value={rescheduleEnd}
-                        onChange={(e) => setRescheduleEnd(e.target.value)}
-                        className="rounded border border-blue-200 bg-white px-2 py-1 text-xs"
-                      />
-                    </div>
-                    <input
-                      type="text"
-                      value={adminNote}
-                      onChange={(e) => setAdminNote(e.target.value)}
-                      placeholder="प्रशासक टीप (ऐच्छिक)"
-                      className="w-full rounded border border-blue-200 bg-white px-2 py-1 text-xs"
-                    />
-                    <div className="flex justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setReschedulingId(null)}
-                        className="rounded border border-stone-300 bg-white px-2 py-1 font-semibold text-stone-700"
-                      >
-                        रद्द
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleStatusAction(b.id, 'RESCHEDULED', {
-                            preferredDate: rescheduleDate,
-                            startTime: rescheduleStart,
-                            endTime: rescheduleEnd,
-                            adminNote,
-                          })
-                        }
-                        className="rounded bg-blue-700 px-2.5 py-1 font-semibold text-white hover:bg-blue-800"
-                      >
-                        जतन करा
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
+                </article>
+              );
+            })}
           </div>
         )}
-      </div>
+      </section>
+
+      {bookingFormModal}
     </section>
   );
 };

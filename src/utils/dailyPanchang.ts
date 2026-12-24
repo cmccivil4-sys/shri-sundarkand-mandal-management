@@ -601,6 +601,10 @@ export interface CalendarUiStrings {
   festivalsHeading: string;
   programsHeading: string;
   bookingHeading: string;
+  existingBookingsHeading: string;
+  bookingInstruction: string;
+  saturdayBookingHeading: string;
+  otherDayBookingHeading: string;
   saturdayRule: string;
   otherDayRule: string;
   availableLabel: string;
@@ -609,6 +613,10 @@ export interface CalendarUiStrings {
   bookNowSaturday: string;
   bookNowOther: string;
   bookedSlotsLabel: string;
+  closedBookingReasonPast: string;
+  closedBookingReasonBooked: string;
+  closedBookingReasonOnlySat: string;
+  closedBookingReasonNoSat: string;
   share: string;
   fullDetails: string;
   close: string;
@@ -622,6 +630,7 @@ export interface CalendarUiStrings {
   legendAmavasya: string;
   legendProgram: string;
   legendBooked: string;
+  legendAvailable: string;
   legendAvailableSat: string;
   legendClosed: string;
   titleHeader: string;
@@ -640,13 +649,13 @@ export interface CalendarUiStrings {
 
 export const CALENDAR_UI_STRINGS: Record<CalendarLanguage, CalendarUiStrings> = {
   mr: {
-    traditionalLabel: 'पारंपारिक पंचांग',
+    traditionalLabel: 'पंचांग दिनदर्शिका',
     modernLabel: 'आधुनिक दिनदर्शिका',
     langToggleLabel: 'English',
     today: 'आज',
     prevMonth: 'मागील महिना',
     nextMonth: 'पुढील महिना',
-    searchPlaceholder: 'सण, तिथी, नक्षत्र किंवा कार्यक्रम शोधा…',
+    searchPlaceholder: 'कार्यक्रम, तिथी, नक्षत्र किंवा नाव शोधा…',
     allFilter: 'सर्व',
     downloadPdf: 'PDF डाउनलोड',
     downloadingPdf: 'तयार होत आहे…',
@@ -658,41 +667,50 @@ export const CALENDAR_UI_STRINGS: Record<CalendarLanguage, CalendarUiStrings> = 
     marathiMonthLabel: 'मराठी महिना',
     moonriseLabel: 'चंद्रोदय',
     approxNote:
-      'नोंद: विशेष सण/एकादशी/पौर्णिमा/अमावस्या/संकष्टी तिथी प्रमाणित आहेत; इतर दिवसांची तिथी व नक्षत्र चंद्रपूर स्थानिक वेळेनुसार अंदाजित आहेत.',
+      'नोंद: प्रमुख तिथी व उत्सव प्रमाणित आहेत; इतर दिवसांची तिथी व नक्षत्र चंद्रपूर स्थानिक वेळेनुसार अंदाजित आहेत.',
     verifiedBadge: 'प्रमाणित पंचांग',
-    festivalsHeading: 'सण, तिथी व धार्मिक विशेष',
-    programsHeading: 'मंडळाचे कार्यक्रम',
+    festivalsHeading: 'या तारखेचा धार्मिक उत्सव / तिथी',
+    programsHeading: 'मंडळाचे आगामी कार्यक्रम',
     bookingHeading: 'पाठ बुकिंग उपलब्धता',
+    existingBookingsHeading: 'या तारखेची बुकिंग माहिती',
+    bookingInstruction: 'बुकिंग करण्यासाठी उपलब्ध तारखेवर क्लिक करा.',
+    saturdayBookingHeading: 'शनिवार मंदिर सुंदरकांड बुकिंग',
+    otherDayBookingHeading: 'इतर दिवशी पाठ बुकिंग',
     saturdayRule: 'शनिवार · मंदिर पाठ दिवस',
     otherDayRule: 'रविवार ते शुक्रवार · घरी / इतर ठिकाण पाठ',
     availableLabel: 'उपलब्ध',
     bookedLabel: 'बुक',
     closedLabel: 'बंद',
-    bookNowSaturday: 'शनिवार अर्ज भरा',
-    bookNowOther: 'बुकिंग अर्ज भरा',
-    bookedSlotsLabel: 'मंजूर (बुक) वेळ स्लॉट:',
+    bookNowSaturday: 'शनिवार मंदिर सुंदरकांड बुकिंग',
+    bookNowOther: 'इतर दिवशी पाठ बुकिंग',
+    bookedSlotsLabel: 'आधीच बुक झालेले वेळ स्लॉट:',
+    closedBookingReasonPast: 'मागील किंवा आजच्या तारखेसाठी बुकिंग उपलब्ध नाही.',
+    closedBookingReasonBooked: 'ही तारीख आधीच बुक झालेली आहे. कृपया दुसरी उपलब्ध तारीख निवडा.',
+    closedBookingReasonOnlySat: 'शनिवार मंदिर सुंदरकांड बुकिंग फक्त शनिवारसाठी उपलब्ध आहे.',
+    closedBookingReasonNoSat: 'शनिवारसाठी कृपया "शनिवार मंदिर बुकिंग" निवडा.',
     share: 'शेअर करा',
     fullDetails: 'पूर्ण तपशील',
     close: 'बंद करा',
-    noEntries: 'या तारखेसाठी विशेष सण किंवा कार्यक्रम नोंदलेला नाही.',
+    noEntries: 'या तारखेसाठी कोणताही कार्यक्रम किंवा धार्मिक उत्सव नोंदलेला नाही.',
     noDayEvents: 'या तारखेसाठी कोणताही कार्यक्रम नाही.',
     locationLabel: 'ठिकाण',
     timeLabel: 'वेळ',
-    legendFestival: 'सण / उत्सव',
+    legendFestival: 'उत्सव',
     legendEkadashi: 'एकादशी',
     legendPurnima: 'पौर्णिमा',
     legendAmavasya: 'अमावस्या',
-    legendProgram: 'मंडळ कार्यक्रम',
-    legendBooked: 'बुक झालेले',
+    legendProgram: 'मंडळाचे आगामी कार्यक्रम',
+    legendBooked: 'बुक झालेली तारीख',
+    legendAvailable: 'उपलब्ध तारीख (बुकिंगसाठी खुली)',
     legendAvailableSat: 'उपलब्ध शनिवार',
-    legendClosed: 'शनिवार / मागील (बंद)',
-    titleHeader: 'श्री सुंदरकांड मंडळ पंचांग दिनदर्शिका',
+    legendClosed: 'बंद / मागील तारीख',
+    titleHeader: 'पंचांग दिनदर्शिका',
     shriLabel: '॥ श्री गणेशाय नमः ॥',
     emptyList: 'निवडलेल्या महिन्यात व शोध अटींनुसार कोणतीही नोंद आढळली नाही.',
     copiedNotice: 'कार्यक्रमाचा तपशील कॉपी झाला!',
     pdfReadyNotice: 'कॅलेंडर PDF यशस्वीरीत्या डाउनलोड झाले!',
     pdfErrorNotice: 'PDF तयार करताना अडचण आली.',
-    upcomingInMonth: 'या महिन्यातील प्रमुख सण व एकादशी',
+    upcomingInMonth: 'या महिन्यातील प्रमुख नोंदी',
     ekadashiBadge: 'एकादशी',
     purnimaBadge: 'पौर्णिमा',
     amavasyaBadge: 'अमावस्या',
@@ -700,13 +718,13 @@ export const CALENDAR_UI_STRINGS: Record<CalendarLanguage, CalendarUiStrings> = 
     pradoshBadge: 'प्रदोष',
   },
   en: {
-    traditionalLabel: 'Traditional Panchang',
+    traditionalLabel: 'Panchang Dindarshika',
     modernLabel: 'Modern Calendar',
     langToggleLabel: 'मराठी',
     today: 'Today',
     prevMonth: 'Previous month',
     nextMonth: 'Next month',
-    searchPlaceholder: 'Search festival, Tithi, Nakshatra or event…',
+    searchPlaceholder: 'Search program, Tithi, Nakshatra or name…',
     allFilter: 'All',
     downloadPdf: 'Download PDF',
     downloadingPdf: 'Preparing…',
@@ -718,23 +736,31 @@ export const CALENDAR_UI_STRINGS: Record<CalendarLanguage, CalendarUiStrings> = 
     marathiMonthLabel: 'Marathi Month',
     moonriseLabel: 'Moonrise',
     approxNote:
-      'Note: Festivals, Ekadashi, Purnima, Amavasya & Sankashti Tithis are verified; other daily Tithi and Nakshatra values are approximate for Chandrapur (IST).',
+      'Note: Major Tithis and festivals are verified; other daily Tithi and Nakshatra values are approximate for Chandrapur (IST).',
     verifiedBadge: 'Verified Panchang',
-    festivalsHeading: 'Festivals, Tithi & Observances',
+    festivalsHeading: 'Religious Festival / Tithi on This Date',
     programsHeading: 'Mandal Programs',
     bookingHeading: 'Path Booking Availability',
+    existingBookingsHeading: 'Existing Bookings on This Date',
+    bookingInstruction: 'Click an available date to start your booking.',
+    saturdayBookingHeading: 'Saturday Mandir Sundarkand Booking',
+    otherDayBookingHeading: 'Other-Day Path Booking',
     saturdayRule: 'Saturday · Temple Path Day',
     otherDayRule: 'Sunday – Friday · Home / Other Venue Path',
     availableLabel: 'Available',
     bookedLabel: 'Booked',
     closedLabel: 'Closed',
-    bookNowSaturday: 'Apply for Saturday',
-    bookNowOther: 'Fill Booking Form',
-    bookedSlotsLabel: 'Confirmed (Booked) Time Slots:',
+    bookNowSaturday: 'Saturday Mandir Sundarkand Booking',
+    bookNowOther: 'Other-Day Path Booking',
+    bookedSlotsLabel: 'Already Booked Time Slots:',
+    closedBookingReasonPast: 'Booking is not available for past dates or today.',
+    closedBookingReasonBooked: 'This date is already booked. Please select another available date.',
+    closedBookingReasonOnlySat: 'Saturday Mandir Sundarkand Booking is available only on Saturdays.',
+    closedBookingReasonNoSat: 'For Saturdays, please choose Saturday Mandir Booking.',
     share: 'Share',
     fullDetails: 'Full Details',
     close: 'Close',
-    noEntries: 'No special festival or Mandal program recorded for this date.',
+    noEntries: 'No festival or Mandal program recorded for this date.',
     noDayEvents: 'No events scheduled for this date.',
     locationLabel: 'Location',
     timeLabel: 'Time',
@@ -742,17 +768,18 @@ export const CALENDAR_UI_STRINGS: Record<CalendarLanguage, CalendarUiStrings> = 
     legendEkadashi: 'Ekadashi',
     legendPurnima: 'Purnima',
     legendAmavasya: 'Amavasya',
-    legendProgram: 'Mandal Program',
-    legendBooked: 'Booked',
+    legendProgram: 'Upcoming Programs',
+    legendBooked: 'Already Booked',
+    legendAvailable: 'Available Date (Open for Booking)',
     legendAvailableSat: 'Open Saturday',
-    legendClosed: 'Saturday / Past (Closed)',
-    titleHeader: 'Shri Sundarkand Mandal Panchang Calendar',
+    legendClosed: 'Closed / Past Date',
+    titleHeader: 'Panchang Dindarshika',
     shriLabel: '|| Shri Ganeshaya Namah ||',
     emptyList: 'No entries found for the selected month and filters.',
     copiedNotice: 'Program details copied to clipboard!',
     pdfReadyNotice: 'Calendar PDF downloaded successfully!',
     pdfErrorNotice: 'Could not generate calendar PDF.',
-    upcomingInMonth: 'Key Festivals & Ekadashi This Month',
+    upcomingInMonth: 'Key Highlights This Month',
     ekadashiBadge: 'Ekadashi',
     purnimaBadge: 'Purnima',
     amavasyaBadge: 'Amavasya',

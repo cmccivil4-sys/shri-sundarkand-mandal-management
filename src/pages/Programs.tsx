@@ -29,6 +29,7 @@ import { IncomeForm } from '../components/income/IncomeForm';
 import { ExpenseForm } from '../components/expenses/ExpenseForm';
 import { ReceiptShareModal } from '../components/ledger/ReceiptShareModal';
 import { PathBookingPanel } from '../components/programs/PathBookingPanel';
+import { EventCalendar } from '../components/programs/EventCalendar';
 import {
   PROGRAM_EVENT_CATEGORY_OPTIONS,
   PROGRAM_RECURRENCE_OPTIONS,
@@ -397,9 +398,12 @@ const Programs: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const viewMode: 'list' | 'booking' = useMemo(() => {
+  const viewMode: 'list' | 'panchang' | 'booking' = useMemo(() => {
     if (location.hash === '#path-booking') return 'booking';
-    return searchParams.get('tab') === 'booking' ? 'booking' : 'list';
+    const tab = searchParams.get('tab');
+    if (tab === 'booking') return 'booking';
+    if (tab === 'panchang') return 'panchang';
+    return 'list';
   }, [location.hash, searchParams]);
 
   const sectionView: ProgramSectionView = useMemo(() => {
@@ -895,15 +899,17 @@ const Programs: React.FC = () => {
     }
   };
 
-  const switchToTab = (tab: 'list' | 'booking') => {
+  const switchToTab = (tab: 'list' | 'panchang' | 'booking') => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
+      next.delete('section');
+      next.delete('calendar');
       if (tab === 'booking') {
         next.set('tab', 'booking');
-        next.delete('section');
+      } else if (tab === 'panchang') {
+        next.set('tab', 'panchang');
       } else {
         next.delete('tab');
-        next.delete('section');
       }
       return next;
     });
@@ -981,7 +987,7 @@ const Programs: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="inline-flex rounded-lg border border-gold-light bg-white p-0.5" role="tablist" aria-label="कार्यक्रम व पाठ बुकिंग विभाग">
+          <div className="inline-flex flex-wrap rounded-lg border border-gold-light bg-white p-0.5" role="tablist" aria-label="कार्यक्रम, पंचांग दिनदर्शिका व पाठ बुकिंग विभाग">
             <button
               type="button"
               role="tab"
@@ -993,6 +999,18 @@ const Programs: React.FC = () => {
             >
               <LayoutList className="h-3.5 w-3.5" />
               <span>कार्यक्रम यादी</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'panchang'}
+              onClick={() => switchToTab('panchang')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+                viewMode === 'panchang' ? 'bg-[#133C75] text-[#FFE59A]' : 'text-maroon hover:bg-cream-deep'
+              }`}
+            >
+              <Calendar className="h-3.5 w-3.5" />
+              <span>पंचांग दिनदर्शिका</span>
             </button>
             <button
               type="button"
@@ -1050,6 +1068,25 @@ const Programs: React.FC = () => {
 
       {viewMode === 'booking' ? (
       <div className="space-y-4">
+        {!searchParams.get('calendar') && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D8C39A] bg-[#FBF8F1] px-4 py-2.5">
+            <button
+              type="button"
+              onClick={() => switchToTab('list')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8C39A] bg-[#FFFDF9] px-3 py-1.5 text-xs font-semibold text-[#6D1F1B] transition hover:bg-[#F3EBDC]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>कार्यक्रम यादीवर परत जा</span>
+            </button>
+            <span className="text-xs font-medium text-[#6B4F39]">
+              कार्यक्रम व्यवस्थापन / पाठ बुकिंग
+            </span>
+          </div>
+        )}
+        <PathBookingPanel canManage={isAdmin} />
+      </div>
+      ) : viewMode === 'panchang' ? (
+      <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D8C39A] bg-[#FBF8F1] px-4 py-2.5">
           <button
             type="button"
@@ -1060,10 +1097,10 @@ const Programs: React.FC = () => {
             <span>कार्यक्रम यादीवर परत जा</span>
           </button>
           <span className="text-xs font-medium text-[#6B4F39]">
-            कार्यक्रम व्यवस्थापन / पाठ बुकिंग
+            कार्यक्रम व्यवस्थापन / पंचांग दिनदर्शिका
           </span>
         </div>
-        <PathBookingPanel canManage={isAdmin} />
+        <EventCalendar programs={programs} onSelectProgram={openDetailModal} />
       </div>
       ) : loading ? (
         <div className="rounded-xl border border-gold-light bg-white p-8 text-center text-sm text-stone-500">

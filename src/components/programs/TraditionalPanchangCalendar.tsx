@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import {
+  CalendarCheck2,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   Clock,
-  Download,
+  Info,
   Languages,
   List,
   MapPin,
@@ -23,14 +24,16 @@ import {
   type PanchangEntry,
 } from '../../utils/marathiCalendar';
 import {
+  PATH_BOOKING_STATUS_CLASSES,
+  PATH_BOOKING_STATUS_LABELS,
+  PATH_BOOKING_TYPE_LABELS,
   getDateBookingSummary,
   type BookingAvailabilitySlot,
+  type CalendarDayCell,
   type PathBookingRequest,
   type PathBookingType,
 } from '../../utils/pathBooking';
-import type { CalendarDayCell } from '../../utils/pathBooking';
 import {
-  UNIFIED_CALENDAR_CATEGORIES,
   UNIFIED_CATEGORY_META_MAP,
   formatEventDateRangeMarathi,
   mapPanchangToUnifiedCategory,
@@ -48,16 +51,21 @@ import {
   getDailyPanchangInfo,
   getHighlightKind,
   getLocalizedCategoryLabel,
-  getLocalizedMarathiMonth,
   getLocalizedPanchangShortLabel,
   getLocalizedPanchangTitle,
   getLocalizedUnifiedCategoryLabel,
   translateTithiText,
   type CalendarLanguage,
-  type CalendarStyle,
 } from '../../utils/dailyPanchang';
 
 const QUICK_YEARS = [2026, 2027, 2028] as const;
+
+/** Only the 3 main sections requested by the user. */
+const ALLOWED_FILTER_KEYS: UnifiedCalendarCategory[] = [
+  'BOOKING_SATURDAY',
+  'BOOKING_OTHER',
+  'MANDAL_PROGRAM',
+];
 
 export interface TraditionalPanchangCalendarProps {
   viewYear: number;
@@ -73,20 +81,16 @@ export interface TraditionalPanchangCalendarProps {
   onSearchChange: (val: string) => void;
   activeCategory: UnifiedCalendarCategory | 'ALL';
   onCategoryChange: (cat: UnifiedCalendarCategory | 'ALL') => void;
-  calendarStyle: CalendarStyle;
-  onStyleChange: (style: CalendarStyle) => void;
   language: CalendarLanguage;
   onLanguageChange: (lang: CalendarLanguage) => void;
   onPrevMonth: () => void;
   onNextMonth: () => void;
   onToday: () => void;
   onJumpYear: (yr: number) => void;
-  onExportPdf: () => void;
-  exportingPdf: boolean;
   shareNote: string;
   onShareProgram: (program: Program) => void;
   onSelectProgramDetails?: (program: Program) => void;
-  /** Optional Path Booking integration props (provided by DevotionalBookingCalendar). */
+  /** When set, activates booking availability colors, instruction banner, and booking popup action. */
   bookingMode?: PathBookingType;
   selectedBookingDate?: string;
   bookings?: PathBookingRequest[];
@@ -101,7 +105,7 @@ export interface TraditionalPanchangCalendarProps {
     endTime: string;
     title?: string;
   }>;
-  /** Hide booking rule strip when used purely as an event calendar. */
+  /** Show booking instruction banner ("बुकिंग करण्यासाठी उपलब्ध तारखेवर क्लिक करा.") */
   showBookingRules?: boolean;
 }
 
@@ -119,16 +123,12 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
   onSearchChange,
   activeCategory,
   onCategoryChange,
-  calendarStyle,
-  onStyleChange,
   language,
   onLanguageChange,
   onPrevMonth,
   onNextMonth,
   onToday,
   onJumpYear,
-  onExportPdf,
-  exportingPdf,
   shareNote,
   onShareProgram,
   onSelectProgramDetails,
@@ -164,23 +164,28 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
     return map;
   }, [availability, bookings]);
 
-  // Highlights strip: key Festivals, Ekadashi, Purnima, Amavasya, Sankashti for the displayed month
-  const monthHighlights = useMemo(
-    () =>
-      monthPanchangList.filter((e) =>
-        ['festival', 'ekadashi', 'purnima', 'amavasya', 'sankashti'].includes(e.category)
-      ),
-    [monthPanchangList]
-  );
-
   // Detail modal data
   const detailPanchang = detailDateKey ? panchangByDate.get(detailDateKey) ?? [] : [];
   const detailPrograms = detailDateKey ? programsByDate.get(detailDateKey) ?? [] : [];
   const detailDaily = detailDateKey ? getDailyPanchangInfo(detailDateKey, detailPanchang) : null;
-  const detailBooking =
-    detailDateKey && isBookingAware
-      ? getDateBookingSummary(detailDateKey, bookings, availability)
-      : null;
+  const detailBooking = detailDateKey
+    ? getDateBookingSummary(detailDateKey, bookings, availability)
+    : null;
+
+  const detailVisibleBookings = useMemo(() => {
+    if (!detailDateKey) return [] as PathBookingRequest[];
+    return bookings.filter(
+      (b) =>
+        b.preferredDate.slice(0, 10) === detailDateKey &&
+        b.status !== 'REJECTED' &&
+        b.status !== 'CANCELLED'
+    );
+  }, [bookings, detailDateKey]);
+
+  const detailApprovedSlots = useMemo(() => {
+    if (!detailBooking) return [];
+    return detailBooking.slots.filter((s) => s.status === 'APPROVED');
+  }, [detailBooking]);
 
   const isDetailPastOrToday = detailDateKey ? detailDateKey <= todayKey : false;
   const isDetailDayAllowed = detailBooking
@@ -192,6 +197,24 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
   const canBookDetailDate = Boolean(
     isBookingAware && detailDateKey && !isDetailPastOrToday && isDetailDayAllowed && !isDetailBooked
   );
+
+  const detailUnavailableReason = useMemo(() => {
+    if (!isBookingAware || !detailDateKey || canBookDetailDate) return '';
+    if (isDetailBooked) return t.closedBookingReasonBooked;
+    if (isDetailPastOrToday) return t.closedBookingReasonPast;
+    if (isSaturdayMode && !detailBooking?.isSaturday) return t.closedBookingReasonOnlySat;
+    if (!isSaturdayMode && detailBooking?.isSaturday) return t.closedBookingReasonNoSat;
+    return '';
+  }, [
+    isBookingAware,
+    detailDateKey,
+    canBookDetailDate,
+    isDetailBooked,
+    isDetailPastOrToday,
+    isSaturdayMode,
+    detailBooking,
+    t,
+  ]);
 
   const handleCellClick = (dateKey: string, inCurrentMonth: boolean) => {
     if (!inCurrentMonth) return;
@@ -238,44 +261,13 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
             </div>
           </div>
 
-          {/* Right Controls: Style Toggle + Language Toggle */}
+          {/* Right Controls: Only Language Toggle */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div
-              className="inline-flex rounded-lg border border-[#E0A82E]/70 bg-[#0A2245] p-0.5"
-              role="group"
-              aria-label="Calendar Style"
-            >
-              <button
-                type="button"
-                onClick={() => onStyleChange('traditional')}
-                aria-pressed={calendarStyle === 'traditional'}
-                className={`rounded-md px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition sm:text-xs ${
-                  calendarStyle === 'traditional'
-                    ? 'bg-[#E06D16] text-white shadow-sm'
-                    : 'text-[#E3ECF9] hover:bg-white/10'
-                }`}
-              >
-                {t.traditionalLabel}
-              </button>
-              <button
-                type="button"
-                onClick={() => onStyleChange('modern')}
-                aria-pressed={calendarStyle === 'modern'}
-                className={`rounded-md px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition sm:text-xs ${
-                  calendarStyle === 'modern'
-                    ? 'bg-[#E06D16] text-white shadow-sm'
-                    : 'text-[#E3ECF9] hover:bg-white/10'
-                }`}
-              >
-                {t.modernLabel}
-              </button>
-            </div>
-
             <button
               type="button"
               onClick={() => onLanguageChange(language === 'mr' ? 'en' : 'mr')}
               aria-label={`Switch language to ${t.langToggleLabel}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#F0C15A] bg-[#FFF8E6] px-2.5 py-1.5 text-[11px] font-bold text-[#10366B] whitespace-nowrap transition hover:bg-[#FCEBBF] sm:text-xs"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#F0C15A] bg-[#FFF8E6] px-3 py-1.5 text-xs font-bold text-[#10366B] whitespace-nowrap transition hover:bg-[#FCEBBF]"
             >
               <Languages className="h-3.5 w-3.5 text-[#D45E14]" aria-hidden="true" />
               <span>{t.langToggleLabel}</span>
@@ -341,39 +333,36 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
               )}
               <span>{layout === 'grid' ? t.listView : t.gridView}</span>
             </button>
-            <button
-              type="button"
-              onClick={onExportPdf}
-              disabled={exportingPdf}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#E06D16] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#C2590B] disabled:opacity-50 sm:text-xs"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{exportingPdf ? t.downloadingPdf : t.downloadPdf}</span>
-            </button>
           </div>
         </div>
       </div>
 
       {/* Body */}
       <div className="space-y-3.5 p-2.5 sm:p-4">
-        {/* Optional Path Booking Rule Strip */}
+        {/* Highlighted Booking Instruction Banner */}
         {showBookingRules && bookingMode && (
-          <div className="rounded-lg border border-[#E5C97B] bg-[#FDF5E0] px-3 py-2 text-xs text-[#3C2B1A]">
-            {isSaturdayMode ? (
-              <span className="font-semibold text-[#133C75]">{t.saturdayRule}</span>
-            ) : (
-              <span className="font-semibold text-[#133C75]">{t.otherDayRule}</span>
-            )}
-            <span className="mx-1.5 text-[#C7A149]">·</span>
-            <span>
-              {language === 'mr'
-                ? 'तारीख दाबून पूर्ण तिथी, नक्षत्र, कार्यक्रम आणि बुकिंग उपलब्धता पहा.'
-                : 'Tap any date for full Tithi, Nakshatra, events, and booking availability.'}
+          <div
+            role="note"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#D45E14] bg-gradient-to-r from-[#FFF3DF] via-[#FFF9EC] to-[#FFF3DF] px-3.5 py-2.5 text-[#5C2307] shadow-sm"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#D45E14] text-white">
+                <CalendarCheck2 className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-xs font-extrabold sm:text-sm">{t.bookingInstruction}</p>
+                <p className="text-[11px] font-medium text-[#7A3F14]">
+                  {isSaturdayMode ? t.saturdayRule : t.otherDayRule}
+                </p>
+              </div>
+            </div>
+            <span className="rounded-md bg-[#133C75] px-2.5 py-1 text-[11px] font-semibold text-[#FFE59A]">
+              {isSaturdayMode ? t.saturdayBookingHeading : t.otherDayBookingHeading}
             </span>
           </div>
         )}
 
-        {/* Search & Category Filters */}
+        {/* Search & ONLY the 3 Requested Main Section Filters */}
         <div className="space-y-2 border-b border-[#E5D3A8] pb-2.5">
           <div className="relative max-w-md">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#133C75]/70" />
@@ -400,22 +389,23 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
             >
               {t.allFilter}
             </button>
-            {UNIFIED_CALENDAR_CATEGORIES.map((cat) => {
-              const active = activeCategory === cat.key;
+            {ALLOWED_FILTER_KEYS.map((key) => {
+              const meta = UNIFIED_CATEGORY_META_MAP[key];
+              const active = activeCategory === key;
               return (
                 <button
-                  key={cat.key}
+                  key={key}
                   type="button"
-                  onClick={() => onCategoryChange(active ? 'ALL' : cat.key)}
+                  onClick={() => onCategoryChange(active ? 'ALL' : key)}
                   aria-pressed={active}
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition ${
                     active
                       ? 'border-[#D45E14] bg-[#FFF0E0] text-[#8F3B09]'
                       : 'border-[#E2D2AF] bg-white text-[#3F3527] hover:bg-[#FDF5E3]'
                   }`}
                 >
-                  <span className={`h-2 w-2 rounded-full ${cat.dotClass}`} aria-hidden="true" />
-                  <span>{getLocalizedUnifiedCategoryLabel(cat.key, language)}</span>
+                  <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} aria-hidden="true" />
+                  <span>{getLocalizedUnifiedCategoryLabel(key, language)}</span>
                 </button>
               );
             })}
@@ -466,17 +456,17 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                 const daily = getDailyPanchangInfo(cell.dateKey, panchangItems);
                 const highlight = getHighlightKind(panchangItems);
 
-                const bookingSummary = isBookingAware
-                  ? getDateBookingSummary(cell.dateKey, bookings, availability)
-                  : null;
+                const bookingSummary = getDateBookingSummary(cell.dateKey, bookings, availability);
                 const isToday = cell.dateKey === todayKey;
                 const isPastOrToday = cell.dateKey <= todayKey;
-                const isBooked = bookingSummary ? !bookingSummary.isAvailable : false;
-                const isDayAllowed = bookingSummary
+                const isBooked = !bookingSummary.isAvailable;
+                const isDayAllowed = isBookingAware
                   ? isSaturdayMode
                     ? bookingSummary.isSaturday
                     : !bookingSummary.isSaturday
                   : true;
+                const isBookableCell =
+                  isBookingAware && cell.inCurrentMonth && !isPastOrToday && isDayAllowed && !isBooked;
                 const isSelectedBookDate = Boolean(
                   selectedBookingDate && selectedBookingDate === cell.dateKey
                 );
@@ -491,7 +481,9 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                     ? Boolean(dayBookingTypes?.has('OTHER_DAY'))
                     : false;
 
-                // Determine cell surface using traditional blue, saffron, cream & gold highlights
+                // Determine cell surface:
+                // In booking mode: Red = Already Booked, Emerald = Open for Booking, Muted = Closed/Past.
+                // In standalone Panchang mode: Traditional blue, saffron, cream & gold + red dot/badge on booked dates.
                 let cellBg = 'bg-[#F3EFE5]/60 text-[#A19684]';
                 let accentBar = '';
                 let dateColor = 'text-[#A19684]';
@@ -500,10 +492,22 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                   cellBg = 'bg-[#FFFBF2] text-[#1D2B40] hover:bg-[#FFF2D6]';
                   dateColor = isSunday ? 'text-[#B93E14]' : 'text-[#10366B]';
 
-                  if (isBooked && isBookingAware && !isPastOrToday) {
+                  if (isBooked && (!isPastOrToday || !isBookingAware)) {
+                    // Red dates = Already booked
                     cellBg = 'bg-[#FCECE9] text-[#7D211A] hover:bg-[#F9DDD7]';
                     accentBar = 'border-l-[3px] border-l-[#C43C32]';
-                    dateColor = 'text-[#8F1F18]';
+                    dateColor = 'text-[#9A1B14]';
+                  } else if (isBookingAware && isPastOrToday) {
+                    cellBg = 'bg-[#F3EFE6]/90 text-[#867C6D]';
+                    dateColor = isSunday ? 'text-[#A6715C]' : 'text-[#6A7382]';
+                  } else if (isBookingAware && !isDayAllowed) {
+                    cellBg = 'bg-[#EFEBE2]/85 text-[#8E8475]';
+                    dateColor = isSunday ? 'text-[#A6715C]' : 'text-[#757D8A]';
+                  } else if (isBookableCell) {
+                    // Open for booking in both Saturday and Other-Day booking views
+                    cellBg = 'bg-[#ECFDF3] text-[#144729] hover:bg-[#D8F8E5]';
+                    accentBar = 'border-l-[3px] border-l-[#1D7A44]';
+                    dateColor = 'text-[#115931]';
                   } else if (highlight === 'festival') {
                     cellBg = 'bg-[#FFF0E0] text-[#5C2307] hover:bg-[#FFE3C7]';
                     accentBar = 'border-l-[3px] border-l-[#D45E14]';
@@ -523,16 +527,11 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                   } else if (highlight === 'sankashti') {
                     cellBg = 'bg-[#FFF4EB] text-[#733107] hover:bg-[#FDE6D4]';
                     accentBar = 'border-l-[3px] border-l-[#D9691A]';
-                  } else if (isBookingAware && isSaturdayMode && !isPastOrToday && isDayAllowed) {
-                    cellBg = 'bg-[#F0F7F1] text-[#1D4029] hover:bg-[#E1F0E4]';
-                  } else if (isBookingAware && isPastOrToday) {
-                    cellBg = 'bg-[#F5F1E8]/85 text-[#7A7060]';
-                    dateColor = isSunday ? 'text-[#A46750]' : 'text-[#5A6475]';
                   }
                 }
 
                 if (cell.inCurrentMonth && isBookingFilter && !matchesBookingFilter) {
-                  cellBg += ' opacity-45';
+                  cellBg += ' opacity-40';
                 }
 
                 const primaryFestival = panchangItems.find((e) => e.category === 'festival');
@@ -561,9 +560,15 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                     disabled={!cell.inCurrentMonth}
                     onClick={() => handleCellClick(cell.dateKey, cell.inCurrentMonth)}
                     aria-label={`${formatCalendarDisplayDate(cell.dateKey, language)} — ${
-                      language === 'mr' ? daily.tithiMr : daily.tithiEn
-                    }, ${language === 'mr' ? daily.nakshatraMr : daily.nakshatraEn}`}
-                    className={`relative flex min-h-[68px] w-full flex-col justify-between overflow-hidden p-1 text-left transition sm:min-h-[112px] sm:p-1.5 lg:min-h-[126px] lg:p-2 ${cellBg} ${accentBar} ${
+                      isBooked
+                        ? t.bookedLabel
+                        : isBookableCell
+                        ? t.availableLabel
+                        : language === 'mr'
+                        ? daily.tithiMr
+                        : daily.tithiEn
+                    }`}
+                    className={`relative flex min-h-[70px] w-full flex-col justify-between overflow-hidden p-1 text-left transition sm:min-h-[112px] sm:p-1.5 lg:min-h-[126px] lg:p-2 ${cellBg} ${accentBar} ${
                       cell.inCurrentMonth ? 'cursor-pointer' : 'cursor-default'
                     } ${
                       isSelectedBookDate
@@ -588,37 +593,32 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
 
                       <div className="flex flex-col items-end gap-0.5">
                         {isToday && cell.inCurrentMonth && (
-                          <span className="rounded bg-[#133C75] px-1 py-0.5 text-[8px] font-bold leading-none text-[#FFE59A] sm:px-1.5 sm:text-[9px]">
+                          <span className="rounded bg-[#133C75] px-1 py-0.5 text-[7.5px] font-bold leading-none text-[#FFE59A] sm:px-1.5 sm:text-[9px]">
                             {t.today}
                           </span>
                         )}
-                        {cell.inCurrentMonth && isBooked && isBookingAware && !isPastOrToday && (
-                          <span className="rounded bg-[#C43C32] px-1 py-0.5 text-[7.5px] font-bold leading-none text-white sm:text-[9px]">
+                        {cell.inCurrentMonth && isBooked && (!isPastOrToday || !isBookingAware) && (
+                          <span className="rounded bg-[#C43C32] px-1 py-0.5 text-[7.5px] font-bold leading-none text-white sm:px-1.5 sm:text-[9px]">
                             {t.bookedLabel}
                           </span>
                         )}
-                        {cell.inCurrentMonth && !isBooked && highlight === 'purnima' && (
+                        {isBookableCell && (
+                          <span className="hidden rounded bg-[#1D7A44] px-1 py-0.5 text-[8.5px] font-bold leading-none text-white sm:inline-block">
+                            {t.availableLabel}
+                          </span>
+                        )}
+                        {cell.inCurrentMonth && !isBooked && !isBookableCell && highlight === 'purnima' && (
                           <Sun
                             className="h-3 w-3 shrink-0 fill-[#F5B727] text-[#B37500] sm:h-3.5 sm:w-3.5"
                             aria-hidden="true"
                           />
                         )}
-                        {cell.inCurrentMonth && !isBooked && highlight === 'amavasya' && (
+                        {cell.inCurrentMonth && !isBooked && !isBookableCell && highlight === 'amavasya' && (
                           <Moon
                             className="h-3 w-3 shrink-0 fill-[#133C75] text-[#133C75] sm:h-3.5 sm:w-3.5"
                             aria-hidden="true"
                           />
                         )}
-                        {cell.inCurrentMonth &&
-                          isBookingAware &&
-                          isSaturdayMode &&
-                          !isBooked &&
-                          !isPastOrToday &&
-                          isDayAllowed && (
-                            <span className="hidden rounded bg-[#1D7A44] px-1 py-0.5 text-[8.5px] font-bold leading-none text-white lg:inline-block">
-                              {t.availableLabel}
-                            </span>
-                          )}
                       </div>
                     </div>
 
@@ -675,12 +675,18 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                           </p>
                         )}
 
-                        {/* Compact mobile highlight dots */}
+                        {/* Compact mobile indicator dots */}
                         <div className="flex items-center gap-0.5 sm:hidden" aria-hidden="true">
+                          {isBookableCell && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#1D7A44]" />
+                          )}
+                          {isBooked && (!isPastOrToday || !isBookingAware) && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#C43C32]" />
+                          )}
                           {highlight === 'festival' && (
                             <span className="h-1.5 w-1.5 rounded-full bg-[#D45E14]" />
                           )}
-                          {highlight === 'ekadashi' && (
+                          {highlight === 'ekadashi' && !isBookableCell && (
                             <span className="h-1.5 w-1.5 rounded-full bg-[#1D7A44]" />
                           )}
                           {highlight === 'purnima' && (
@@ -688,9 +694,6 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                           )}
                           {highlight === 'amavasya' && (
                             <span className="h-1.5 w-1.5 rounded-full bg-[#133C75]" />
-                          )}
-                          {highlight === 'sankashti' && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#E06D16]" />
                           )}
                           {dayPrograms.length > 0 && (
                             <span className="h-1.5 w-1.5 rounded-full bg-[#7A231D]" />
@@ -725,7 +728,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                         : getLocalizedUnifiedCategoryLabel('BOOKING_OTHER', language)}
                     </p>
                     <p className="font-bold">
-                      {slot.title ?? (language === 'mr' ? 'मंजूर पाठ बुकिंग' : 'Approved Path Booking')}
+                      {slot.title ?? (language === 'mr' ? 'बुक झालेले पाठ बुकिंग' : 'Booked Path Slot')}
                     </p>
                     <p>{formatCalendarDisplayDate(slot.date, language)}</p>
                     <p className="tabular-nums">
@@ -787,123 +790,64 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                     </article>
                   );
                 })}
-                {monthPanchangList.map((entry) => {
-                  const catLabel = getLocalizedCategoryLabel(entry.category, language);
-                  const unifiedMeta = UNIFIED_CATEGORY_META_MAP[mapPanchangToUnifiedCategory(entry)];
-                  return (
-                    <article
-                      key={entry.id}
-                      onClick={() => setDetailDateKey(entry.date)}
-                      className="cursor-pointer space-y-1 rounded-xl border border-[#DFCCA0] bg-white p-3 text-xs text-[#1E2A3A] transition hover:border-[#D45E14]"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="font-bold text-[#133C75]">
-                          {getLocalizedPanchangTitle(entry, language)}
-                        </p>
-                        <span
-                          className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${unifiedMeta.badgeClass}`}
-                        >
-                          {catLabel}
-                        </span>
-                      </div>
-                      <p className="font-medium text-[#B93E14]">
-                        {formatCalendarDisplayDate(entry.date, language)}
-                      </p>
-                      <p className="text-[11px] text-[#5C4A2D]">
-                        {getLocalizedMarathiMonth(entry.marathiMonth, language)}
-                        {entry.tithi ? ` · ${translateTithiText(entry.tithi, language)}` : ''}
-                      </p>
-                    </article>
-                  );
-                })}
               </div>
             )}
-          </div>
-        )}
-
-        {/* ── Traditional Panchang Bottom Highlights Strip ── */}
-        {monthHighlights.length > 0 && (
-          <div className="rounded-xl border border-[#D4A024]/70 bg-gradient-to-r from-[#FDF5DF] via-[#FFFBF0] to-[#FDF5DF] p-3">
-            <h4 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[#133C75] sm:text-sm">
-              <Sparkles className="h-4 w-4 text-[#D45E14]" aria-hidden="true" />
-              <span>{t.upcomingInMonth}</span>
-            </h4>
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-              {monthHighlights.map((entry) => {
-                const dayNum = Number(entry.date.slice(8, 10));
-                const badgeClass =
-                  entry.category === 'festival'
-                    ? 'border-[#E6A476] bg-[#FFF0E0] text-[#8F3B09]'
-                    : entry.category === 'ekadashi'
-                    ? 'border-[#8FC8A4] bg-[#EAF7EE] text-[#144729]'
-                    : entry.category === 'purnima'
-                    ? 'border-[#E6C062] bg-[#FFF5D1] text-[#664100]'
-                    : entry.category === 'amavasya'
-                    ? 'border-[#8DA4C7] bg-[#E9EFF8] text-[#122D54]'
-                    : 'border-[#E8B185] bg-[#FFF4EB] text-[#733107]';
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    onClick={() => setDetailDateKey(entry.date)}
-                    className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition hover:brightness-95 ${badgeClass}`}
-                  >
-                    <span className="inline-flex h-6 min-w-[26px] shrink-0 items-center justify-center rounded bg-white/85 px-1 text-xs font-extrabold tabular-nums">
-                      {formatCalendarNumber(dayNum, language)}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate font-semibold">
-                      {getLocalizedPanchangTitle(entry, language)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
           </div>
         )}
 
         {/* ── Legend & Panchang Reference Note ── */}
         <div className="space-y-2 border-t border-[#E5D3A8] pt-2.5">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-[#2A3342]">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-sm border-l-[3px] border-[#E6A476] border-l-[#D45E14] bg-[#FFF0E0]" />
-              <span>{t.legendFestival}</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-sm border-l-[3px] border-[#8FC8A4] border-l-[#1D7A44] bg-[#EAF7EE]" />
-              <span>{t.legendEkadashi}</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-sm border-l-[3px] border-[#E6C062] border-l-[#D99A14] bg-[#FFF5D1]" />
-              <span>{t.legendPurnima}</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-sm border-l-[3px] border-[#8DA4C7] border-l-[#133C75] bg-[#E9EFF8]" />
-              <span>{t.legendAmavasya}</span>
-            </span>
+            {isBookingAware && (
+              <>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-sm border-l-[3px] border-[#8FC8A4] border-l-[#1D7A44] bg-[#ECFDF3]" />
+                  <span>{t.legendAvailable}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-sm border-l-[3px] border-[#CE7F78] border-l-[#C43C32] bg-[#FCECE9]" />
+                  <span>{t.legendBooked}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-sm border border-[#D8CEBB] bg-[#EFEBE2]" />
+                  <span>{t.legendClosed}</span>
+                </span>
+              </>
+            )}
+            {!isBookingAware && (
+              <>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-sm border-l-[3px] border-[#E6A476] border-l-[#D45E14] bg-[#FFF0E0]" />
+                  <span>{t.legendFestival}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-sm border-l-[3px] border-[#8FC8A4] border-l-[#1D7A44] bg-[#EAF7EE]" />
+                  <span>{t.legendEkadashi}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-sm border-l-[3px] border-[#E6C062] border-l-[#D99A14] bg-[#FFF5D1]" />
+                  <span>{t.legendPurnima}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-sm border-l-[3px] border-[#8DA4C7] border-l-[#133C75] bg-[#E9EFF8]" />
+                  <span>{t.legendAmavasya}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-sm border-l-[3px] border-[#CE7F78] border-l-[#C43C32] bg-[#FCECE9]" />
+                  <span>{t.legendBooked}</span>
+                </span>
+              </>
+            )}
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-[#7A231D]" />
               <span>{t.legendProgram}</span>
             </span>
-            {isBookingAware && (
-              <>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-sm border border-[#C43C32] bg-[#FCECE9]" />
-                  <span>{t.legendBooked}</span>
-                </span>
-                {isSaturdayMode && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-3 w-3 rounded-sm border border-[#8FC8A4] bg-[#F0F7F1]" />
-                    <span>{t.legendAvailableSat}</span>
-                  </span>
-                )}
-              </>
-            )}
           </div>
           <p className="text-[10.5px] leading-relaxed text-[#6E6049]">{t.approxNote}</p>
         </div>
       </div>
 
-      {/* ── Clickable Date Detail Modal ── */}
+      {/* ── Clickable Date Detail Popup ── */}
       <Modal
         isOpen={Boolean(detailDateKey)}
         onClose={() => setDetailDateKey(null)}
@@ -952,57 +896,100 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
               </div>
             </div>
 
-            {/* Verified Festivals / Ekadashi / Purnima / Amavasya / Sankashti */}
-            {detailPanchang.length > 0 && (
-              <div className="space-y-2">
-                <h5 className="text-xs font-bold text-[#133C75] sm:text-sm">
-                  {t.festivalsHeading}
-                </h5>
-                <div className="space-y-2">
-                  {detailPanchang.map((entry) => {
-                    const catLabel = getLocalizedCategoryLabel(entry.category, language);
-                    const unifiedMeta =
-                      UNIFIED_CATEGORY_META_MAP[mapPanchangToUnifiedCategory(entry)];
-                    return (
+            {/* Existing Bookings & Availability Status */}
+            {detailBooking && (
+              <div
+                className={`space-y-2.5 rounded-xl border p-3.5 text-xs ${
+                  isDetailBooked
+                    ? 'border-[#C43C32] bg-[#FCECE9] text-[#7D211A]'
+                    : canBookDetailDate || (!isBookingAware && detailBooking.isAvailable)
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                    : 'border-[#D8C59B] bg-[#F8F3E8] text-[#5C4A2D]'
+                }`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-bold">
+                      {t.existingBookingsHeading}:{' '}
+                      {isDetailBooked
+                        ? t.bookedLabel
+                        : canBookDetailDate || !isBookingAware
+                        ? t.availableLabel
+                        : t.closedLabel}
+                    </p>
+                    <p className="text-[11px] opacity-90">
+                      {detailBooking.isSaturday ? t.saturdayRule : t.otherDayRule}
+                    </p>
+                  </div>
+
+                  {canBookDetailDate && onSelectAvailableDate && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectAvailableDate(detailDateKey);
+                        setDetailDateKey(null);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#D45E14] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#B24C0D]"
+                    >
+                      <CalendarCheck2 className="h-4 w-4" aria-hidden="true" />
+                      <span>{detailBooking.isSaturday ? t.bookNowSaturday : t.bookNowOther}</span>
+                    </button>
+                  )}
+                </div>
+
+                {detailUnavailableReason && (
+                  <p className="inline-flex items-center gap-1.5 rounded-lg bg-white/75 px-2.5 py-1.5 text-[11px] font-semibold">
+                    <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{detailUnavailableReason}</span>
+                  </p>
+                )}
+
+                {detailVisibleBookings.length > 0 ? (
+                  <div className="space-y-1.5 pt-1">
+                    {detailVisibleBookings.map((b) => (
                       <div
-                        key={entry.id}
-                        className={`space-y-1 rounded-xl border p-3 text-xs ${unifiedMeta.pillClass}`}
+                        key={b.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-black/10 bg-white/85 px-2.5 py-2 text-[11px] text-[#2B1F12]"
                       >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <p className="font-bold">{getLocalizedPanchangTitle(entry, language)}</p>
-                          <span
-                            className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${unifiedMeta.badgeClass}`}
-                          >
-                            {catLabel}
-                          </span>
-                        </div>
-                        {entry.tithi && (
-                          <p className="text-[11px] font-medium opacity-90">
-                            {t.tithiLabel}: {translateTithiText(entry.tithi, language)}
-                          </p>
-                        )}
-                        {entry.tithiWindow && (
-                          <p className="text-[11px] opacity-85">
-                            {t.timeLabel}: {entry.tithiWindow}
-                          </p>
-                        )}
-                        {entry.moonriseIst && (
-                          <p className="inline-flex items-center gap-1 text-[11px]">
-                            <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            <span>
-                              {t.moonriseLabel}: {entry.moonriseIst}
+                        <div>
+                          <p className="font-bold text-[#7A231D]">{b.familyName}</p>
+                          <p className="text-[#5E4431]">
+                            {PATH_BOOKING_TYPE_LABELS[b.bookingType]} ·{' '}
+                            <span className="tabular-nums font-semibold">
+                              {b.startTime}–{b.endTime}
                             </span>
                           </p>
-                        )}
-                        {entry.note && <p className="text-[11px] italic opacity-85">{entry.note}</p>}
+                        </div>
+                        <span
+                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${PATH_BOOKING_STATUS_CLASSES[b.status]}`}
+                        >
+                          {PATH_BOOKING_STATUS_LABELS[b.status]}
+                        </span>
                       </div>
-                    );
-                  })}
-                </div>
+                    ))}
+                  </div>
+                ) : detailApprovedSlots.length > 0 ? (
+                  <div className="space-y-1 pt-0.5">
+                    <p className="font-semibold">{t.bookedSlotsLabel}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {detailApprovedSlots.map((s) => (
+                        <span
+                          key={`${detailDateKey}-${s.startTime}-${s.endTime}`}
+                          className="rounded border border-[#CE7F78] bg-white px-2 py-0.5 font-semibold tabular-nums"
+                        >
+                          {detailBooking.isSaturday
+                            ? PATH_BOOKING_TYPE_LABELS.SATURDAY_MANDIR
+                            : PATH_BOOKING_TYPE_LABELS.OTHER_DAY}{' '}
+                          · {s.startTime}–{s.endTime}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </div>
             )}
 
-            {/* Mandal Programs */}
+            {/* Mandal Programs on this specific date */}
             {detailPrograms.length > 0 && (
               <div className="space-y-2">
                 <h5 className="text-xs font-bold text-[#7A231D] sm:text-sm">
@@ -1084,47 +1071,53 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
               </div>
             )}
 
-            {/* Path Booking Status & Action */}
-            {isBookingAware && detailBooking && (
-              <div
-                className={`space-y-2 rounded-xl border p-3 text-xs ${
-                  detailBooking.isAvailable
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
-                    : 'border-[#C43C32] bg-[#FCECE9] text-[#7D211A]'
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="font-bold">
-                      {t.bookingHeading}:{' '}
-                      {detailBooking.isAvailable ? t.availableLabel : t.bookedLabel}
-                    </p>
-                    <p className="text-[11px] opacity-85">
-                      {detailBooking.isSaturday ? t.saturdayRule : t.otherDayRule}
-                    </p>
-                  </div>
-                  {canBookDetailDate && onSelectAvailableDate && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSelectAvailableDate(detailDateKey);
-                        setDetailDateKey(null);
-                      }}
-                      className="rounded-lg bg-[#D45E14] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#B24C0D]"
-                    >
-                      {isSaturdayMode ? t.bookNowSaturday : t.bookNowOther}
-                    </button>
-                  )}
+            {/* Specific Religious Festival / Tithi for THIS date */}
+            {detailPanchang.length > 0 && (
+              <div className="space-y-2">
+                <h5 className="text-xs font-bold text-[#133C75] sm:text-sm">
+                  {t.festivalsHeading}
+                </h5>
+                <div className="space-y-2">
+                  {detailPanchang.map((entry) => {
+                    const catLabel = getLocalizedCategoryLabel(entry.category, language);
+                    const unifiedMeta =
+                      UNIFIED_CATEGORY_META_MAP[mapPanchangToUnifiedCategory(entry)];
+                    return (
+                      <div
+                        key={entry.id}
+                        className={`space-y-1 rounded-xl border p-3 text-xs ${unifiedMeta.pillClass}`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <p className="font-bold">{getLocalizedPanchangTitle(entry, language)}</p>
+                          <span
+                            className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${unifiedMeta.badgeClass}`}
+                          >
+                            {catLabel}
+                          </span>
+                        </div>
+                        {entry.tithi && (
+                          <p className="text-[11px] font-medium opacity-90">
+                            {t.tithiLabel}: {translateTithiText(entry.tithi, language)}
+                          </p>
+                        )}
+                        {entry.tithiWindow && (
+                          <p className="text-[11px] opacity-85">
+                            {t.timeLabel}: {entry.tithiWindow}
+                          </p>
+                        )}
+                        {entry.moonriseIst && (
+                          <p className="inline-flex items-center gap-1 text-[11px]">
+                            <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span>
+                              {t.moonriseLabel}: {entry.moonriseIst}
+                            </span>
+                          </p>
+                        )}
+                        {entry.note && <p className="text-[11px] italic opacity-85">{entry.note}</p>}
+                      </div>
+                    );
+                  })}
                 </div>
-                {!detailBooking.isAvailable && (
-                  <p className="tabular-nums font-medium">
-                    {t.bookedSlotsLabel}{' '}
-                    {detailBooking.slots
-                      .filter((s) => s.status === 'APPROVED')
-                      .map((s) => `${s.startTime}–${s.endTime}`)
-                      .join(' · ')}
-                  </p>
-                )}
               </div>
             )}
 
