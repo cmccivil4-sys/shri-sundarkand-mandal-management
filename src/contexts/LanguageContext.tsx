@@ -645,6 +645,8 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "ही कृती परत करता येणार नाही.": "यह कार्रवाई पूर्ववत नहीं की जा सकती।",
     "कार्यक्रम बंद झालेला असल्यामुळे त्याची तारीख बदलता येणार नाही.": "कार्यक्रम बंद होने के कारण उसकी तारीख नहीं बदली जा सकती।",
     "आर्थिक हिशोब सुरक्षित ठेवण्यासाठी डेटाबेस नियमानुसार व्यवहार असलेला कार्यक्रम थेट हटवता येत नाही. कृपया आधी संबंधित व्यवहार काढा किंवा हा कार्यक्रम फक्त": "वित्तीय लेखा सुरक्षित रखने के लिए डेटाबेस नियमों के अनुसार लेन-देन वाले कार्यक्रम को सीधे हटाया नहीं जा सकता। कृपया पहले संबंधित लेन-देन हटाएँ या इस कार्यक्रम को केवल",
+    "प्रलंबित). प्रशासकाच्या मंजुरीनंतर अधिकृत पावती WhatsApp / SMS द्वारे शेअर करता येईल.": "लंबित)। प्रशासक की मंज़ूरी के बाद आधिकारिक रसीद WhatsApp / SMS द्वारा साझा की जा सकेगी।",
+    "खर्च नोंद मंजुरीसाठी सादर झाली (प्रलंबित).": "व्यय प्रविष्टि अनुमोदन के लिए जमा की गई (लंबित)।",
 
   },
   en: {
@@ -1237,6 +1239,8 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "ही कृती परत करता येणार नाही.": "This action cannot be undone.",
     "कार्यक्रम बंद झालेला असल्यामुळे त्याची तारीख बदलता येणार नाही.": "The date cannot be changed because this program is closed.",
     "आर्थिक हिशोब सुरक्षित ठेवण्यासाठी डेटाबेस नियमानुसार व्यवहार असलेला कार्यक्रम थेट हटवता येत नाही. कृपया आधी संबंधित व्यवहार काढा किंवा हा कार्यक्रम फक्त": "To preserve financial records, a program with transactions cannot be deleted directly under database rules. Remove the related transactions first, or keep this program only in",
+    "प्रलंबित). प्रशासकाच्या मंजुरीनंतर अधिकृत पावती WhatsApp / SMS द्वारे शेअर करता येईल.": "pending). An official receipt can be shared via WhatsApp / SMS after administrator approval.",
+    "खर्च नोंद मंजुरीसाठी सादर झाली (प्रलंबित).": "Expense entry submitted for approval (pending).",
 
   }
 };
