@@ -77,7 +77,8 @@ CREATE TABLE IF NOT EXISTS public.path_booking_slots (
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT path_booking_slots_saturday CHECK (EXTRACT(ISODOW FROM service_date) = 6),
   CONSTRAINT path_booking_slots_valid_time CHECK (end_time > start_time),
-  CONSTRAINT path_booking_slots_unique UNIQUE (mandal_id, service_date, start_time, end_time)
+  CONSTRAINT path_booking_slots_unique UNIQUE (mandal_id, service_date, start_time, end_time),
+  CONSTRAINT path_booking_slots_mandal_id_id_unique UNIQUE (mandal_id, id)
 );
 
 CREATE INDEX IF NOT EXISTS path_booking_slots_available_idx
