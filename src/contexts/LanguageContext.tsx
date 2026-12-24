@@ -694,6 +694,16 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "साइडबार बंद करा": "साइडबार बंद करें",
     "एकूण": "कुल",
     "व्यवहार": "लेन-देन",
+    "माझा सुरक्षा PIN बदला": "मेरा सुरक्षा PIN बदलें",
+    "नवीन PIN पुन्हा टाका *": "नया PIN दोबारा दर्ज करें *",
+    "उदा. MH/1234/2024": "उदा. MH/1234/2024",
+    "शहर / गाव": "शहर / गाँव",
+    "कृपया आपला नेमका ६ अंकी वैयक्तिक PIN प्रविष्ट करा.": "कृपया अपना सही 6 अंकों का व्यक्तिगत PIN दर्ज करें।",
+    "PIN चुकीचा आहे किंवा तात्पुरता लॉक लागू झाला आहे.": "PIN गलत है या अस्थायी लॉक लागू हो गया है।",
+    "सुरक्षा PIN पडताळणी": "सुरक्षा PIN सत्यापन",
+    "६ अंकी PIN सेट करा": "6 अंकों का PIN सेट करें",
+    "आपला वैयक्तिक PIN यशस्वीरीत्या बदलला.": "आपका व्यक्तिगत PIN सफलतापूर्वक बदल दिया गया।",
+    "आपला वैयक्तिक ६ अंकी PIN यशस्वीरीत्या सेट झाला.": "आपका व्यक्तिगत 6 अंकों का PIN सफलतापूर्वक सेट हो गया।",
 
   },
   en: {
@@ -1336,6 +1346,17 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "साइडबार बंद करा": "Close sidebar",
     "एकूण": "Total",
     "व्यवहार": "transactions",
+    "माझा सुरक्षा PIN बदला": "Change My Security PIN",
+    "पडताळत आहे…": "Verifying…",
+    "नवीन PIN पुन्हा टाका *": "Re-enter new PIN *",
+    "उदा. MH/1234/2024": "e.g. MH/1234/2024",
+    "शहर / गाव": "City / Village",
+    "कृपया आपला नेमका ६ अंकी वैयक्तिक PIN प्रविष्ट करा.": "Please enter your exact 6-digit personal PIN.",
+    "PIN चुकीचा आहे किंवा तात्पुरता लॉक लागू झाला आहे.": "The PIN is incorrect or a temporary lock has been applied.",
+    "सुरक्षा PIN पडताळणी": "Security PIN Verification",
+    "६ अंकी PIN सेट करा": "Set 6-digit PIN",
+    "आपला वैयक्तिक PIN यशस्वीरीत्या बदलला.": "Your personal PIN was changed successfully.",
+    "आपला वैयक्तिक ६ अंकी PIN यशस्वीरीत्या सेट झाला.": "Your personal 6-digit PIN was set successfully.",
 
   }
 };
