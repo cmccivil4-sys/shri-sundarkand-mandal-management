@@ -83,7 +83,7 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
     )}
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <label className="text-sm">तारीख<input required type="date" value={date} onChange={e=>setDate(e.target.value)} className="w-full border rounded px-2 py-1"/></label>
-      <label className="text-sm">वर्ग<select required value={category} onChange={e=>setCategory(e.target.value)} className="w-full border rounded px-2 py-1"><option value="">-- निवडा --</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
+      <label className="text-sm">वर्ग<select required value={category} onChange={e=>setCategory(e.target.value)} className="w-full border rounded px-2 py-1"><option value="">-- निवडा --</option>{categories.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
       <label className="sm:col-span-2 text-sm">वर्णन<textarea required value={description} onChange={e=>setDescription(e.target.value)} className="w-full border rounded px-2 py-1" rows={2}/></label>
       <label className="text-sm">रक्कम (₹)<input required type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} className="w-full border rounded px-2 py-1"/></label>
       <label className="text-sm">पेमेंट मोड<select value={paymentMode} onChange={e=>setPaymentMode(e.target.value as PaymentMode)} className="w-full border rounded px-2 py-1"><option value="CASH">CASH</option><option value="BANK">BANK</option><option value="UPI">UPI</option></select></label>
