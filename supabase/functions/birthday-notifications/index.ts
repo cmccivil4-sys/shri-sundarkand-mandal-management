@@ -104,9 +104,20 @@ Deno.serve(async (req: Request) => {
         if (!recipient) { smsSkipped += 1; continue; }
 
         const { data: existingSms } = await db.from("birthday_notification_logs")
-          .select("id").eq("directory_member_id", member.id)
+          .select("id,status").eq("directory_member_id", member.id)
           .eq("notification_date", local.date).eq("channel", "SMS").maybeSingle();
-        if (existingSms) continue;
+        if (existingSms && existingSms.status !== "FAILED") continue;
+        if (existingSms) {
+          await db.from("birthday_notification_logs").update({
+            status: "QUEUED", error_code: null, provider_message_id: null, sent_at: new Date().toISOString(),
+          }).eq("id", existingSms.id);
+        } else {
+          const { error: reserveError } = await db.from("birthday_notification_logs").insert({
+            mandal_id: setting.mandal_id, directory_member_id: member.id,
+            notification_date: local.date, channel: "SMS", status: "QUEUED",
+          });
+          if (reserveError) { if (reserveError.code !== "23505") failures += 1; continue; }
+        }
 
         const smsResponse = await fetch("https://api.brevo.com/v3/transactionalSMS/send", {
           method: "POST",
@@ -124,19 +135,17 @@ Deno.serve(async (req: Request) => {
         const smsResult = await smsResponse.json().catch(() => ({}));
         if (!smsResponse.ok) {
           failures += 1;
-          await db.from("birthday_notification_logs").insert({
-            mandal_id: setting.mandal_id, directory_member_id: member.id,
-            notification_date: local.date, channel: "SMS", status: "FAILED",
+          await db.from("birthday_notification_logs").update({
+            status: "FAILED",
             error_code: String(smsResult.code ?? smsResponse.status).slice(0, 120),
-          });
+          }).eq("directory_member_id", member.id).eq("notification_date", local.date).eq("channel", "SMS");
         } else {
-          const { error: smsLogError } = await db.from("birthday_notification_logs").insert({
-            mandal_id: setting.mandal_id, directory_member_id: member.id,
-            notification_date: local.date, channel: "SMS", status: "QUEUED",
+          const { error: smsLogError } = await db.from("birthday_notification_logs").update({
+            status: "QUEUED",
             provider_message_id: String(smsResult.messageId ?? ""),
             sent_at: new Date().toISOString(),
-          });
-          if (smsLogError && smsLogError.code !== "23505") failures += 1;
+          }).eq("directory_member_id", member.id).eq("notification_date", local.date).eq("channel", "SMS");
+          if (smsLogError) failures += 1;
           else smsQueued += 1;
         }
       }
