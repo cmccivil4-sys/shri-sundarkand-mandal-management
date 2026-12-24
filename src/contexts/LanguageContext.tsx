@@ -597,8 +597,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     'Backup history लोड झाली नाही.':'Backup history लोड नहीं हो सकी।',
     'Backup डाउनलोड करता आला नाही.':'Backup डाउनलोड नहीं हो सका।',
     'Cloud backup तयार करता आला नाही.':'Cloud backup तैयार नहीं हो सका।',
-    'Cloud backup डाउनलोड किंवा पडताळता आला नाही.':'Cloud backup डाउनलोड या सत्यापित नहीं हो सका।'
-  
+    'Cloud backup डाउनलोड किंवा पडताळता आला नाही.':'Cloud backup डाउनलोड या सत्यापित नहीं हो सका।',
     "भजन":"भजन",
     "सुंदरकांड":"सुंदरकांड",
     "कीर्तन":"कीर्तन",
