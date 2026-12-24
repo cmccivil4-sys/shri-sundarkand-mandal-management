@@ -56,7 +56,7 @@ import {
 } from '../utils/programs';
 
 const formatMoney = (value: number, symbol = '₹'): string =>
-  `${symbol}${value.toLocaleString('mr-IN', { maximumFractionDigits: 2 })}`;
+  `${symbol}${value.toLocaleString(document.documentElement.lang === 'hi' ? 'hi-IN' : document.documentElement.lang === 'en' ? 'en-IN' : 'mr-IN', { maximumFractionDigits: 2 })}`;
 
 const STATUS_LABEL_BY_TX: Record<LedgerRow['approval_status'], string> = {
   APPROVED: 'मंजूर',
