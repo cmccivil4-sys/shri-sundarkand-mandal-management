@@ -17,8 +17,12 @@ function localDate(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+function appLocale(): string {
+  return document.documentElement.lang === 'hi' ? 'hi-IN' : document.documentElement.lang === 'en' ? 'en-IN' : 'mr-IN';
+}
+
 function dateLabel(value: string): string {
-  return new Date(`${value}T12:00:00`).toLocaleDateString('mr-IN', {
+  return new Date(`${value}T12:00:00`).toLocaleDateString(appLocale(), {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   });
 }
@@ -27,7 +31,7 @@ function timeLabel(value: string): string {
   const [hour, minute] = value.split(':').map(Number);
   const date = new Date();
   date.setHours(hour, minute, 0, 0);
-  return date.toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+  return date.toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit', hour12: true });
 }
 
 const statusLabel: Record<string, string> = {
