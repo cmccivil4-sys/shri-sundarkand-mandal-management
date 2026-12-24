@@ -1,17 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   ArrowDownLeft,
+  ArrowLeft,
   ArrowUpRight,
   Calendar,
   CalendarDays,
-  ChevronDown,
   ChevronRight,
   Edit2,
   ExternalLink,
   Eye,
   FolderClosed,
-  FolderOpen,
   LayoutList,
   Lock,
   MessageCircle,
@@ -24,7 +23,6 @@ import { Modal } from '../components/common/Modal';
 import { IncomeForm } from '../components/income/IncomeForm';
 import { ExpenseForm } from '../components/expenses/ExpenseForm';
 import { ReceiptShareModal } from '../components/ledger/ReceiptShareModal';
-import { EventCalendar } from '../components/programs/EventCalendar';
 import { PathBookingPanel } from '../components/programs/PathBookingPanel';
 import {
   createCloudProgram,
@@ -86,6 +84,10 @@ const PAYMENT_LABEL: Record<LedgerRow['payment_mode'], string> = {
 };
 
 type TxTab = 'ALL' | 'INCOME' | 'EXPENSE';
+type ProgramSectionView = 'overview' | 'upcoming' | 'running' | 'closed';
+
+const isProgramSectionView = (val: string | null): val is ProgramSectionView =>
+  val === 'upcoming' || val === 'running' || val === 'closed';
 
 interface ProgramCardProps {
   program: Program;
@@ -295,16 +297,26 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
 
 const Programs: React.FC = () => {
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [programs, setPrograms] = useState<Program[]>([]);
   const [transactions, setTransactions] = useState<LedgerRow[]>([]);
   const [settings, setSettings] = useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
+
+  const viewMode: 'list' | 'booking' = useMemo(() => {
+    if (location.hash === '#path-booking') return 'booking';
+    return searchParams.get('tab') === 'booking' ? 'booking' : 'list';
+  }, [location.hash, searchParams]);
+
+  const sectionView: ProgramSectionView = useMemo(() => {
+    if (viewMode !== 'list') return 'overview';
+    const raw = searchParams.get('section');
+    return isProgramSectionView(raw) ? raw : 'overview';
+  }, [searchParams, viewMode]);
 
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [closedFolderOpen, setClosedFolderOpen] = useState(false);
 
   // Add/Edit modal state
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
@@ -390,12 +402,23 @@ const Programs: React.FC = () => {
 
   useEffect(() => {
     if (!location.hash) return;
+    if (location.hash === '#path-booking') {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set('tab', 'booking');
+          next.delete('section');
+          return next;
+        },
+        { replace: true }
+      );
+    }
     const targetId = location.hash.replace(/^#/, '');
     const timer = window.setTimeout(() => {
       document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 150);
     return () => window.clearTimeout(timer);
-  }, [location.hash, loading]);
+  }, [location.hash, loading, setSearchParams]);
 
   const grouped = useMemo(() => groupProgramsByStatus(programs), [programs]);
   const counts = useMemo(() => getProgramCounts(programs), [programs]);
@@ -693,12 +716,75 @@ const Programs: React.FC = () => {
     }
   };
 
-  const jumpToSection = (sectionId: string, openClosed = false) => {
-    if (openClosed) setClosedFolderOpen(true);
-    window.setTimeout(() => {
-      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 40);
+  const switchToTab = (tab: 'list' | 'booking') => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (tab === 'booking') {
+        next.set('tab', 'booking');
+        next.delete('section');
+      } else {
+        next.delete('tab');
+        next.delete('section');
+      }
+      return next;
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const openSectionPage = (section: ProgramSectionView) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('tab');
+      if (section === 'overview') {
+        next.delete('section');
+      } else {
+        next.set('section', section);
+      }
+      return next;
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const activeSectionMeta =
+    sectionView === 'upcoming'
+      ? {
+          status: 'PLANNED' as const,
+          items: grouped.upcoming,
+          sectionId: 'programs-upcoming-page',
+          dotClass: 'bg-amber-500',
+          borderClass: 'border-amber-200/90',
+          bgClass: 'bg-[#FFFDF7]',
+          countClass: 'text-amber-800',
+          subtitle: PROGRAM_STATUS_META.PLANNED.subtitle,
+          emptyText: PROGRAM_STATUS_META.PLANNED.emptyText,
+        }
+      : sectionView === 'running'
+      ? {
+          status: 'ONGOING' as const,
+          items: grouped.running,
+          sectionId: 'programs-running-page',
+          dotClass: 'bg-emerald-600',
+          borderClass: 'border-emerald-200/90',
+          bgClass: 'bg-[#F8FCF9]',
+          countClass: 'text-emerald-800',
+          subtitle: PROGRAM_STATUS_META.ONGOING.subtitle,
+          emptyText: PROGRAM_STATUS_META.ONGOING.emptyText,
+        }
+      : sectionView === 'closed'
+      ? {
+          status: 'COMPLETED' as const,
+          items: grouped.closed,
+          sectionId: 'programs-closed-page',
+          dotClass: 'bg-stone-500',
+          borderClass: 'border-stone-300',
+          bgClass: 'bg-stone-50',
+          countClass: 'text-stone-700',
+          subtitle: isAdmin
+            ? PROGRAM_STATUS_META.COMPLETED.subtitle
+            : 'पूर्ण झालेले किंवा बंद केलेले कार्यक्रम.',
+          emptyText: PROGRAM_STATUS_META.COMPLETED.emptyText,
+        }
+      : null;
 
   const emptySummary = summarizeProgramTransactions([], '');
 
@@ -716,28 +802,30 @@ const Programs: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="inline-flex rounded-lg border border-gold-light bg-white p-0.5">
+          <div className="inline-flex rounded-lg border border-gold-light bg-white p-0.5" role="tablist" aria-label="कार्यक्रम व पाठ बुकिंग विभाग">
             <button
               type="button"
-              onClick={() => setViewMode('list')}
-              aria-pressed={viewMode === 'list'}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
+              role="tab"
+              aria-selected={viewMode === 'list'}
+              onClick={() => switchToTab('list')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
                 viewMode === 'list' ? 'bg-maroon text-[#FFF9EC]' : 'text-maroon hover:bg-cream-deep'
               }`}
             >
               <LayoutList className="h-3.5 w-3.5" />
-              <span>यादी</span>
+              <span>कार्यक्रम यादी</span>
             </button>
             <button
               type="button"
-              onClick={() => setViewMode('calendar')}
-              aria-pressed={viewMode === 'calendar'}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
-                viewMode === 'calendar' ? 'bg-maroon text-[#FFF9EC]' : 'text-maroon hover:bg-cream-deep'
+              role="tab"
+              aria-selected={viewMode === 'booking'}
+              onClick={() => switchToTab('booking')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+                viewMode === 'booking' ? 'bg-maroon text-[#FFF9EC]' : 'text-maroon hover:bg-cream-deep'
               }`}
             >
               <CalendarDays className="h-3.5 w-3.5" />
-              <span>दिनदर्शिका</span>
+              <span>पाठ बुकिंग</span>
             </button>
           </div>
 
@@ -781,53 +869,162 @@ const Programs: React.FC = () => {
 
       {/* Notice placeholder (confirmation now renders in dedicated Modal above overlays) */}
 
-      {/* Summary Counts */}
+      {/* Summary Counts (shown on कार्यक्रम यादी overview; each opens like its own page) */}
+      {viewMode === 'list' && sectionView === 'overview' && (
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
         <button
           type="button"
-          onClick={() => jumpToSection('programs-upcoming')}
-          className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white p-3.5 sm:p-4 text-left shadow-sm transition hover:border-amber-400"
+          onClick={() => openSectionPage('upcoming')}
+          className="group flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white p-3.5 sm:p-4 text-left shadow-sm transition hover:border-amber-400 hover:shadow-md"
         >
           <div className="min-w-0">
             <p className="text-[13px] sm:text-[13.5px] lg:text-sm font-medium leading-snug text-stone-600">आगामी कार्यक्रम</p>
             <p className="mt-1 kpi-value text-amber-800">{counts.upcoming}</p>
           </div>
-          <span className="h-3 w-3 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="h-3 w-3 rounded-full bg-amber-500" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 text-amber-700 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </div>
         </button>
 
         <button
           type="button"
-          onClick={() => jumpToSection('programs-running')}
-          className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-white p-3.5 sm:p-4 text-left shadow-sm transition hover:border-emerald-400"
+          onClick={() => openSectionPage('running')}
+          className="group flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-white p-3.5 sm:p-4 text-left shadow-sm transition hover:border-emerald-400 hover:shadow-md"
         >
           <div className="min-w-0">
             <p className="text-[13px] sm:text-[13.5px] lg:text-sm font-medium leading-snug text-stone-600">सुरू असलेले कार्यक्रम</p>
             <p className="mt-1 kpi-value text-emerald-800">{counts.running}</p>
           </div>
-          <span className="h-3 w-3 shrink-0 rounded-full bg-emerald-600" aria-hidden="true" />
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="h-3 w-3 rounded-full bg-emerald-600" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 text-emerald-700 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </div>
         </button>
 
         <button
           type="button"
-          onClick={() => jumpToSection('programs-closed-folder', true)}
-          className="flex items-center justify-between gap-2 rounded-xl border border-stone-300 bg-white p-3.5 sm:p-4 text-left shadow-sm transition hover:border-stone-500"
+          onClick={() => openSectionPage('closed')}
+          className="group flex items-center justify-between gap-2 rounded-xl border border-stone-300 bg-white p-3.5 sm:p-4 text-left shadow-sm transition hover:border-stone-500 hover:shadow-md"
         >
           <div className="min-w-0">
             <p className="text-[13px] sm:text-[13.5px] lg:text-sm font-medium leading-snug text-stone-600">बंद झालेले कार्यक्रम</p>
             <p className="mt-1 kpi-value text-stone-700">{counts.closed}</p>
           </div>
-          <FolderClosed className="h-5 w-5 shrink-0 text-stone-500" />
+          <div className="flex items-center gap-1.5 shrink-0">
+            <FolderClosed className="h-5 w-5 text-stone-500" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 text-stone-600 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </div>
         </button>
       </div>
+      )}
 
-      {loading ? (
+      {viewMode === 'booking' ? (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D8C39A] bg-[#FBF8F1] px-4 py-2.5">
+          <button
+            type="button"
+            onClick={() => switchToTab('list')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8C39A] bg-[#FFFDF9] px-3 py-1.5 text-xs font-semibold text-[#6D1F1B] transition hover:bg-[#F3EBDC]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>कार्यक्रम यादीवर परत जा</span>
+          </button>
+          <span className="text-xs font-medium text-[#6B4F39]">
+            कार्यक्रम व्यवस्थापन / पाठ बुकिंग
+          </span>
+        </div>
+        <PathBookingPanel canManage={isAdmin} />
+      </div>
+      ) : loading ? (
         <div className="rounded-xl border border-gold-light bg-white p-8 text-center text-sm text-stone-500">
           {isAdmin ? 'कार्यक्रम व व्यवहार लोड होत आहेत…' : 'कार्यक्रम माहिती लोड होत आहे…'}
         </div>
-      ) : viewMode === 'calendar' ? (
-        <EventCalendar programs={programs} onSelectProgram={openDetailModal} />
+      ) : activeSectionMeta ? (
+        /* Dedicated full-page sub-view for आगामी / सुरू असलेले / बंद झालेले कार्यक्रम */
+        <section
+          id={activeSectionMeta.sectionId}
+          aria-labelledby="heading-section-page"
+          className={`space-y-5 rounded-xl border ${activeSectionMeta.borderClass} ${activeSectionMeta.bgClass} p-4 sm:p-6 shadow-sm`}
+        >
+          <div className="flex flex-col gap-3 border-b border-stone-200/80 pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => openSectionPage('overview')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8C39A] bg-white px-3 py-1.5 text-xs font-semibold text-maroon transition hover:bg-cream"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>मागे जा</span>
+              </button>
+              <span className="text-xs text-stone-500">
+                कार्यक्रम व्यवस्थापन / {PROGRAM_STATUS_META[activeSectionMeta.status].sectionTitle}
+              </span>
+            </div>
+
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-gold-light bg-white p-0.5">
+              {([
+                { key: 'upcoming', label: `आगामी (${counts.upcoming})` },
+                { key: 'running', label: `सुरू (${counts.running})` },
+                { key: 'closed', label: `बंद (${counts.closed})` },
+              ] as const).map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => openSectionPage(tab.key)}
+                  aria-current={sectionView === tab.key ? 'page' : undefined}
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition ${
+                    sectionView === tab.key
+                      ? 'bg-maroon text-[#FFF9EC]'
+                      : 'text-stone-700 hover:bg-cream-deep'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h3 id="heading-section-page" className="flex items-center gap-2 page-title text-maroon">
+              {activeSectionMeta.status === 'COMPLETED' ? (
+                <FolderClosed className="h-5 w-5 shrink-0 text-stone-600" aria-hidden="true" />
+              ) : (
+                <span className={`h-3 w-3 shrink-0 rounded-full ${activeSectionMeta.dotClass}`} aria-hidden="true" />
+              )}
+              <span>{PROGRAM_STATUS_META[activeSectionMeta.status].sectionTitle}</span>
+              <span className={`text-base font-semibold tabular-nums ${activeSectionMeta.countClass}`}>
+                ({activeSectionMeta.items.length})
+              </span>
+            </h3>
+            <p className="mt-1 body-copy text-stone-600">{activeSectionMeta.subtitle}</p>
+          </div>
+
+          {activeSectionMeta.items.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-stone-300 bg-white px-4 py-10 text-center text-sm text-stone-500">
+              {activeSectionMeta.emptyText}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {activeSectionMeta.items.map((program) => (
+                <ProgramCard
+                  key={program.id}
+                  program={program}
+                  summary={summariesByProgramId.get(program.id) ?? emptySummary}
+                  currencySymbol={currencySymbol}
+                  isAdmin={isAdmin}
+                  busyId={busyId}
+                  onOpenDetail={openDetailModal}
+                  onStatusChange={(p, status) => void handleStatusChange(p, status)}
+                  onEdit={openEditModal}
+                  onRequestDelete={handleRequestDelete}
+                />
+              ))}
+            </div>
+          )}
+        </section>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-6">
           {/* Section 1: आगामी कार्यक्रम */}
           <section
             id="programs-upcoming"
@@ -847,6 +1044,14 @@ const Programs: React.FC = () => {
                   {PROGRAM_STATUS_META.PLANNED.subtitle}
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={() => openSectionPage('upcoming')}
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-50"
+              >
+                <span>स्वतंत्र पानावर उघडा</span>
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
             </div>
 
             {grouped.upcoming.length === 0 ? (
@@ -892,6 +1097,14 @@ const Programs: React.FC = () => {
                   {PROGRAM_STATUS_META.ONGOING.subtitle}
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={() => openSectionPage('running')}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-50"
+              >
+                <span>स्वतंत्र पानावर उघडा</span>
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
             </div>
 
             {grouped.running.length === 0 ? (
@@ -918,7 +1131,7 @@ const Programs: React.FC = () => {
             )}
           </section>
 
-          {/* Section 3: बंद झालेले कार्यक्रम (Collapsed Folder at bottom by default) */}
+          {/* Section 3: बंद झालेले कार्यक्रम (Opens as a dedicated new page view) */}
           <section
             id="programs-closed-folder"
             aria-labelledby="heading-closed"
@@ -926,18 +1139,12 @@ const Programs: React.FC = () => {
           >
             <button
               type="button"
-              onClick={() => setClosedFolderOpen((prev) => !prev)}
-              aria-expanded={closedFolderOpen}
-              aria-controls="closed-programs-content"
-              className="flex w-full items-center justify-between gap-3 px-4 py-4 text-left transition hover:bg-stone-100 sm:px-5"
+              onClick={() => openSectionPage('closed')}
+              className="group flex w-full items-center justify-between gap-3 px-4 py-4 text-left transition hover:bg-stone-100 sm:px-5"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-stone-300 bg-white text-stone-700">
-                  {closedFolderOpen ? (
-                    <FolderOpen className="h-5 w-5" />
-                  ) : (
-                    <FolderClosed className="h-5 w-5" />
-                  )}
+                  <FolderClosed className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
                   <h3 id="heading-closed" className="section-title text-stone-800">
@@ -954,50 +1161,14 @@ const Programs: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0 text-xs font-medium text-stone-700">
-                <span className="hidden sm:inline">
-                  {closedFolderOpen ? 'फोल्डर बंद करा' : 'फोल्डर उघडा'}
-                </span>
-                {closedFolderOpen ? (
-                  <ChevronDown className="h-5 w-5" />
-                ) : (
-                  <ChevronRight className="h-5 w-5" />
-                )}
+              <div className="flex items-center gap-1.5 shrink-0 text-xs font-semibold text-stone-700">
+                <span className="hidden sm:inline">स्वतंत्र पानावर उघडा</span>
+                <ChevronRight className="h-5 w-5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
               </div>
             </button>
-
-            {closedFolderOpen && (
-              <div id="closed-programs-content" className="border-t border-stone-200 bg-white p-4 sm:p-5">
-                {grouped.closed.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-center text-sm text-stone-500">
-                    {PROGRAM_STATUS_META.COMPLETED.emptyText}
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    {grouped.closed.map((program) => (
-                      <ProgramCard
-                        key={program.id}
-                        program={program}
-                        summary={summariesByProgramId.get(program.id) ?? emptySummary}
-                        currencySymbol={currencySymbol}
-                        isAdmin={isAdmin}
-                        busyId={busyId}
-                        onOpenDetail={openDetailModal}
-                        onStatusChange={(p, status) => void handleStatusChange(p, status)}
-                        onEdit={openEditModal}
-                        onRequestDelete={handleRequestDelete}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
           </section>
         </div>
       )}
-
-      {/* Path Booking Section (accessible to all 4 approved roles; manage controls only for Admin/Co-Admin) */}
-      <PathBookingPanel canManage={isAdmin} />
 
       {/* Add / Edit Program Modal */}
       {isAdmin && (

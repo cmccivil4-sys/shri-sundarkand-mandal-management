@@ -17,7 +17,9 @@ import {
   XCircle,
 } from 'lucide-react';
 import { pathBookingService } from '../../services/pathBookingService';
-import { importantEventService, type ImportantEvent } from '../../services/importantEventService';
+import { listCloudPrograms } from '../../services/cloudProgramService';
+import type { ImportantEvent } from '../../services/importantEventService';
+import type { Program } from '../../types/Transaction';
 import {
   MANDIR_FIXED_ADDRESS,
   PATH_BOOKING_STATUS_CLASSES,
@@ -72,27 +74,47 @@ const createEmptyOtherDayForm = (): PathBookingInput => ({
   notes: '',
 });
 
+const programToImportantEvent = (p: Program): ImportantEvent => ({
+  id: p.id,
+  title: p.name,
+  titleEn: p.titleEn,
+  description: p.description,
+  eventDate: p.date.slice(0, 10),
+  endDate: p.endDate ? p.endDate.slice(0, 10) : undefined,
+  eventTime: p.eventTime,
+  location: p.location,
+  imageUrl: p.imageUrl ?? null,
+  visibility: p.visibility ?? 'PUBLIC',
+  category: p.category ?? 'MANDAL_PROGRAM',
+  recurrenceRule: p.recurrenceRule ?? 'NONE',
+  notifyEnabled: Boolean(p.notifyEnabled),
+  notifyVersion: p.notifyVersion ?? 1,
+  createdAt: p.date,
+  updatedAt: p.date,
+});
+
 export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage }) => {
   const todayKey = useMemo(() => getLocalTodayDateKey(), []);
 
-  // Option 1 (SATURDAY_MANDIR) independent state
-  const [satCalendarOpen, setSatCalendarOpen] = useState(false);
+  // Single shared calendar booking mode (month/year preserved when switching modes)
+  const [bookingMode, setBookingMode] = useState<PathBookingType>('SATURDAY_MANDIR');
+
+  // Option 1 (SATURDAY_MANDIR) separate form state
   const [satFormOpen, setSatFormOpen] = useState(false);
   const [satForm, setSatForm] = useState<PathBookingInput>(createEmptySaturdayForm);
   const [satError, setSatError] = useState('');
   const [satSubmitting, setSatSubmitting] = useState(false);
 
-  // Option 2 (OTHER_DAY) independent state
-  const [otherCalendarOpen, setOtherCalendarOpen] = useState(false);
+  // Option 2 (OTHER_DAY) separate form state
   const [otherFormOpen, setOtherFormOpen] = useState(false);
   const [otherForm, setOtherForm] = useState<PathBookingInput>(createEmptyOtherDayForm);
   const [otherError, setOtherError] = useState('');
   const [otherSubmitting, setOtherSubmitting] = useState(false);
 
-  // Shared booking & synced Mandal events data
+  // Shared booking & synchronized public.programs data (single source of truth)
   const [bookings, setBookings] = useState<PathBookingRequest[]>([]);
   const [availability, setAvailability] = useState<BookingAvailabilitySlot[]>([]);
-  const [importantEvents, setImportantEvents] = useState<ImportantEvent[]>([]);
+  const [programs, setPrograms] = useState<Program[]>([]);
   const [backendConnected, setBackendConnected] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -107,17 +129,19 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
   const [rescheduleEnd, setRescheduleEnd] = useState('');
   const [adminNote, setAdminNote] = useState('');
 
+  const importantEvents = useMemo(() => programs.map(programToImportantEvent), [programs]);
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [bookingRes, eventsRes] = await Promise.all([
+      const [bookingRes, programList] = await Promise.all([
         pathBookingService.listBookings(),
-        importantEventService.listEvents(),
+        listCloudPrograms().catch(() => [] as Program[]),
       ]);
       setBookings(bookingRes.items);
       setAvailability(bookingRes.availability);
       setBackendConnected(bookingRes.backendConnected);
-      setImportantEvents(eventsRes.items);
+      setPrograms(programList);
     } catch (e) {
       setNotice({
         type: 'err',
@@ -181,28 +205,47 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
       ? findClientSideSlotConflicts(otherForm, bookings)
       : [];
 
-  const handleSelectSaturdayDate = (dateKey: string) => {
-    setSatForm((prev) => ({
-      ...prev,
-      bookingType: 'SATURDAY_MANDIR',
-      venueType: 'MANDIR',
-      preferredDate: dateKey,
-      address: MANDIR_FIXED_ADDRESS,
-    }));
-    setSatFormOpen(true);
-    setSatError('');
+  const handleSwitchBookingMode = (nextMode: PathBookingType) => {
+    setBookingMode(nextMode);
+    if (nextMode === 'SATURDAY_MANDIR') {
+      setOtherFormOpen(false);
+      setOtherError('');
+    } else {
+      setSatFormOpen(false);
+      setSatError('');
+    }
     setNotice(null);
   };
 
-  const handleSelectOtherDayDate = (dateKey: string) => {
-    setOtherForm((prev) => ({
-      ...prev,
-      bookingType: 'OTHER_DAY',
-      preferredDate: dateKey,
-    }));
-    setOtherFormOpen(true);
-    setOtherError('');
+  const handleSelectCalendarDate = (dateKey: string) => {
+    if (bookingMode === 'SATURDAY_MANDIR') {
+      setSatForm((prev) => ({
+        ...prev,
+        bookingType: 'SATURDAY_MANDIR',
+        venueType: 'MANDIR',
+        preferredDate: dateKey,
+        address: MANDIR_FIXED_ADDRESS,
+      }));
+      setSatFormOpen(true);
+      setOtherFormOpen(false);
+      setSatError('');
+    } else {
+      setOtherForm((prev) => ({
+        ...prev,
+        bookingType: 'OTHER_DAY',
+        preferredDate: dateKey,
+      }));
+      setOtherFormOpen(true);
+      setSatFormOpen(false);
+      setOtherError('');
+    }
     setNotice(null);
+    window.setTimeout(() => {
+      document.getElementById('path-booking-form')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+      });
+    }, 60);
   };
 
   const handleSubmitSaturday = async (e: React.FormEvent) => {
@@ -312,20 +355,20 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
     <section
       id="path-booking"
       aria-labelledby="path-booking-heading"
-      className="space-y-5 rounded-2xl border-2 border-[#D7AD52] bg-gradient-to-b from-[#FFFDF7] to-[#FFF6E5] p-4 shadow-sm sm:p-5"
+      className="space-y-5 rounded-xl border border-[#D8C39A] bg-[#FBF8F1] p-4 sm:p-6"
     >
       {/* Single Main Tab Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-300/70 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5D6BA] pb-3.5">
         <div>
           <h3
             id="path-booking-heading"
-            className="section-title flex items-center gap-2 text-[#7A231D]"
+            className="font-serif flex items-center gap-2 text-lg font-semibold text-[#2E1D12] sm:text-xl"
           >
-            <CalendarClock className="h-5 w-5 shrink-0 text-[#C85A17]" aria-hidden="true" />
-            <span>पाठ बुकिंग (Path Booking)</span>
+            <CalendarClock className="h-5 w-5 shrink-0 text-[#B85014]" aria-hidden="true" />
+            <span>पाठ बुकिंग</span>
           </h3>
-          <p className="mt-0.5 meta-text text-[#6B4E3B]">
-            कृपया खालील दोन पर्यायांपैकी योग्य पर्याय निवडा आणि उपलब्ध तारीख तपासा. प्रलंबित विनंत्या तारीख ब्लॉक करत नाहीत — फक्त मंजूर बुकिंग स्लॉट राखीव ठेवतात.
+          <p className="mt-1 text-xs leading-relaxed text-[#5E4431] sm:text-[13px]">
+            खालील दोन पर्यायांपैकी एक निवडा आणि एकाच मराठी दिनदर्शिकेतून उपलब्ध तारीख तपासा. प्रलंबित विनंत्या तारीख ब्लॉक करत नाहीत — फक्त मंजूर बुकिंग लाल रंगात दिसतात.
           </p>
         </div>
       </div>
@@ -398,488 +441,493 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
         </div>
       )}
 
-      {/* EXACTLY TWO SEPARATE BOOKING OPTIONS */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* OPTION 1: शनिवारचा पाठ – मंदिरात */}
+      {/* TWO SEPARATE BOOKING OPTIONS SHARING ONE MARATHI CALENDAR */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2" role="group" aria-label="पाठ बुकिंग प्रकार निवडा">
+        {/* OPTION A: शनिवारचा पाठ – मंदिरात */}
         <article
-          className={`flex flex-col justify-between gap-4 rounded-xl border-2 bg-white p-4 shadow-sm transition ${
-            satCalendarOpen ? 'border-emerald-600 ring-2 ring-emerald-200' : 'border-emerald-300'
+          className={`flex flex-col justify-between gap-3.5 rounded-xl border bg-[#FFFDF9] p-4 transition-colors ${
+            bookingMode === 'SATURDAY_MANDIR'
+              ? 'border-[#B85014] ring-1 ring-[#B85014]'
+              : 'border-[#D8C39A] hover:border-[#C7A667]'
           }`}
         >
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800">
-                  <Building2 className="h-5 w-5" aria-hidden="true" />
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                    bookingMode === 'SATURDAY_MANDIR'
+                      ? 'bg-[#F5E6D3] text-[#B85014]'
+                      : 'bg-[#F4EDE0] text-[#6D1F1B]'
+                  }`}
+                >
+                  <Building2 className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <h4 className="text-base font-bold text-emerald-950">शनिवारचा पाठ – मंदिरात</h4>
-                  <p className="text-xs text-emerald-800">केवळ शनिवारसाठी · ठिकाण निश्चित: मंदिर</p>
+                  <h4 className="text-sm font-semibold text-[#2E1D12] sm:text-[15px]">
+                    शनिवारचा पाठ – मंदिरात
+                  </h4>
+                  <p className="text-[11.5px] text-[#6B4F39]">
+                    फक्त शनिवारसाठी · ठिकाण निश्चित: मंदिर
+                  </p>
                 </div>
               </div>
-              <span className="shrink-0 whitespace-nowrap rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+              <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[#866A52]">
                 पर्याय १
               </span>
             </div>
-            <p className="text-xs leading-relaxed text-[#6B4E3B]">
-              श्री सुंदरकांड मंडळ मंदिरात दर शनिवारी होणाऱ्या साप्ताहिक सुंदरकांड पाठासाठी उपलब्ध शनिवार निवडा आणि बुकिंग विनंती सादर करा.
+            <p className="text-xs leading-relaxed text-[#5E4431]">
+              श्री सुंदरकांड मंडळ मंदिरात दर शनिवारी होणाऱ्या साप्ताहिक पाठासाठी उपलब्ध शनिवार निवडा आणि बुकिंग विनंती सादर करा.
             </p>
           </div>
 
           <button
             type="button"
-            onClick={() => {
-              const next = !satCalendarOpen;
-              setSatCalendarOpen(next);
-              if (next) {
-                setOtherCalendarOpen(false);
-                setOtherFormOpen(false);
-              } else {
-                setSatFormOpen(false);
-              }
-              setSatError('');
-            }}
-            aria-expanded={satCalendarOpen}
-            className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800"
+            onClick={() => handleSwitchBookingMode('SATURDAY_MANDIR')}
+            aria-pressed={bookingMode === 'SATURDAY_MANDIR'}
+            className={`inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap transition-colors sm:text-sm ${
+              bookingMode === 'SATURDAY_MANDIR'
+                ? 'bg-[#6D1F1B] text-[#FFF9EE]'
+                : 'border border-[#D8C39A] bg-[#FBF8F1] text-[#6D1F1B] hover:bg-[#F3EBDC]'
+            }`}
           >
             <CalendarCheck2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{satCalendarOpen ? 'शनिवार कॅलेंडर बंद करा' : 'पाठाची उपलब्धता तपासा'}</span>
+            <span>
+              {bookingMode === 'SATURDAY_MANDIR'
+                ? 'सक्रिय: शनिवारचा पाठ निवडा'
+                : 'शनिवारचा पाठ निवडा'}
+            </span>
           </button>
         </article>
 
-        {/* OPTION 2: इतर दिवशी पाठ – घरी किंवा इतर ठिकाणी */}
+        {/* OPTION B: इतर दिवशी पाठ – घरी किंवा इतर ठिकाणी */}
         <article
-          className={`flex flex-col justify-between gap-4 rounded-xl border-2 bg-white p-4 shadow-sm transition ${
-            otherCalendarOpen ? 'border-[#C85A17] ring-2 ring-amber-200' : 'border-[#D7AD52]'
+          className={`flex flex-col justify-between gap-3.5 rounded-xl border bg-[#FFFDF9] p-4 transition-colors ${
+            bookingMode === 'OTHER_DAY'
+              ? 'border-[#B85014] ring-1 ring-[#B85014]'
+              : 'border-[#D8C39A] hover:border-[#C7A667]'
           }`}
         >
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-[#C85A17]">
-                  <Home className="h-5 w-5" aria-hidden="true" />
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                    bookingMode === 'OTHER_DAY'
+                      ? 'bg-[#F5E6D3] text-[#B85014]'
+                      : 'bg-[#F4EDE0] text-[#6D1F1B]'
+                  }`}
+                >
+                  <Home className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <h4 className="text-base font-bold text-[#7A231D]">
+                  <h4 className="text-sm font-semibold text-[#2E1D12] sm:text-[15px]">
                     इतर दिवशी पाठ – घरी किंवा इतर ठिकाणी
                   </h4>
-                  <p className="text-xs text-[#8B6239]">रविवार ते शुक्रवार · शनिवार बंद</p>
+                  <p className="text-[11.5px] text-[#6B4F39]">
+                    रविवार ते शुक्रवार · शनिवार बंद
+                  </p>
                 </div>
               </div>
-              <span className="shrink-0 whitespace-nowrap rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-[#70430D]">
+              <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[#866A52]">
                 पर्याय २
               </span>
             </div>
-            <p className="text-xs leading-relaxed text-[#6B4E3B]">
+            <p className="text-xs leading-relaxed text-[#5E4431]">
               शनिवार सोडून इतर कोणत्याही दिवशी आपल्या घरी किंवा इतर ठिकाणी सुंदरकांड पाठाचे आयोजन करण्यासाठी तारीख निवडा.
             </p>
           </div>
 
           <button
             type="button"
-            onClick={() => {
-              const next = !otherCalendarOpen;
-              setOtherCalendarOpen(next);
-              if (next) {
-                setSatCalendarOpen(false);
-                setSatFormOpen(false);
-              } else {
-                setOtherFormOpen(false);
-              }
-              setOtherError('');
-            }}
-            aria-expanded={otherCalendarOpen}
-            className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-[#C85A17] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#A6480E]"
+            onClick={() => handleSwitchBookingMode('OTHER_DAY')}
+            aria-pressed={bookingMode === 'OTHER_DAY'}
+            className={`inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap transition-colors sm:text-sm ${
+              bookingMode === 'OTHER_DAY'
+                ? 'bg-[#B85014] text-[#FFFDF9]'
+                : 'border border-[#D8C39A] bg-[#FBF8F1] text-[#6D1F1B] hover:bg-[#F3EBDC]'
+            }`}
           >
             <CalendarCheck2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{otherCalendarOpen ? 'इतर दिवस कॅलेंडर बंद करा' : 'तारीख उपलब्धता तपासा'}</span>
+            <span>
+              {bookingMode === 'OTHER_DAY'
+                ? 'सक्रिय: इतर दिवस पाठ निवडा'
+                : 'इतर दिवस पाठ निवडा'}
+            </span>
           </button>
         </article>
       </div>
 
-      {/* FULL-WIDTH EXPANDED CALENDAR & FORM — OPTION 1: SATURDAY MANDIR */}
-      {satCalendarOpen && (
-        <div className="space-y-4 rounded-xl border-2 border-emerald-400 bg-white p-3.5 shadow-sm sm:p-4">
-          <DevotionalBookingCalendar
-            mode="SATURDAY_MANDIR"
-            todayKey={todayKey}
-            selectedDate={satForm.preferredDate}
-            bookings={bookings}
-            availability={availability}
-            importantEvents={importantEvents}
-            onSelectAvailableDate={handleSelectSaturdayDate}
-          />
+      {/* ONE SHARED MARATHI DEVOTIONAL CALENDAR */}
+      <DevotionalBookingCalendar
+        mode={bookingMode}
+        todayKey={todayKey}
+        selectedDate={
+          bookingMode === 'SATURDAY_MANDIR' ? satForm.preferredDate : otherForm.preferredDate
+        }
+        bookings={bookings}
+        availability={availability}
+        programs={programs}
+        onSelectAvailableDate={handleSelectCalendarDate}
+      />
 
-          {satFormOpen && satForm.preferredDate && (
-            <form
-              noValidate
-              onSubmit={(e) => void handleSubmitSaturday(e)}
-              className="space-y-3 rounded-xl border-2 border-emerald-400 bg-emerald-50/40 p-3.5 sm:p-4"
+      {/* SEPARATE FORM 1: SATURDAY MANDIR BOOKING REQUEST */}
+      {bookingMode === 'SATURDAY_MANDIR' && satFormOpen && satForm.preferredDate && (
+        <form
+          id="path-booking-form"
+          noValidate
+          onSubmit={(e) => void handleSubmitSaturday(e)}
+          className="space-y-3.5 rounded-xl border border-[#C7A667] bg-[#FFFDF9] p-4 sm:p-5"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-[#E5D6BA] pb-2.5">
+            <h5 className="font-serif text-base font-semibold text-[#2E1D12]">
+              शनिवार मंदिर पाठ बुकिंग अर्ज
+            </h5>
+            <button
+              type="button"
+              onClick={() => setSatFormOpen(false)}
+              aria-label="शनिवार अर्ज बंद करा"
+              className="rounded-lg border border-[#D8C39A] bg-[#FBF8F1] p-1.5 text-[#5E4431] hover:bg-[#F3EBDC]"
             >
-              <div className="flex items-center justify-between gap-2 border-b border-emerald-200 pb-2">
-                <h5 className="text-sm font-bold text-emerald-950">
-                  शनिवार मंदिर पाठ बुकिंग अर्ज
-                </h5>
-                <button
-                  type="button"
-                  onClick={() => setSatFormOpen(false)}
-                  aria-label="शनिवार अर्ज बंद करा"
-                  className="rounded border border-emerald-200 bg-white p-1 text-emerald-800"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
 
-              <div className="flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-900">
-                <MapPin className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                <span>ठिकाण (निश्चित / बदलता येत नाही): {MANDIR_FIXED_ADDRESS}</span>
-              </div>
+          <div className="flex items-center gap-2 rounded-lg border border-[#DFD0B2] bg-[#FBF8F1] px-3 py-2 text-xs font-medium text-[#5E4431]">
+            <MapPin className="h-4 w-4 shrink-0 text-[#B85014]" aria-hidden="true" />
+            <span>ठिकाण (निश्चित / बदलता येत नाही): {MANDIR_FIXED_ADDRESS}</span>
+          </div>
 
-              {satError && (
-                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
-                  {satError}
-                </p>
-              )}
-
-              {satConflicts.length > 0 && (
-                <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-                  <span>या वेळेत आधीच मंजूर बुकिंग आहे. कृपया वेगळी वेळ निवडा.</span>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <div>
-                  <label htmlFor="sat-applicant" className="mb-1 block text-xs font-semibold text-stone-700">
-                    अर्जदार / कुटुंबाचे नाव *
-                  </label>
-                  <input
-                    id="sat-applicant"
-                    type="text"
-                    required
-                    value={satForm.familyName}
-                    onChange={(e) => setSatForm({ ...satForm, familyName: e.target.value })}
-                    placeholder="उदा. श्री. पाटील कुटुंब"
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-emerald-700 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="sat-mobile" className="mb-1 block text-xs font-semibold text-stone-700">
-                    मोबाईल क्रमांक *
-                  </label>
-                  <input
-                    id="sat-mobile"
-                    type="tel"
-                    inputMode="numeric"
-                    required
-                    value={satForm.mobile}
-                    onChange={(e) => setSatForm({ ...satForm, mobile: e.target.value })}
-                    placeholder="9876543210"
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-emerald-700 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="sat-selected-date" className="mb-1 block text-xs font-semibold text-stone-700">
-                    निवडलेली शनिवारची तारीख
-                  </label>
-                  <input
-                    id="sat-selected-date"
-                    type="text"
-                    readOnly
-                    value={`${formatMarathiDisplayDate(satForm.preferredDate)} (${satForm.preferredDate})`}
-                    className="w-full cursor-not-allowed rounded-lg border border-emerald-200 bg-emerald-100/70 px-3 py-2 text-xs font-semibold text-emerald-950"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="sat-start-time" className="mb-1 block text-xs font-semibold text-stone-700">
-                    सुरुवात वेळ *
-                  </label>
-                  <input
-                    id="sat-start-time"
-                    type="time"
-                    required
-                    value={satForm.startTime}
-                    onChange={(e) => setSatForm({ ...satForm, startTime: e.target.value })}
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-emerald-700 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="sat-end-time" className="mb-1 block text-xs font-semibold text-stone-700">
-                    समाप्ती वेळ *
-                  </label>
-                  <input
-                    id="sat-end-time"
-                    type="time"
-                    required
-                    value={satForm.endTime}
-                    onChange={(e) => setSatForm({ ...satForm, endTime: e.target.value })}
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-emerald-700 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="sat-participants" className="mb-1 block text-xs font-semibold text-stone-700">
-                    सहभागींची संख्या *
-                  </label>
-                  <input
-                    id="sat-participants"
-                    type="number"
-                    min={1}
-                    max={2000}
-                    required
-                    value={satForm.participantsCount ?? 25}
-                    onChange={(e) =>
-                      setSatForm({ ...satForm, participantsCount: Number(e.target.value || 1) })
-                    }
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-emerald-700 focus:outline-none"
-                  />
-                </div>
-
-                <div className="sm:col-span-2 lg:col-span-3">
-                  <label htmlFor="sat-notes" className="mb-1 block text-xs font-semibold text-stone-700">
-                    अतिरिक्त माहिती (ऐच्छिक)
-                  </label>
-                  <textarea
-                    id="sat-notes"
-                    rows={2}
-                    value={satForm.notes ?? ''}
-                    onChange={(e) => setSatForm({ ...satForm, notes: e.target.value })}
-                    placeholder="महाप्रसाद, पूजा साहित्य किंवा इतर सूचना"
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-emerald-700 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSatFormOpen(false)}
-                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700"
-                >
-                  रद्द करा
-                </button>
-                <button
-                  type="submit"
-                  disabled={satSubmitting}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>{satSubmitting ? 'पाठवत आहे…' : 'शनिवार पाठ विनंती पाठवा'}</span>
-                </button>
-              </div>
-            </form>
+          {satError && (
+            <p role="alert" className="rounded-lg border border-[#CE7F78] bg-[#FBF0EE] px-3 py-2 text-xs text-[#7D2620]">
+              {satError}
+            </p>
           )}
-        </div>
+
+          {satConflicts.length > 0 && (
+            <div className="flex items-start gap-2 rounded-lg border border-[#D8C39A] bg-[#F6EFE2] px-3 py-2 text-xs text-[#5E4431]">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B85014]" />
+              <span>या वेळेत आधीच मंजूर बुकिंग आहे. कृपया वेगळी वेळ निवडा.</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <label htmlFor="sat-applicant" className="mb-1 block text-xs font-medium text-[#5E4431]">
+                अर्जदार / कुटुंबाचे नाव *
+              </label>
+              <input
+                id="sat-applicant"
+                type="text"
+                required
+                value={satForm.familyName}
+                onChange={(e) => setSatForm({ ...satForm, familyName: e.target.value })}
+                placeholder="उदा. श्री. पाटील कुटुंब"
+                className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="sat-mobile" className="mb-1 block text-xs font-medium text-[#5E4431]">
+                मोबाईल क्रमांक *
+              </label>
+              <input
+                id="sat-mobile"
+                type="tel"
+                inputMode="numeric"
+                required
+                value={satForm.mobile}
+                onChange={(e) => setSatForm({ ...satForm, mobile: e.target.value })}
+                placeholder="9876543210"
+                className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="sat-selected-date" className="mb-1 block text-xs font-medium text-[#5E4431]">
+                निवडलेली शनिवारची तारीख
+              </label>
+              <input
+                id="sat-selected-date"
+                type="text"
+                readOnly
+                value={`${formatMarathiDisplayDate(satForm.preferredDate)} (${satForm.preferredDate})`}
+                className="w-full cursor-not-allowed rounded-lg border border-[#D8C39A] bg-[#F5EBD6] px-3 py-2 text-xs font-semibold text-[#6D1F1B]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="sat-start-time" className="mb-1 block text-xs font-medium text-[#5E4431]">
+                सुरुवात वेळ *
+              </label>
+              <input
+                id="sat-start-time"
+                type="time"
+                required
+                value={satForm.startTime}
+                onChange={(e) => setSatForm({ ...satForm, startTime: e.target.value })}
+                className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="sat-end-time" className="mb-1 block text-xs font-medium text-[#5E4431]">
+                समाप्ती वेळ *
+              </label>
+              <input
+                id="sat-end-time"
+                type="time"
+                required
+                value={satForm.endTime}
+                onChange={(e) => setSatForm({ ...satForm, endTime: e.target.value })}
+                className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="sat-participants" className="mb-1 block text-xs font-medium text-[#5E4431]">
+                सहभागींची संख्या *
+              </label>
+              <input
+                id="sat-participants"
+                type="number"
+                min={1}
+                max={2000}
+                required
+                value={satForm.participantsCount ?? 25}
+                onChange={(e) =>
+                  setSatForm({ ...satForm, participantsCount: Number(e.target.value || 1) })
+                }
+                className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
+              />
+            </div>
+
+            <div className="sm:col-span-2 lg:col-span-3">
+              <label htmlFor="sat-notes" className="mb-1 block text-xs font-medium text-[#5E4431]">
+                अतिरिक्त माहिती (ऐच्छिक)
+              </label>
+              <textarea
+                id="sat-notes"
+                rows={2}
+                value={satForm.notes ?? ''}
+                onChange={(e) => setSatForm({ ...satForm, notes: e.target.value })}
+                placeholder="महाप्रसाद, पूजा साहित्य किंवा इतर सूचना"
+                className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setSatFormOpen(false)}
+              className="rounded-lg border border-[#D8C39A] bg-[#FBF8F1] px-3.5 py-2 text-xs font-medium text-[#5E4431] hover:bg-[#F3EBDC]"
+            >
+              रद्द करा
+            </button>
+            <button
+              type="submit"
+              disabled={satSubmitting}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#6D1F1B] px-4 py-2 text-xs font-semibold text-[#FFF9EE] hover:bg-[#561714] disabled:opacity-50"
+            >
+              <Send className="h-3.5 w-3.5" />
+              <span>{satSubmitting ? 'पाठवत आहे…' : 'शनिवार पाठ विनंती पाठवा'}</span>
+            </button>
+          </div>
+        </form>
       )}
 
-      {/* FULL-WIDTH EXPANDED CALENDAR & FORM — OPTION 2: OTHER DAY */}
-      {otherCalendarOpen && (
-        <div className="space-y-4 rounded-xl border-2 border-[#C85A17]/70 bg-white p-3.5 shadow-sm sm:p-4">
-          <DevotionalBookingCalendar
-            mode="OTHER_DAY"
-            todayKey={todayKey}
-            selectedDate={otherForm.preferredDate}
-            bookings={bookings}
-            availability={availability}
-            importantEvents={importantEvents}
-            onSelectAvailableDate={handleSelectOtherDayDate}
-          />
-
-          {otherFormOpen && otherForm.preferredDate && (
-            <form
-              noValidate
-              onSubmit={(e) => void handleSubmitOtherDay(e)}
-              className="space-y-3 rounded-xl border-2 border-[#C85A17]/60 bg-amber-50/40 p-3.5 sm:p-4"
+      {/* SEPARATE FORM 2: OTHER-DAY (HOME / OTHER LOCATION) BOOKING REQUEST */}
+      {bookingMode === 'OTHER_DAY' && otherFormOpen && otherForm.preferredDate && (
+        <form
+          id="path-booking-form"
+          noValidate
+          onSubmit={(e) => void handleSubmitOtherDay(e)}
+          className="space-y-3.5 rounded-xl border border-[#C7A667] bg-[#FFFDF9] p-4 sm:p-5"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-[#E5D6BA] pb-2.5">
+            <h5 className="font-serif text-base font-semibold text-[#2E1D12]">
+              इतर दिवशी पाठ बुकिंग अर्ज (शनिवार सोडून)
+            </h5>
+            <button
+              type="button"
+              onClick={() => setOtherFormOpen(false)}
+              aria-label="इतर दिवस अर्ज बंद करा"
+              className="rounded-lg border border-[#D8C39A] bg-[#FBF8F1] p-1.5 text-[#5E4431] hover:bg-[#F3EBDC]"
             >
-              <div className="flex items-center justify-between gap-2 border-b border-amber-200 pb-2">
-                <h5 className="text-sm font-bold text-[#7A231D]">
-                  इतर दिवशी पाठ बुकिंग अर्ज (शनिवार सोडून)
-                </h5>
-                <button
-                  type="button"
-                  onClick={() => setOtherFormOpen(false)}
-                  aria-label="इतर दिवस अर्ज बंद करा"
-                  className="rounded border border-amber-200 bg-white p-1 text-[#7A231D]"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
 
-              {otherError && (
-                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
-                  {otherError}
-                </p>
-              )}
-
-              {otherConflicts.length > 0 && (
-                <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-                  <span>या वेळेत आधीच मंजूर बुकिंग आहे. कृपया वेगळी वेळ निवडा.</span>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <div>
-                  <label htmlFor="other-applicant" className="mb-1 block text-xs font-semibold text-stone-700">
-                    अर्जदार / कुटुंबाचे नाव *
-                  </label>
-                  <input
-                    id="other-applicant"
-                    type="text"
-                    required
-                    value={otherForm.familyName}
-                    onChange={(e) => setOtherForm({ ...otherForm, familyName: e.target.value })}
-                    placeholder="उदा. श्री. देशमुख कुटुंब"
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-[#C85A17] focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="other-mobile" className="mb-1 block text-xs font-semibold text-stone-700">
-                    मोबाईल क्रमांक *
-                  </label>
-                  <input
-                    id="other-mobile"
-                    type="tel"
-                    inputMode="numeric"
-                    required
-                    value={otherForm.mobile}
-                    onChange={(e) => setOtherForm({ ...otherForm, mobile: e.target.value })}
-                    placeholder="9876543210"
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-[#C85A17] focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="other-selected-date" className="mb-1 block text-xs font-semibold text-stone-700">
-                    निवडलेली तारीख
-                  </label>
-                  <input
-                    id="other-selected-date"
-                    type="text"
-                    readOnly
-                    value={`${formatMarathiDisplayDate(otherForm.preferredDate)} (${otherForm.preferredDate})`}
-                    className="w-full cursor-not-allowed rounded-lg border border-amber-300 bg-amber-100/70 px-3 py-2 text-xs font-semibold text-[#7A231D]"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="other-venue-type" className="mb-1 block text-xs font-semibold text-stone-700">
-                    ठिकाण प्रकार *
-                  </label>
-                  <select
-                    id="other-venue-type"
-                    value={otherForm.venueType ?? 'HOME'}
-                    onChange={(e) =>
-                      setOtherForm({ ...otherForm, venueType: e.target.value as PathVenueType })
-                    }
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-[#C85A17] focus:outline-none"
-                  >
-                    <option value="HOME">घरी (Home)</option>
-                    <option value="OTHER_LOCATION">इतर ठिकाण (Other Location)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="other-start-time" className="mb-1 block text-xs font-semibold text-stone-700">
-                    सुरुवात वेळ *
-                  </label>
-                  <input
-                    id="other-start-time"
-                    type="time"
-                    required
-                    value={otherForm.startTime}
-                    onChange={(e) => setOtherForm({ ...otherForm, startTime: e.target.value })}
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-[#C85A17] focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="other-end-time" className="mb-1 block text-xs font-semibold text-stone-700">
-                    समाप्ती वेळ *
-                  </label>
-                  <input
-                    id="other-end-time"
-                    type="time"
-                    required
-                    value={otherForm.endTime}
-                    onChange={(e) => setOtherForm({ ...otherForm, endTime: e.target.value })}
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-[#C85A17] focus:outline-none"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label htmlFor="other-address" className="mb-1 block text-xs font-semibold text-stone-700">
-                    संपूर्ण पत्ता *
-                  </label>
-                  <input
-                    id="other-address"
-                    type="text"
-                    required
-                    value={otherForm.address}
-                    onChange={(e) => setOtherForm({ ...otherForm, address: e.target.value })}
-                    placeholder="घर क्रमांक, कॉलनी, ऊर्जानगर, चंद्रपूर"
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-[#C85A17] focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="other-participants" className="mb-1 block text-xs font-semibold text-stone-700">
-                    सहभागींची संख्या *
-                  </label>
-                  <input
-                    id="other-participants"
-                    type="number"
-                    min={1}
-                    max={2000}
-                    required
-                    value={otherForm.participantsCount ?? 25}
-                    onChange={(e) =>
-                      setOtherForm({ ...otherForm, participantsCount: Number(e.target.value || 1) })
-                    }
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-[#C85A17] focus:outline-none"
-                  />
-                </div>
-
-                <div className="sm:col-span-2 lg:col-span-3">
-                  <label htmlFor="other-notes" className="mb-1 block text-xs font-semibold text-stone-700">
-                    अतिरिक्त माहिती (ऐच्छिक)
-                  </label>
-                  <input
-                    id="other-notes"
-                    type="text"
-                    value={otherForm.notes ?? ''}
-                    onChange={(e) => setOtherForm({ ...otherForm, notes: e.target.value })}
-                    placeholder="विशेष सूचना किंवा व्यवस्था"
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-[#C85A17] focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setOtherFormOpen(false)}
-                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700"
-                >
-                  रद्द करा
-                </button>
-                <button
-                  type="submit"
-                  disabled={otherSubmitting}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#C85A17] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A6480E] disabled:opacity-50"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>{otherSubmitting ? 'पाठवत आहे…' : 'इतर दिवस पाठ विनंती पाठवा'}</span>
-                </button>
-              </div>
-            </form>
+          {otherError && (
+            <p role="alert" className="rounded-lg border border-[#CE7F78] bg-[#FBF0EE] px-3 py-2 text-xs text-[#7D2620]">
+              {otherError}
+            </p>
           )}
-        </div>
+
+          {otherConflicts.length > 0 && (
+            <div className="flex items-start gap-2 rounded-lg border border-[#D8C39A] bg-[#F6EFE2] px-3 py-2 text-xs text-[#5E4431]">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B85014]" />
+              <span>या वेळेत आधीच मंजूर बुकिंग आहे. कृपया वेगळी वेळ निवडा.</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <label htmlFor="other-applicant" className="mb-1 block text-xs font-medium text-[#5E4431]">
+                अर्जदार / कुटुंबाचे नाव *
+              </label>
+              <input
+                id="other-applicant"
+                type="text"
+                required
+                value={otherForm.familyName}
+                onChange={(e) => setOtherForm({ ...otherForm, familyName: e.target.value })}
+                placeholder="उदा. श्री. देशमुख कुटुंब"
+                className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="other-mobile" className="mb-1 block text-xs font-medium text-[#5E4431]">
+                मोबाईल क्रमांक *
+              </label>
+              <input
+                id="other-mobile"
+                type="tel"
+                inputMode="numeric"
+                required
+                value={otherForm.mobile}
+                onChange={(e) => setOtherForm({ ...otherForm, mobile: e.target.value })}
+                placeholder="9876543210"
+                className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="other-selected-date" className="mb-1 block text-xs font-medium text-[#5E4431]">
+                निवडलेली तारीख
+              </label>
+              <input
+                id="other-selected-date"
+                type="text"
+                readOnly
+                value={`${formatMarathiDisplayDate(otherForm.preferredDate)} (${otherForm.preferredDate})`}
+                className="w-full cursor-not-allowed rounded-lg border border-[#D8C39A] bg-[#F5EBD6] px-3 py-2 text-xs font-semibold text-[#6D1F1B]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="other-venue-type" className="mb-1 block text-xs font-medium text-[#5E4431]">
+                ठिकाण प्रकार *
+              </label>
+              <select
+                id="other-venue-type"
+                value={otherForm.venueType ?? 'HOME'}
+                onChange={(e) =>
+                  setOtherForm({ ...otherForm, venueType: e.target.value as PathVenueType })
+                }
+                className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
+              >
+                <option value="HOME">घरी (Home)</option>
+                <option value="OTHER_LOCATION">इतर ठिकाण (Other Location)</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="other-start-time" className="mb-1 block text-xs font-medium text-[#5E4431]">
+                सुरुवात वेळ *
+              </label>
+              <input
+                id="other-start-time"
+                type="time"
+                required
+                value={otherForm.startTime}
+                onChange={(e) => setOtherForm({ ...otherForm, startTime: e.target.value })}
+                className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="other-end-time" className="mb-1 block text-xs font-medium text-[#5E4431]">
+                समाप्ती वेळ *
+              </label>
+              <input
+                id="other-end-time"
+                type="time"
+                required
+                value={otherForm.endTime}
+                onChange={(e) => setOtherForm({ ...otherForm, endTime: e.target.value })}
+                className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="other-address" className="mb-1 block text-xs font-medium text-[#5E4431]">
+                संपूर्ण पत्ता *
+              </label>
+              <input
+                id="other-address"
+                type="text"
+                required
+                value={otherForm.address}
+                onChange={(e) => setOtherForm({ ...otherForm, address: e.target.value })}
+                placeholder="घर क्रमांक, कॉलनी, ऊर्जानगर, चंद्रपूर"
+                className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="other-participants" className="mb-1 block text-xs font-medium text-[#5E4431]">
+                सहभागींची संख्या *
+              </label>
+              <input
+                id="other-participants"
+                type="number"
+                min={1}
+                max={2000}
+                required
+                value={otherForm.participantsCount ?? 25}
+                onChange={(e) =>
+                  setOtherForm({ ...otherForm, participantsCount: Number(e.target.value || 1) })
+                }
+                className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
+              />
+            </div>
+
+            <div className="sm:col-span-2 lg:col-span-3">
+              <label htmlFor="other-notes" className="mb-1 block text-xs font-medium text-[#5E4431]">
+                अतिरिक्त माहिती (ऐच्छिक)
+              </label>
+              <input
+                id="other-notes"
+                type="text"
+                value={otherForm.notes ?? ''}
+                onChange={(e) => setOtherForm({ ...otherForm, notes: e.target.value })}
+                placeholder="विशेष सूचना किंवा व्यवस्था"
+                className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setOtherFormOpen(false)}
+              className="rounded-lg border border-[#D8C39A] bg-[#FBF8F1] px-3.5 py-2 text-xs font-medium text-[#5E4431] hover:bg-[#F3EBDC]"
+            >
+              रद्द करा
+            </button>
+            <button
+              type="submit"
+              disabled={otherSubmitting}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#B85014] px-4 py-2 text-xs font-semibold text-[#FFFDF9] hover:bg-[#97400D] disabled:opacity-50"
+            >
+              <Send className="h-3.5 w-3.5" />
+              <span>{otherSubmitting ? 'पाठवत आहे…' : 'इतर दिवस पाठ विनंती पाठवा'}</span>
+            </button>
+          </div>
+        </form>
       )}
 
       {/* Bookings List (Manager & Own Requests) */}
