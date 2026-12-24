@@ -11,6 +11,7 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Income = lazy(() => import('./pages/Income'));
 const Expenses = lazy(() => import('./pages/Expenses'));
 const Programs = lazy(() => import('./pages/Programs'));
+const BhajanCollection = lazy(() => import('./pages/BhajanCollection'));
 const Members = lazy(() => import('./pages/Members'));
 const Reports = lazy(() => import('./pages/Reports'));
 const Backup = lazy(() => import('./pages/Backup'));
@@ -83,6 +84,7 @@ const ProtectedApp: React.FC = () => (
               <Route path="/income" element={<AdminRoute><Income /></AdminRoute>} />
               <Route path="/expenses" element={<AdminRoute><Expenses /></AdminRoute>} />
               <Route path="/programs" element={<ProgramRoute><Programs /></ProgramRoute>} />
+              <Route path="/bhajans" element={<ProgramRoute><BhajanCollection /></ProgramRoute>} />
               <Route path="/members" element={<AdminRoute><Members /></AdminRoute>} />
               <Route path="/reports" element={<AdminRoute><Reports /></AdminRoute>} />
               <Route path="/backup" element={<AdminRoute><Backup /></AdminRoute>} />
