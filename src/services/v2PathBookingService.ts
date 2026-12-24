@@ -67,17 +67,37 @@ export const v2PathBookingService = {
       p_to_date: toDate,
     });
     if (error) throw error;
-    return (data ?? []).map((row: {
-      service_date: string;
-      start_time: string;
-      end_time: string;
+    const safeRows = (data ?? []) as Array<{
+      service_date: string; start_time: string; end_time: string;
       availability: V2BookingAvailability;
-    }) => ({
-      serviceDate: String(row.service_date).slice(0, 10),
-      startTime: String(row.start_time).slice(0, 5),
-      endTime: String(row.end_time).slice(0, 5),
-      availability: row.availability,
-    }));
+    }>;
+    if (safeRows.length === 0) return [];
+    // Slot metadata is readable to approved users; this query does not access booking rows.
+    const { data: slotData, error: slotError } = await client
+      .from('path_booking_slots')
+      .select('id,service_date,start_time,end_time')
+      .eq('is_active', true)
+      .gte('service_date', fromDate)
+      .lte('service_date', toDate);
+    if (slotError) throw slotError;
+    const slotRows = (slotData ?? []) as Array<{
+      id: string; service_date: string; start_time: string; end_time: string;
+    }>;
+    return safeRows.flatMap((row) => {
+      const match = slotRows.find((slot) =>
+        String(slot.service_date).slice(0, 10) === String(row.service_date).slice(0, 10)
+        && String(slot.start_time).slice(0, 5) === String(row.start_time).slice(0, 5)
+        && String(slot.end_time).slice(0, 5) === String(row.end_time).slice(0, 5)
+      );
+      if (!match) return [];
+      return [{
+        id: match.id,
+        serviceDate: String(row.service_date).slice(0, 10),
+        startTime: String(row.start_time).slice(0, 5),
+        endTime: String(row.end_time).slice(0, 5),
+        availability: row.availability,
+      }];
+    });
   },
 
   async listRequests(): Promise<V2PathBookingRequest[]> {
