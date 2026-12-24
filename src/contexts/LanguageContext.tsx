@@ -1064,6 +1064,11 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
   }
 };
 
+const reverseDictionaries: Record<'hi' | 'en', Record<string, string>> = {
+  hi: Object.fromEntries(Object.entries(dictionaries.hi).map(([source, translated]) => [translated, source])),
+  en: Object.fromEntries(Object.entries(dictionaries.en).map(([source, translated]) => [translated, source])),
+};
+
 const LanguageContext = createContext<{language:AppLanguage; setLanguage:(language:AppLanguage)=>Promise<void>; t:(value:string)=>string}>({
   language:'mr', setLanguage:async()=>{}, t:(value)=>value
 });
@@ -1071,10 +1076,8 @@ const LanguageContext = createContext<{language:AppLanguage; setLanguage:(langua
 function translateText(value: string, language: AppLanguage): string {
   const trimmed = value.trim();
   let sourceKey = trimmed;
-  for (const dictionary of [dictionaries.hi, dictionaries.en]) {
-    const original = Object.entries(dictionary).find(([, translated]) => translated === trimmed)?.[0];
-    if (original) { sourceKey = original; break; }
-  }
+  const originalKey = reverseDictionaries.hi[trimmed] || reverseDictionaries.en[trimmed];
+  if (originalKey) sourceKey = originalKey;
   const translated = dictionaries[language][sourceKey];
   if (!translated) return value.replace(trimmed, sourceKey);
   return value.replace(trimmed, translated);
