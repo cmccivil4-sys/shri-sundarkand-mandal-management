@@ -10,6 +10,8 @@
 
 ## Role authorization baseline
 
+- `get_current_mandal_context()` returns the active Mandal and normalized role for Admin, Co-Admin, Member, and approved User; frontend services should use this RPC rather than assuming every approved User has a `mandal_members` row.
+
 - Admin and Co-Admin are manager roles for programs, Path Booking, Bhajan Library, Reader content, Music playlists, release metadata, and their existing permitted management features.
 - Member and approved User are readers for published Programs, Path Booking availability, published Bhajans, approved Reader sections, published Music playlists, published release metadata, and their own in-app notifications/bookmarks.
 - Member/User do not gain SELECT access to financial transactions, monthly reports, or the member directory.
@@ -79,7 +81,7 @@
 
 ## Staging verification performed
 
-- All eight Version 2.0 migrations applied successfully to Staging.
+- All nine Version 2.0 migrations applied successfully to Staging.
 - Program reader smoke tests: Member and approved User each saw a test Program row while seeing zero test transaction rows.
 - Library/Reader/Music/release smoke test: approved User saw only published/approved content; directory and financial rows remained hidden.
 - Path Booking conflict test: first overlapping request approved, second remained Pending after the expected conflict was caught; status notification was created.
