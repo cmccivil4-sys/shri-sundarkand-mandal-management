@@ -62,7 +62,7 @@ const Backup: React.FC = () => {
     {isAdmin && <section className="rounded-xl border bg-white p-6 space-y-3"><h3 className="font-semibold flex items-center gap-2"><History className="h-5 w-5"/>Verified Backup History</h3>
       {history.length===0?<p className="text-sm text-gray-500">{loading?'लोड होत आहे…':'अजून कोणताही verified cloud backup उपलब्ध नाही.'}</p>:history.map(item=><div key={item.id} className="border-t py-3 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 flex-1"><div className="font-medium break-all">{item.file_name}</div><div className="text-gray-500">{new Date(item.created_at).toLocaleString()} · {(item.file_size_bytes/1024).toFixed(1)} KB</div></div>
+          <div className="min-w-0 flex-1"><div className="font-medium break-all">{item.file_name}</div><div className="text-gray-500">{new Date(item.created_at).toLocaleString(document.documentElement.lang === 'hi' ? 'hi-IN' : document.documentElement.lang === 'en' ? 'en-IN' : 'mr-IN')} · {(item.file_size_bytes/1024).toFixed(1)} KB</div></div>
           <button type="button" disabled={busy || !!downloadingId} onClick={()=>void downloadHistoryItem(item)} className="inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm disabled:opacity-50">
             {downloadingId===item.id?<RefreshCw className="h-4 w-4 animate-spin"/>:<Download className="h-4 w-4"/>}
             {downloadingId===item.id?'पडताळणी व डाउनलोड…':'हा Backup डाउनलोड करा'}
