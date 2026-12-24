@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Modal } from '../components/common/Modal';
 import { listCloudPrograms, createCloudProgram, updateCloudProgram, deleteCloudProgram } from '../services/cloudProgramService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
+import PathBookingPanel from '../components/programs/PathBookingPanel';
 
 interface Program {
   id: string;
@@ -73,6 +74,7 @@ const Programs: React.FC = () => {
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-semibold text-gray-800">कार्यक्रम व उत्सव</h2>
+      <PathBookingPanel />
       {loading && <p className="text-sm text-gray-500">कार्यक्रम लोड होत आहेत…</p>}
       {canManagePrograms && <button onClick={openAddModal} className="px-4 py-2 bg-forest text-white rounded hover:bg-forest-600">
         नवीन कार्यक्रम जोडा
