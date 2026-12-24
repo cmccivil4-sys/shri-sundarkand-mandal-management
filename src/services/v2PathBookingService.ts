@@ -124,6 +124,7 @@ export const v2PathBookingService = {
     const { data: slotData, error: slotError } = await client
       .from('path_booking_slots')
       .select('id,service_date,start_time,end_time')
+      .eq('mandal_id', mandalId)
       .in('id', slotIds);
     if (slotError) throw slotError;
 
@@ -193,6 +194,7 @@ export const v2PathBookingService = {
   }): Promise<string> {
     const client = db();
     await getActiveMandalContext();
+    if (!input.slotId) throw new Error('कृपया उपलब्ध वेळ निवडा.');
     const { data, error } = await client.rpc('create_path_booking', {
       p_slot_id: input.slotId,
       p_family_name: input.familyName.trim(),
