@@ -1388,6 +1388,9 @@ function translateText(value: string, language: AppLanguage): string {
         [/^"(.+)" कार्यक्रम यशस्वीरीत्या हटवला\.$/, m => `"${m[1]}" कार्यक्रम सफलतापूर्वक हटाया गया।`],
         [/^PDF तयार झाला: (.+)$/, m => `PDF तैयार हुआ: ${m[1]}`],
         [/^(.+) — स्वतंत्र हिशोब$/, m => `${m[1]} — अलग लेखा`],
+        [/^“(.+)” प्लेलिस्टमध्ये जोडले गेले\.$/, m => `“${m[1]}” 已添加到播放列表。`.replace('已添加到播放列表。', 'प्लेलिस्ट में जोड़ दिया गया।')],
+        [/^“(.+)” प्लेलिस्टमधून हटवायचा आहे का\?$/, m => `क्या “${m[1]}” को प्लेलिस्ट से हटाना है?`],
+        [/^“(.+)” प्लेलिस्टमधून हटवला\.$/, m => `“${m[1]}” को प्लेलिस्ट से हटा दिया गया।`],
       ]
     : [
         [/^"(.+)" कार्यक्रम यशस्वीरीत्या अद्यतनित केला\.$/, m => `"${m[1]}" program updated successfully.`],
@@ -1397,6 +1400,9 @@ function translateText(value: string, language: AppLanguage): string {
         [/^"(.+)" कार्यक्रम यशस्वीरीत्या हटवला\.$/, m => `"${m[1]}" program deleted successfully.`],
         [/^PDF तयार झाला: (.+)$/, m => `PDF created: ${m[1]}`],
         [/^(.+) — स्वतंत्र हिशोब$/, m => `${m[1]} — separate account`],
+        [/^“(.+)” प्लेलिस्टमध्ये जोडले गेले\.$/, m => `“${m[1]}” was added to the playlist.`],
+        [/^“(.+)” प्लेलिस्टमधून हटवायचा आहे का\?$/, m => `Remove “${m[1]}” from the playlist?`],
+        [/^“(.+)” प्लेलिस्टमधून हटवला\.$/, m => `“${m[1]}” was removed from the playlist.`],
       ];
   for (const [pattern, render] of dynamicPatterns) {
     const match = trimmed.match(pattern);
