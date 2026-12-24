@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { setPersistedRecoveryFlag, validateNewPasswordPair } from '../utils/passwordRecovery';
+import { MandalLogo } from '../components/common/BrandAssets';
 
 const UpdatePassword: React.FC = () => {
   const navigate = useNavigate();
@@ -48,9 +49,10 @@ const UpdatePassword: React.FC = () => {
     navigate('/', { replace: true });
   };
 
-  return <div className="min-h-screen bg-gray-50 grid place-items-center p-4">
-    <form onSubmit={save} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-sm border border-gray-200 space-y-4">
-      <h1 className="text-xl font-bold">नवीन पासवर्ड सेट करा</h1>
+  return <div className="min-h-screen bg-cream grid place-items-center p-4">
+    <form onSubmit={save} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-sm border border-gold space-y-4">
+      <div className="flex justify-center"><MandalLogo size="xl" /></div>
+      <h1 className="text-xl font-bold text-maroon text-center">नवीन पासवर्ड सेट करा</h1>
       <p className="text-sm text-gray-600">{message}</p>
       {ready && <><label className="block text-sm">नवीन पासवर्ड<input required minLength={8} type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-lg border p-3"/></label>
       <label className="block text-sm">पासवर्ड पुन्हा टाका<input required minLength={8} type="password" autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} className="mt-1 w-full rounded-lg border p-3"/></label>
