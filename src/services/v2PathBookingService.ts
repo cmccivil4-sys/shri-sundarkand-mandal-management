@@ -130,6 +130,37 @@ export const v2PathBookingService = {
     });
   },
 
+  async createSlot(input: { serviceDate: string; startTime: string; endTime: string }): Promise<void> {
+    const client = db();
+    const { mandalId, role } = await getActiveMandalContext();
+    if (!isManager(role)) throw new Error('Only Admin or Co-Admin can create slots.');
+    if (new Date(input.serviceDate + 'T12:00:00').getDay() !== 6) {
+      throw new Error('पाठ बुकिंगसाठी फक्त शनिवारची तारीख निवडा.');
+    }
+    if (!input.startTime || !input.endTime || input.endTime <= input.startTime) {
+      throw new Error('योग्य सुरुवातीची आणि समाप्तीची वेळ निवडा.');
+    }
+    const { data: userData, error: userError } = await client.auth.getUser();
+    if (userError || !userData.user) throw new Error('Please sign in.');
+    const { error } = await client.from('path_booking_slots').insert({
+      mandal_id: mandalId,
+      service_date: input.serviceDate,
+      start_time: input.startTime,
+      end_time: input.endTime,
+      created_by: userData.user.id,
+      is_active: true,
+    });
+    if (error) throw error;
+  },
+
+  async deleteSlot(slotId: string): Promise<void> {
+    const client = db();
+    const { role } = await getActiveMandalContext();
+    if (!isManager(role)) throw new Error('Only Admin or Co-Admin can remove slots.');
+    const { error } = await client.from('path_booking_slots').delete().eq('id', slotId);
+    if (error) throw error;
+  },
+
   async createRequest(input: {
     slotId: string;
     familyName: string;
