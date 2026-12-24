@@ -15,13 +15,15 @@ export function formatMonthName(monthKey: string): string {
 const money=(n:number,symbol='₹')=>`${symbol}${n.toLocaleString(appLocale(),{maximumFractionDigits:2})}`;
 const months=Array.from({length:12},(_,index)=>new Date(2026,index,1).toLocaleDateString(appLocale(),{month:'long'}));
 const title=(key:string)=>{const [y,m]=key.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString(appLocale(),{month:'long',year:'numeric'});};
+// Export labels intentionally retain the original Marathi output, independent of the on-screen language.
+const exportTitle=(key:string)=>{const [y,m]=key.split('-').map(Number);return `${monthNamesMarathi[m-1] || ''} ${y}`.trim();};
 
 function exportMonth(key:string,rows:CloudTransaction[],summary:ReturnType<typeof buildCloudMonthSummary>,snapshot:CloudFinancialSnapshot){
   const wb=XLSX.utils.book_new();
   const settings=snapshot.settings;
   const summaryRows:any[][]=[
     ['मंडळाचे नाव',settings.mandalName],['नोंदणी क्रमांक',settings.registrationNumber||''],['पत्ता',settings.address||''],
-    ['महिना',title(key)],['अहवाल निर्मिती',new Date().toLocaleDateString(appLocale())],[],
+    ['महिना',exportTitle(key)],['अहवाल निर्मिती',new Date().toLocaleDateString('mr-IN')],[],
     ['विभाग','एकूण जमा','एकूण खर्च','शिल्लक','प्रलंबित खर्च','नामंजूर खर्च','रद्द व्यवहार'],
     ['नियमित मंडळ',summary.regular.totalIncome,summary.regular.totalExpense,summary.regular.balance,summary.regular.pendingCount,summary.regular.rejectedCount,summary.regular.cancelledCount],
     ['कार्यक्रम',summary.program.totalIncome,summary.program.totalExpense,summary.program.balance,summary.program.pendingCount,summary.program.rejectedCount,summary.program.cancelledCount],
