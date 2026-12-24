@@ -26,7 +26,7 @@ function toIndianRecipient(phone: string) {
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
-  const cronToken = (req.headers.get("Authorization") ?? "").match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+  const cronToken = (req.headers.get("x-cron-secret") ?? "").trim();
   if (!cronToken) return json({ error: "Unauthorized scheduler request." }, 401);
 
   try {
