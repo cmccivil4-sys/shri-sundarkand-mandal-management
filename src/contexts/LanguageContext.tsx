@@ -42,8 +42,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     'Download':'डाउनलोड',
     'Language':'भाषा',
     'Select Language':'भाषा निवडा',
-    'App Language':'अॅपची भाषा'
-  
+    'App Language':'अॅपची भाषा',
     "Supabase configuration missing":"Supabase कॉन्फिगरेशन उपलब्ध नाही",
     "भजन":"भजन",
     "सुंदरकांड":"सुंदरकांड",
@@ -1149,8 +1148,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     'Backup history लोड झाली नाही.':'Unable to load backup history.',
     'Backup डाउनलोड करता आला नाही.':'Unable to download the backup.',
     'Cloud backup तयार करता आला नाही.':'Unable to create the cloud backup.',
-    'Cloud backup डाउनलोड किंवा पडताळता आला नाही.':'Unable to download or verify the cloud backup.'
-  
+    'Cloud backup डाउनलोड किंवा पडताळता आला नाही.':'Unable to download or verify the cloud backup.',
     "भजन":"Bhajan",
     "सुंदरकांड":"Sundarkand",
     "कीर्तन":"Kirtan",
