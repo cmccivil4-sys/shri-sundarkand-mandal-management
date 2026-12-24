@@ -73,7 +73,8 @@ CREATE TABLE IF NOT EXISTS public.sundarkand_reader_sections (
   updated_by uuid REFERENCES auth.users(id),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (mandal_id, section_key, language)
+  UNIQUE (mandal_id, section_key, language),
+  UNIQUE (mandal_id, id)
 );
 CREATE INDEX IF NOT EXISTS sundarkand_reader_sections_order_idx
 ON public.sundarkand_reader_sections (mandal_id, language, is_approved, sort_order);
@@ -97,11 +98,15 @@ WITH CHECK (public.is_current_user_account_manager(mandal_id));
 CREATE TABLE IF NOT EXISTS public.sundarkand_reader_bookmarks (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   mandal_id uuid NOT NULL REFERENCES public.mandals(id) ON DELETE CASCADE,
-  section_id uuid NOT NULL REFERENCES public.sundarkand_reader_sections(id) ON DELETE CASCADE,
+  section_id uuid NOT NULL,
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   position integer NOT NULL DEFAULT 0 CHECK (position >= 0),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (section_id, user_id)
+  UNIQUE (section_id, user_id),
+  CONSTRAINT sundarkand_bookmarks_mandal_section_fk
+    FOREIGN KEY (mandal_id, section_id)
+    REFERENCES public.sundarkand_reader_sections (mandal_id, id)
+    ON DELETE CASCADE
 );
 ALTER TABLE public.sundarkand_reader_bookmarks ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.sundarkand_reader_bookmarks FROM anon, authenticated;
@@ -204,7 +209,10 @@ WITH CHECK (
 ALTER TABLE public.mandal_directory_members
   ADD COLUMN IF NOT EXISTS date_of_birth date,
   ADD COLUMN IF NOT EXISTS birthday_sms_opt_in boolean NOT NULL DEFAULT false,
-  ADD COLUMN IF NOT EXISTS birthday_sms_opt_in_at timestamptz;
+  ADD COLUMN IF NOT EXISTS birthday_sms_opt_in_at timestamptz,
+  ADD COLUMN IF NOT EXISTS birthday_sms_consent_method text;
+CREATE UNIQUE INDEX IF NOT EXISTS mandal_directory_members_mandal_id_id_uidx
+ON public.mandal_directory_members (mandal_id, id);
 
 CREATE INDEX IF NOT EXISTS mandal_directory_members_birthday_idx
 ON public.mandal_directory_members (mandal_id, date_of_birth)
@@ -235,7 +243,7 @@ WITH CHECK (public.is_current_user_account_manager(mandal_id));
 CREATE TABLE IF NOT EXISTS public.birthday_notification_logs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   mandal_id uuid NOT NULL REFERENCES public.mandals(id) ON DELETE CASCADE,
-  directory_member_id uuid NOT NULL REFERENCES public.mandal_directory_members(id) ON DELETE CASCADE,
+  directory_member_id uuid NOT NULL,
   notification_date date NOT NULL,
   channel text NOT NULL CHECK (channel IN ('SMS', 'IN_APP')),
   status text NOT NULL CHECK (status IN ('QUEUED', 'SENT', 'DELIVERED', 'FAILED', 'SKIPPED')),
@@ -243,7 +251,11 @@ CREATE TABLE IF NOT EXISTS public.birthday_notification_logs (
   error_code text,
   created_at timestamptz NOT NULL DEFAULT now(),
   sent_at timestamptz,
-  UNIQUE (directory_member_id, notification_date, channel)
+  UNIQUE (directory_member_id, notification_date, channel),
+  CONSTRAINT birthday_logs_member_mandal_fk
+    FOREIGN KEY (mandal_id, directory_member_id)
+    REFERENCES public.mandal_directory_members (mandal_id, id)
+    ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS birthday_notification_logs_mandal_date_idx
 ON public.birthday_notification_logs (mandal_id, notification_date DESC);
@@ -256,3 +268,78 @@ DROP POLICY IF EXISTS birthday_notification_logs_manager_read ON public.birthday
 CREATE POLICY birthday_notification_logs_manager_read
 ON public.birthday_notification_logs FOR SELECT TO authenticated
 USING (public.is_current_user_account_manager(mandal_id));
+
+-- Program cross-links are structured data; only manager policies can modify programs.
+ALTER TABLE public.programs
+  ADD COLUMN IF NOT EXISTS related_links jsonb NOT NULL DEFAULT '[]'::jsonb;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'programs_related_links_array_check'
+      AND conrelid = 'public.programs'::regclass
+  ) THEN
+    ALTER TABLE public.programs
+      ADD CONSTRAINT programs_related_links_array_check
+      CHECK (jsonb_typeof(related_links) = 'array');
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS public.app_release_metadata (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  mandal_id uuid NOT NULL REFERENCES public.mandals(id) ON DELETE CASCADE,
+  version text NOT NULL CHECK (length(btrim(version)) BETWEEN 1 AND 40),
+  build_number integer NOT NULL CHECK (build_number > 0),
+  release_channel text NOT NULL DEFAULT 'production' CHECK (release_channel IN ('staging', 'production')),
+  release_notes text,
+  apk_download_url text,
+  minimum_supported_version text,
+  is_mandatory boolean NOT NULL DEFAULT false,
+  is_published boolean NOT NULL DEFAULT false,
+  released_at timestamptz,
+  created_by uuid REFERENCES auth.users(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (mandal_id, release_channel, build_number)
+);
+ALTER TABLE public.app_release_metadata ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.app_release_metadata FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.app_release_metadata TO authenticated;
+DROP POLICY IF EXISTS app_release_metadata_read ON public.app_release_metadata;
+CREATE POLICY app_release_metadata_read
+ON public.app_release_metadata FOR SELECT TO authenticated
+USING (
+  public.is_current_user_account_manager(mandal_id)
+  OR (is_published = true AND public.is_current_user_program_reader(mandal_id))
+);
+DROP POLICY IF EXISTS app_release_metadata_manage ON public.app_release_metadata;
+CREATE POLICY app_release_metadata_manage
+ON public.app_release_metadata FOR ALL TO authenticated
+USING (public.is_current_user_account_manager(mandal_id))
+WITH CHECK (public.is_current_user_account_manager(mandal_id));
+
+CREATE TABLE IF NOT EXISTS public.mandal_notifications (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  mandal_id uuid NOT NULL REFERENCES public.mandals(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  notification_type text NOT NULL CHECK (length(btrim(notification_type)) BETWEEN 1 AND 60),
+  title text NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 160),
+  body text NOT NULL CHECK (length(btrim(body)) BETWEEN 1 AND 2000),
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  read_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS mandal_notifications_user_unread_idx
+ON public.mandal_notifications (user_id, created_at DESC) WHERE read_at IS NULL;
+ALTER TABLE public.mandal_notifications ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.mandal_notifications FROM anon, authenticated;
+GRANT SELECT, UPDATE ON public.mandal_notifications TO authenticated;
+GRANT ALL ON public.mandal_notifications TO service_role;
+DROP POLICY IF EXISTS mandal_notifications_own_read ON public.mandal_notifications;
+CREATE POLICY mandal_notifications_own_read
+ON public.mandal_notifications FOR SELECT TO authenticated
+USING (user_id = (SELECT auth.uid()) AND public.is_current_user_program_reader(mandal_id));
+DROP POLICY IF EXISTS mandal_notifications_own_update ON public.mandal_notifications;
+CREATE POLICY mandal_notifications_own_update
+ON public.mandal_notifications FOR UPDATE TO authenticated
+USING (user_id = (SELECT auth.uid()) AND public.is_current_user_program_reader(mandal_id))
+WITH CHECK (user_id = (SELECT auth.uid()) AND public.is_current_user_program_reader(mandal_id));
