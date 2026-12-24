@@ -705,6 +705,9 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "आपला वैयक्तिक PIN यशस्वीरीत्या बदलला.": "आपका व्यक्तिगत PIN सफलतापूर्वक बदल दिया गया।",
     "आपला वैयक्तिक ६ अंकी PIN यशस्वीरीत्या सेट झाला.": "आपका व्यक्तिगत 6 अंकों का PIN सफलतापूर्वक सेट हो गया।",
     "“{title}” प्लेलिस्टमधून हटवायचा आहे का?": "क्या “{title}” को प्लेलिस्ट से हटाना है?",
+    "प्रत्येक Admin साठी स्वतंत्र ६ अंकी PIN. मराठी (०–९) किंवा इंग्रजी (0–9) अंक वापरू शकता. PIN चा फक्त सुरक्षित hash Supabase मध्ये साठवला जातो; PIN browser storage मध्ये ठेवला जात नाही.": "हर Admin के लिए अलग 6 अंकों का PIN। मराठी (०–९) या English (0–9) अंक इस्तेमाल कर सकते हैं। PIN का केवल सुरक्षित hash Supabase में रखा जाता है; PIN browser storage में नहीं रखा जाता।",
+    "PIN सेट व पडताळणी करता येते; यामुळे कोणताही डेटा हटवला जाणार नाही. Backup Restore प्रक्रिया स्वतंत्र चाचणी वातावरणात यशस्वीरीत्या तपासल्यानंतरच Reset सुविधा विकसित व सक्रिय केली जाईल.": "PIN सेट और सत्यापित किया जा सकता है; इससे कोई डेटा नहीं हटेगा। Backup Restore प्रक्रिया को अलग परीक्षण वातावरण में सफलतापूर्वक जाँचने के बाद ही Reset सुविधा विकसित और सक्रिय की जाएगी।",
+    "Backup डाउनलोड करताना Mandal ओळख, file size, JSON रचना व SHA-256 checksum तपासले जातात. ही restore चाचणी नाही. Restore सुविधा स्वतंत्र isolated restore test नंतरच उपलब्ध केली जाईल. सध्या Mandal deletion बंद आहे.": "Backup डाउनलोड करते समय Mandal पहचान, file size, JSON संरचना और SHA-256 checksum जाँचे जाते हैं। यह Restore परीक्षण नहीं है। Restore सुविधा अलग isolated restore test के बाद ही उपलब्ध होगी। फिलहाल Mandal deletion बंद है।",
 
   },
   en: {
@@ -1359,6 +1362,9 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "आपला वैयक्तिक PIN यशस्वीरीत्या बदलला.": "Your personal PIN was changed successfully.",
     "आपला वैयक्तिक ६ अंकी PIN यशस्वीरीत्या सेट झाला.": "Your personal 6-digit PIN was set successfully.",
     "“{title}” प्लेलिस्टमधून हटवायचा आहे का?": "Remove “{title}” from the playlist?",
+    "प्रत्येक Admin साठी स्वतंत्र ६ अंकी PIN. मराठी (०–९) किंवा इंग्रजी (0–9) अंक वापरू शकता. PIN चा फक्त सुरक्षित hash Supabase मध्ये साठवला जातो; PIN browser storage मध्ये ठेवला जात नाही.": "A separate 6-digit PIN for each Admin. Use Marathi (०–९) or English (0–9) digits. Only a secure hash of the PIN is stored in Supabase; the PIN is never stored in browser storage.",
+    "PIN सेट व पडताळणी करता येते; यामुळे कोणताही डेटा हटवला जाणार नाही. Backup Restore प्रक्रिया स्वतंत्र चाचणी वातावरणात यशस्वीरीत्या तपासल्यानंतरच Reset सुविधा विकसित व सक्रिय केली जाईल.": "The PIN can be set and verified; this will not delete any data. The Reset feature will be developed and enabled only after the Backup Restore process is successfully tested in an isolated test environment.",
+    "Backup डाउनलोड करताना Mandal ओळख, file size, JSON रचना व SHA-256 checksum तपासले जातात. ही restore चाचणी नाही. Restore सुविधा स्वतंत्र isolated restore test नंतरच उपलब्ध केली जाईल. सध्या Mandal deletion बंद आहे.": "During backup download, Mandal identity, file size, JSON structure, and SHA-256 checksum are checked. This is not a restore test. Restore will be available only after a separate isolated restore test. Mandal deletion is currently disabled.",
 
   }
 };
