@@ -36,6 +36,7 @@ interface ImportantEventsManagerProps {
   events: ImportantEvent[];
   canManage: boolean;
   onRefresh: () => Promise<void>;
+  embedded?: boolean;
 }
 
 const EMPTY_FORM: ImportantEventInput = {
@@ -57,6 +58,7 @@ export const ImportantEventsManager: React.FC<ImportantEventsManagerProps> = ({
   events,
   canManage,
   onRefresh,
+  embedded = false,
 }) => {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -166,28 +168,43 @@ export const ImportantEventsManager: React.FC<ImportantEventsManagerProps> = ({
   };
 
   return (
-    <div className="space-y-3 rounded-xl border border-[#DFB967] bg-white p-4 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-100 pb-2.5">
-        <div>
-          <h4 className="text-sm font-bold text-[#7A231D] sm:text-base">
-            महत्त्वाचे व आगामी कार्यक्रम (Single Source of Truth)
-          </h4>
-          <p className="text-xs text-[#6B4E3B]">
-            येथे जोडलेले / संपादित केलेले कार्यक्रम <strong>Dashboard आगामी कार्यक्रम</strong>, <strong>मुख्य मराठी पंचांग दिनदर्शिका</strong> आणि <strong>दोन्ही बुकिंग कॅलेंडर</strong>मध्ये आपोआप समक्रमित होतात.
-          </p>
-        </div>
+    <div className={embedded ? 'space-y-3' : 'space-y-3 rounded-xl border border-[#DFB967] bg-white p-4 shadow-sm'}>
+      {embedded ? (
+        canManage ? (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={openAdd}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#C85A17] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#A6480E]"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>नवीन कार्यक्रम जोडा</span>
+            </button>
+          </div>
+        ) : null
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-100 pb-2.5">
+          <div>
+            <h4 className="text-sm font-bold text-[#7A231D] sm:text-base">
+              महत्त्वाचे व आगामी कार्यक्रम (Single Source of Truth)
+            </h4>
+            <p className="text-xs text-[#6B4E3B]">
+              येथे जोडलेले / संपादित केलेले कार्यक्रम <strong>Dashboard आगामी कार्यक्रम</strong>, <strong>मुख्य मराठी पंचांग दिनदर्शिका</strong> आणि <strong>दोन्ही बुकिंग कॅलेंडर</strong>मध्ये आपोआप समक्रमित होतात.
+            </p>
+          </div>
 
-        {canManage && (
-          <button
-            type="button"
-            onClick={openAdd}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#C85A17] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#A6480E]"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>नवीन कार्यक्रम जोडा</span>
-          </button>
-        )}
-      </div>
+          {canManage && (
+            <button
+              type="button"
+              onClick={openAdd}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#C85A17] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#A6480E]"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>नवीन कार्यक्रम जोडा</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {shareNote && (
         <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">

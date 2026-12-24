@@ -24,6 +24,9 @@ import { IncomeForm } from '../components/income/IncomeForm';
 import { ExpenseForm } from '../components/expenses/ExpenseForm';
 import { ReceiptShareModal } from '../components/ledger/ReceiptShareModal';
 import { PathBookingPanel } from '../components/programs/PathBookingPanel';
+import { ImportantEventsManager } from '../components/programs/ImportantEventsManager';
+import type { ImportantEvent } from '../services/importantEventService';
+import { MANDAL_EVENTS_CHANGED_EVENT } from '../utils/eventCalendarSync';
 import {
   createCloudProgram,
   uploadProgramImage,
@@ -88,6 +91,25 @@ type ProgramSectionView = 'overview' | 'upcoming' | 'running' | 'closed';
 
 const isProgramSectionView = (val: string | null): val is ProgramSectionView =>
   val === 'upcoming' || val === 'running' || val === 'closed';
+
+const programToImportantEvent = (p: Program): ImportantEvent => ({
+  id: p.id,
+  title: p.name,
+  titleEn: p.titleEn,
+  description: p.description,
+  eventDate: p.date.slice(0, 10),
+  endDate: p.endDate ? p.endDate.slice(0, 10) : undefined,
+  eventTime: p.eventTime,
+  location: p.location,
+  imageUrl: p.imageUrl ?? null,
+  visibility: p.visibility ?? 'PUBLIC',
+  category: p.category ?? 'MANDAL_PROGRAM',
+  recurrenceRule: p.recurrenceRule ?? 'NONE',
+  notifyEnabled: Boolean(p.notifyEnabled),
+  notifyVersion: p.notifyVersion ?? 1,
+  createdAt: p.date,
+  updatedAt: p.date,
+});
 
 interface ProgramCardProps {
   program: Program;
@@ -313,6 +335,7 @@ const Programs: React.FC = () => {
   const sectionView: ProgramSectionView = useMemo(() => {
     if (viewMode !== 'list') return 'overview';
     const raw = searchParams.get('section');
+    if (raw === 'important') return 'upcoming';
     return isProgramSectionView(raw) ? raw : 'overview';
   }, [searchParams, viewMode]);
 
@@ -422,6 +445,7 @@ const Programs: React.FC = () => {
 
   const grouped = useMemo(() => groupProgramsByStatus(programs), [programs]);
   const counts = useMemo(() => getProgramCounts(programs), [programs]);
+  const importantEvents = useMemo(() => programs.map(programToImportantEvent), [programs]);
 
   const summariesByProgramId = useMemo(() => {
     const map = new Map<string, ProgramFinancialSummary>();
@@ -891,13 +915,17 @@ const Programs: React.FC = () => {
           {isAdmin ? 'कार्यक्रम व व्यवहार लोड होत आहेत…' : 'कार्यक्रम माहिती लोड होत आहे…'}
         </div>
       ) : activeSectionMeta ? (
-        /* Dedicated full-page sub-view for आगामी / सुरू असलेले / बंद झालेले कार्यक्रम */
+        /* Dedicated full-page sub-view for आगामी (+ महत्त्वाचे) / सुरू असलेले / बंद झालेले कार्यक्रम */
         <SectionPageFrame
           id={activeSectionMeta.sectionId}
           parentLabel="कार्यक्रम व्यवस्थापन"
           activeKey={sectionView as 'upcoming' | 'running' | 'closed'}
           activeLabel={PROGRAM_STATUS_META[activeSectionMeta.status].sectionTitle}
-          activeSubtitle={activeSectionMeta.subtitle}
+          activeSubtitle={
+            sectionView === 'upcoming'
+              ? 'नियोजित कार्यक्रम व Single Source of Truth (Dashboard व मराठी दिनदर्शिकेशी आपोआप समक्रमित).'
+              : activeSectionMeta.subtitle
+          }
           activeCount={activeSectionMeta.items.length}
           activeIcon={
             activeSectionMeta.status === 'COMPLETED' ? (
@@ -939,6 +967,19 @@ const Programs: React.FC = () => {
               ))}
             </div>
           )}
+
+          {sectionView === 'upcoming' && (
+            <div className="mt-6 border-t border-amber-200/80 pt-5">
+              <ImportantEventsManager
+                events={importantEvents}
+                canManage={isAdmin}
+                onRefresh={async () => {
+                  await loadAll(true);
+                  window.dispatchEvent(new Event(MANDAL_EVENTS_CHANGED_EVENT));
+                }}
+              />
+            </div>
+          )}
         </SectionPageFrame>
       ) : (
         <div className="space-y-3">
@@ -946,7 +987,7 @@ const Programs: React.FC = () => {
           <SectionOverviewCard
             id="programs-upcoming"
             title={PROGRAM_STATUS_META.PLANNED.sectionTitle}
-            subtitle={PROGRAM_STATUS_META.PLANNED.subtitle}
+            subtitle="नियोजित कार्यक्रम व Single Source of Truth (Dashboard व मराठी दिनदर्शिकेशी आपोआप समक्रमित)."
             count={grouped.upcoming.length}
             icon={<span className="h-3 w-3 rounded-full bg-amber-500" aria-hidden="true" />}
             borderClassName="border-amber-200/90 hover:border-amber-400"

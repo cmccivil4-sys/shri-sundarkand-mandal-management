@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import { pathBookingService } from '../../services/pathBookingService';
 import { listCloudPrograms } from '../../services/cloudProgramService';
-import type { ImportantEvent } from '../../services/importantEventService';
 import type { Program } from '../../types/Transaction';
 import {
   MANDIR_FIXED_ADDRESS,
@@ -40,7 +39,6 @@ import {
 import { formatMarathiDisplayDate } from '../../utils/marathiCalendar';
 import { MANDAL_EVENTS_CHANGED_EVENT } from '../../utils/eventCalendarSync';
 import { DevotionalBookingCalendar } from './DevotionalBookingCalendar';
-import { ImportantEventsManager } from './ImportantEventsManager';
 
 interface PathBookingPanelProps {
   canManage: boolean;
@@ -72,25 +70,6 @@ const createEmptyOtherDayForm = (): PathBookingInput => ({
   address: '',
   participantsCount: 25,
   notes: '',
-});
-
-const programToImportantEvent = (p: Program): ImportantEvent => ({
-  id: p.id,
-  title: p.name,
-  titleEn: p.titleEn,
-  description: p.description,
-  eventDate: p.date.slice(0, 10),
-  endDate: p.endDate ? p.endDate.slice(0, 10) : undefined,
-  eventTime: p.eventTime,
-  location: p.location,
-  imageUrl: p.imageUrl ?? null,
-  visibility: p.visibility ?? 'PUBLIC',
-  category: p.category ?? 'MANDAL_PROGRAM',
-  recurrenceRule: p.recurrenceRule ?? 'NONE',
-  notifyEnabled: Boolean(p.notifyEnabled),
-  notifyVersion: p.notifyVersion ?? 1,
-  createdAt: p.date,
-  updatedAt: p.date,
 });
 
 export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage }) => {
@@ -128,8 +107,6 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
   const [rescheduleStart, setRescheduleStart] = useState('');
   const [rescheduleEnd, setRescheduleEnd] = useState('');
   const [adminNote, setAdminNote] = useState('');
-
-  const importantEvents = useMemo(() => programs.map(programToImportantEvent), [programs]);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -1135,13 +1112,6 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
           </div>
         )}
       </div>
-
-      {/* Synchronized Important Events Manager (reads/writes public.programs — single source of truth) */}
-      <ImportantEventsManager
-        events={importantEvents}
-        canManage={canManage}
-        onRefresh={loadAll}
-      />
     </section>
   );
 };
