@@ -1375,6 +1375,7 @@ function translateText(value: string, language: AppLanguage): string {
   let sourceKey = trimmed;
   const originalKey = reverseDictionaries.hi[trimmed] || reverseDictionaries.en[trimmed];
   if (originalKey) sourceKey = originalKey;
+  if (language === 'mr' && originalKey) return value.replace(trimmed, originalKey);
   const translated = dictionaries[language][sourceKey];
   if (translated) return value.replace(trimmed, translated);
   if (language === 'mr') return value;
