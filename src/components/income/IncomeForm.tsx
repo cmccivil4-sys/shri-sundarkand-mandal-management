@@ -8,18 +8,19 @@ import { ReceiptShareModal } from '../ledger/ReceiptShareModal';
 import { canShareOfficialReceipt } from '../../utils/receiptShare';
 import { usePinVerification } from '../../contexts/PinVerificationContext';
 
-interface Props { onSuccess?: () => void; editTransaction?: IncomeTransaction; onCancelEdit?: () => void; defaultDate?: string; fixedProgramId?: string; fixedProgramName?: string; }
+interface Props { onSuccess?: () => void; editTransaction?: IncomeTransaction; onCancelEdit?: () => void; defaultDate?: string; fixedProgramId?: string; fixedProgramName?: string; lockScope?: AccountingScope; }
 const categories = ['देणगी','वर्गणी','दानपेटी','सदस्य योगदान','कार्यक्रम देणगी','व्याज','इतर जमा'];
 
-export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCancelEdit, defaultDate, fixedProgramId, fixedProgramName }) => {
+export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCancelEdit, defaultDate, fixedProgramId, fixedProgramName, lockScope }) => {
   const lockedProgramId = fixedProgramId ?? '';
+  const effectiveLockScope: AccountingScope | undefined = lockedProgramId ? 'PROGRAM' : lockScope;
   const [date,setDate]=useState(editTransaction?.date??defaultDate??'');
   const [category,setCategory]=useState(editTransaction?.category??'');
   const [description,setDescription]=useState(editTransaction?.description??'');
   const [payer,setPayer]=useState(editTransaction?.payer??'');
   const [amount,setAmount]=useState(editTransaction?.amount?.toString()??'');
   const [paymentMode,setPaymentMode]=useState<PaymentMode>(editTransaction?.paymentMode??'CASH');
-  const [scope,setScope]=useState<AccountingScope>(lockedProgramId ? 'PROGRAM' : (editTransaction?.scope??'REGULAR'));
+  const [scope,setScope]=useState<AccountingScope>(effectiveLockScope ?? (editTransaction?.scope??'REGULAR'));
   const [programId,setProgramId]=useState(lockedProgramId || (editTransaction?.programId??''));
   const [referenceNumber,setReferenceNumber]=useState(editTransaction?.referenceNumber??'');
   const [notes,setNotes]=useState(editTransaction?.notes??'');
@@ -37,12 +38,13 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
       if(!active)return; setPrograms(p);setDefaults(s);
       if(!editTransaction){
         setPaymentMode(s.defaultPaymentMode);
-        if(lockedProgramId){setScope('PROGRAM');setProgramId(lockedProgramId);}
+        if(effectiveLockScope==='PROGRAM'){setScope('PROGRAM');setProgramId(lockedProgramId);}
+        else if(effectiveLockScope==='REGULAR'){setScope('REGULAR');setProgramId('');}
         else{setScope(s.defaultScope);}
       }
     }).catch(e=>{if(active)setErrors([e instanceof Error?e.message:'माहिती लोड करता आली नाही.']);});
     return ()=>{active=false;};
-  },[editTransaction,lockedProgramId]);
+  },[editTransaction,lockedProgramId,effectiveLockScope]);
 
   const submit=async(e:React.FormEvent)=>{
     e.preventDefault(); const next:string[]=[];
@@ -64,8 +66,8 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
       }
       setDate(defaultDate??'');setCategory('');setDescription('');setPayer('');setAmount('');
       setPaymentMode(defaults.defaultPaymentMode);
-      setScope(lockedProgramId ? 'PROGRAM' : defaults.defaultScope);
-      setProgramId(lockedProgramId);
+      setScope(effectiveLockScope ?? defaults.defaultScope);
+      setProgramId(effectiveLockScope === 'PROGRAM' ? lockedProgramId : '');
       setReferenceNumber('');setNotes('');setReceiptRequired(false);
       onSuccess?.();onCancelEdit?.();
     }catch(e){setErrors([e instanceof Error?e.message:'जमा नोंद जतन करता आली नाही.']);}
@@ -92,6 +94,10 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
       {lockedProgramId ? (
         <div className="sm:col-span-2 rounded-lg border border-gold-light bg-cream px-3 py-2 text-sm text-maroon">
           <span className="font-medium">खाते प्रकार:</span> कार्यक्रम — <span className="font-semibold">{fixedProgramName || programs.find(p=>p.id===lockedProgramId)?.name || 'निवडलेला कार्यक्रम'}</span>
+        </div>
+      ) : effectiveLockScope === 'REGULAR' ? (
+        <div className="sm:col-span-2 rounded-lg border border-gold-light bg-cream/70 px-3 py-2 text-sm text-maroon">
+          <span className="font-medium">खाते प्रकार:</span> नियमित मंडळ (कार्यक्रम जमा व्यवहार फक्त कार्यक्रम व्यवस्थापन टॅबमध्ये नोंदवले जातात.)
         </div>
       ) : (
         <>

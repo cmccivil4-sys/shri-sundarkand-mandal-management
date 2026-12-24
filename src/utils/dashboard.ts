@@ -3,11 +3,20 @@ export type DashboardRole = 'admin' | 'sub_admin' | 'member' | 'user';
 export interface DashboardEventItem {
   id: string;
   name: string;
+  titleEn?: string | null;
   date: string;
+  endDate?: string | null;
+  eventTime?: string | null;
+  location?: string | null;
   description?: string | null;
   abstract?: string | null;
   imageUrl?: string | null;
   status: 'PLANNED' | 'ONGOING';
+  category?: 'MANDAL_PROGRAM' | 'SUNDARKAND_PATH' | 'SPECIAL_RELIGIOUS' | 'IMPORTANT_DAY';
+  visibility?: 'PUBLIC' | 'INTERNAL';
+  recurrenceRule?: 'NONE' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
+  notifyEnabled?: boolean;
+  notifyVersion?: number;
 }
 
 export interface DashboardTotals {
@@ -102,14 +111,35 @@ export function normalizeDashboardOverview(raw: unknown): DashboardOverview | nu
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object' && !Array.isArray(item)))
     .map((item): DashboardEventItem => {
       const status: DashboardEventItem['status'] = item.status === 'ONGOING' ? 'ONGOING' : 'PLANNED';
+      const rawCat = item.category;
+      const category: DashboardEventItem['category'] =
+        rawCat === 'SUNDARKAND_PATH' ||
+        rawCat === 'SPECIAL_RELIGIOUS' ||
+        rawCat === 'IMPORTANT_DAY'
+          ? rawCat
+          : 'MANDAL_PROGRAM';
+      const visibility: DashboardEventItem['visibility'] =
+        item.visibility === 'INTERNAL' ? 'INTERNAL' : 'PUBLIC';
+      const rawRec = item.recurrenceRule;
+      const recurrenceRule: DashboardEventItem['recurrenceRule'] =
+        rawRec === 'WEEKLY' || rawRec === 'MONTHLY' || rawRec === 'YEARLY' ? rawRec : 'NONE';
       return {
         id: typeof item.id === 'string' ? item.id : '',
         name: typeof item.name === 'string' ? item.name : '',
+        titleEn: typeof item.titleEn === 'string' ? item.titleEn : null,
         date: typeof item.date === 'string' ? item.date : '',
+        endDate: typeof item.endDate === 'string' ? item.endDate : null,
+        eventTime: typeof item.eventTime === 'string' ? item.eventTime : null,
+        location: typeof item.location === 'string' ? item.location : null,
         description: typeof item.description === 'string' ? item.description : null,
         abstract: typeof item.abstract === 'string' ? item.abstract : null,
         imageUrl: isSafeEventImageUrl(item.imageUrl) ? item.imageUrl.trim() : null,
         status,
+        category,
+        visibility,
+        recurrenceRule,
+        notifyEnabled: Boolean(item.notifyEnabled),
+        notifyVersion: typeof item.notifyVersion === 'number' ? item.notifyVersion : 1,
       };
     })
     .filter((item) => Boolean(item.id && item.name && item.date));

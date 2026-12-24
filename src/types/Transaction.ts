@@ -31,14 +31,29 @@ export interface ExpenseTransaction extends BaseTransaction {
   documentRef?: string;
 }
 
+export interface ProgramLink {
+  label: string;
+  url: string;
+}
+
 export interface Program {
   id: string;
   name: string;
-  date: string; // ISO date
+  titleEn?: string;
+  date: string; // ISO date (YYYY-MM-DD)
+  endDate?: string; // Optional end date for multi-day events
+  eventTime?: string;
+  location?: string;
   description?: string;
   abstract?: string;
   status: 'PLANNED' | 'ONGOING' | 'COMPLETED';
+  category?: 'MANDAL_PROGRAM' | 'SUNDARKAND_PATH' | 'SPECIAL_RELIGIOUS' | 'IMPORTANT_DAY';
+  visibility?: 'PUBLIC' | 'INTERNAL';
+  recurrenceRule?: 'NONE' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
+  notifyEnabled?: boolean;
+  notifyVersion?: number;
   imageUrl?: string;
+  relatedLinks?: ProgramLink[];
 }
 
 export interface Summary {
@@ -56,6 +71,7 @@ export interface Member {
   email?: string;
   address?: string;
   joinedDate?: string; // YYYY-MM-DD
+  birthDate?: string; // YYYY-MM-DD (optional; pending backend contract)
   active: boolean;
   notes?: string;
   createdAt: string;

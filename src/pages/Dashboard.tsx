@@ -1,14 +1,46 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Wallet, RefreshCw, ArrowUpRight, ArrowDownLeft, Sparkles, Instagram } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import {
+  CalendarDays,
+  Wallet,
+  RefreshCw,
+  ArrowUpRight,
+  ArrowDownLeft,
+  Sparkles,
+  Instagram,
+  CalendarClock,
+  ArrowRight,
+  FileBarChart2,
+  BookOpen,
+  Music,
+  Users,
+  ReceiptIndianRupee,
+  Clock,
+  MapPin,
+  Share2,
+} from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { BRAND_TEXT, MandalLogo } from '../components/common/BrandAssets';
+import { Modal } from '../components/common/Modal';
+import { AboutAppSection } from '../components/dashboard/AboutAppSection';
 import {
   calculateDashboardBalance,
-  formatDashboardEventDate,
   getDashboardRoleLabel,
   normalizeDashboardOverview,
+  type DashboardEventItem,
   type DashboardOverview,
 } from '../utils/dashboard';
+import {
+  MANDAL_EVENTS_CHANGED_EVENT,
+  UNIFIED_CATEGORY_META_MAP,
+  buildEventShareText,
+  formatEventDateRangeMarathi,
+  getNextUpcomingFestival,
+  selectUpcomingActiveEvents,
+} from '../utils/eventCalendarSync';
+import { formatMarathiDisplayDate } from '../utils/marathiCalendar';
+import { getLocalTodayDateKey } from '../utils/pathBooking';
+import { getRolePermissions } from '../utils/rolePermissions';
 
 const money = (value: number, symbol: string) =>
   `${symbol}${Number(value || 0).toLocaleString('mr-IN', { maximumFractionDigits: 2 })}`;
@@ -55,6 +87,8 @@ const Dashboard: React.FC = () => {
   const [error, setError] = useState('');
   const [view, setView] = useState<'month' | 'all'>('month');
   const [brokenImageIds, setBrokenImageIds] = useState<Record<string, boolean>>({});
+  const [selectedEvent, setSelectedEvent] = useState<DashboardEventItem | null>(null);
+  const [shareNote, setShareNote] = useState('');
 
   const load = useCallback(async () => {
     if (!supabase) {
@@ -91,9 +125,49 @@ const Dashboard: React.FC = () => {
     void load();
   }, [load]);
 
+  // Auto-sync Dashboard whenever an event is created, edited, or deleted anywhere in the app
+  useEffect(() => {
+    const handler = () => void load();
+    window.addEventListener(MANDAL_EVENTS_CHANGED_EVENT, handler);
+    return () => window.removeEventListener(MANDAL_EVENTS_CHANGED_EVENT, handler);
+  }, [load]);
+
   const today = useMemo(() => new Date(), []);
-  const events = overview?.upcomingEvents ?? [];
+  const todayKey = useMemo(() => getLocalTodayDateKey(today), [today]);
+
+  // Hide expired events from Upcoming Events while keeping them in historical calendar records
+  const events = useMemo(
+    () => selectUpcomingActiveEvents(overview?.upcomingEvents ?? [], todayKey),
+    [overview?.upcomingEvents, todayKey]
+  );
+
+  const nextFestival = useMemo(() => getNextUpcomingFestival(todayKey), [todayKey]);
+  const nextMandalEvent = events[0] ?? null;
   const totals = view === 'month' ? overview?.month : overview?.lifetime;
+
+  const handleShareEvent = async (ev: DashboardEventItem) => {
+    const text = buildEventShareText({
+      name: ev.name,
+      titleEn: ev.titleEn ?? undefined,
+      date: ev.date,
+      endDate: ev.endDate ?? undefined,
+      eventTime: ev.eventTime ?? undefined,
+      location: ev.location ?? undefined,
+      description: ev.description ?? undefined,
+      abstract: ev.abstract ?? undefined,
+    });
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: ev.name, text });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        setShareNote('कार्यक्रमाचा तपशील कॉपी झाला!');
+        window.setTimeout(() => setShareNote(''), 2500);
+      }
+    } catch {
+      // User cancelled share sheet
+    }
+  };
 
   if (loading) {
     return (
@@ -113,7 +187,7 @@ const Dashboard: React.FC = () => {
         <button
           type="button"
           onClick={() => void load()}
-          className="rounded-lg bg-red-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-red-800 transition"
+          className="rounded-lg bg-red-700 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-red-800"
         >
           पुन्हा प्रयत्न करा
         </button>
@@ -123,10 +197,12 @@ const Dashboard: React.FC = () => {
 
   if (!overview || !totals) return null;
 
+  const canManageDashboard = getRolePermissions(overview.role).canManageDashboard;
+
   return (
     <div className="mx-auto max-w-7xl space-y-5 sm:space-y-6">
       {/* Mandal Banner + View Controls */}
-      <div className="flex flex-col justify-between gap-3 rounded-xl border border-gold-light bg-cream px-4 py-4 lg:flex-row lg:items-center sm:px-5">
+      <div className="flex flex-col gap-3 rounded-xl border border-gold-light bg-cream px-4 py-4 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <MandalLogo size="md" />
           <div className="min-w-0">
@@ -136,50 +212,112 @@ const Dashboard: React.FC = () => {
             <h2 className="page-title break-words text-maroon">
               {BRAND_TEXT.name}, {BRAND_TEXT.location}
             </h2>
-            <p className="meta-text text-[#6B4E3B] break-words">
+            <p className="meta-text break-words text-[#6B4E3B]">
               {overview.mandalName} · प्रवेश स्तर: {getDashboardRoleLabel(overview.role)}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap shrink-0 gap-2">
-          <button
-            type="button"
-            onClick={() => setView('month')}
-            aria-pressed={view === 'month'}
-            className={`min-h-[40px] whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
-              view === 'month'
-                ? 'bg-maroon text-[#FFF9EC]'
-                : 'border border-gold-light bg-white text-maroon hover:bg-cream-deep'
-            }`}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gold-light/60 pt-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setView('month')}
+              aria-pressed={view === 'month'}
+              className={`min-h-[40px] whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
+                view === 'month'
+                  ? 'bg-maroon text-[#FFF9EC]'
+                  : 'border border-gold-light bg-white text-maroon hover:bg-cream-deep'
+              }`}
+            >
+              चालू महिना
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('all')}
+              aria-pressed={view === 'all'}
+              className={`min-h-[40px] whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
+                view === 'all'
+                  ? 'bg-maroon text-[#FFF9EC]'
+                  : 'border border-gold-light bg-white text-maroon hover:bg-cream-deep'
+              }`}
+            >
+              सर्वकालीन
+            </button>
+            <button
+              type="button"
+              onClick={() => void load()}
+              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-gold-light bg-white px-3 py-2 text-maroon transition hover:bg-cream-deep"
+              title="रिफ्रेश करा"
+              aria-label="डॅशबोर्ड रिफ्रेश करा"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </button>
+          </div>
+
+          <a
+            href="https://www.instagram.com/sundarkand_mandal_urjanagar/"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Instagram वर फॉलो करा: @sundarkand_mandal_urjanagar"
+            aria-label="सुंदरकांड मंडळ ऊर्जानगर Instagram प्रोफाइल उघडा (@sundarkand_mandal_urjanagar)"
+            className="ml-auto inline-flex min-h-[40px] items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-gradient-to-br from-[#833AB4] via-[#C13584] to-[#F77737] px-3 py-1.5 text-left text-white shadow-sm transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A83278]"
           >
-            चालू महिना
-          </button>
-          <button
-            type="button"
-            onClick={() => setView('all')}
-            aria-pressed={view === 'all'}
-            className={`min-h-[40px] whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
-              view === 'all'
-                ? 'bg-maroon text-[#FFF9EC]'
-                : 'border border-gold-light bg-white text-maroon hover:bg-cream-deep'
-            }`}
-          >
-            सर्वकालीन
-          </button>
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg border border-gold-light bg-white px-3 py-2 text-maroon hover:bg-cream-deep transition"
-            title="रिफ्रेश करा"
-            aria-label="डॅशबोर्ड रिफ्रेश करा"
-          >
-            <RefreshCw className="h-4 w-4" />
-          </button>
+            <Instagram className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="flex flex-col leading-tight">
+              <span className="text-xs font-bold">Follow on Instagram</span>
+              <span className="text-[11px] font-medium text-white/95">@sundarkand_mandal_urjanagar</span>
+            </span>
+          </a>
         </div>
       </div>
 
-      {/* Highlighted Upcoming Events Box */}
+      {/* Next Festival & Next Mandal Event Highlight Strip */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <Link
+          to="/programs"
+          className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-gradient-to-r from-rose-50 via-[#FFF8F6] to-white px-4 py-3 shadow-sm transition hover:border-rose-300"
+        >
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-rose-800">
+              पुढील प्रमुख सण (चंद्रपूर पंचांग)
+            </p>
+            <p className="mt-0.5 truncate text-sm font-bold text-[#7A231D]">
+              {nextFestival ? nextFestival.title : 'पंचांग दिनदर्शिका पहा'}
+            </p>
+            {nextFestival && (
+              <p className="text-xs text-rose-900/80">
+                {formatMarathiDisplayDate(nextFestival.date)} · {nextFestival.marathiMonth}
+              </p>
+            )}
+          </div>
+          <Sparkles className="h-6 w-6 shrink-0 text-rose-500" aria-hidden="true" />
+        </Link>
+
+        <button
+          type="button"
+          onClick={() => nextMandalEvent && setSelectedEvent(nextMandalEvent)}
+          className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-gradient-to-r from-amber-50 via-[#FFFDF5] to-white px-4 py-3 text-left shadow-sm transition hover:border-amber-500"
+        >
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-[#8A4B12]">
+              पुढील मंडळ कार्यक्रम
+            </p>
+            <p className="mt-0.5 truncate text-sm font-bold text-[#7A231D]">
+              {nextMandalEvent ? nextMandalEvent.name : 'सध्या कोणताही आगामी कार्यक्रम नाही'}
+            </p>
+            {nextMandalEvent && (
+              <p className="text-xs text-[#6B4E3B]">
+                {formatEventDateRangeMarathi(nextMandalEvent.date, nextMandalEvent.endDate)}
+                {nextMandalEvent.eventTime ? ` · ${nextMandalEvent.eventTime}` : ''}
+              </p>
+            )}
+          </div>
+          <CalendarDays className="h-6 w-6 shrink-0 text-[#C85A17]" aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Highlighted Upcoming Events Box (Single Source of Truth synced with Calendar) */}
       <section
         aria-labelledby="dashboard-upcoming-heading"
         className="relative overflow-hidden rounded-2xl border-2 border-[#D7AD52] bg-gradient-to-r from-[#FFF3D1] via-[#FFF9EA] to-[#F6E5B9] p-4 shadow-md sm:p-5"
@@ -187,18 +325,32 @@ const Dashboard: React.FC = () => {
         <div className="pointer-events-none absolute -right-4 -top-5 opacity-10" aria-hidden="true">
           <Sparkles className="h-28 w-28 text-[#8B5A16]" />
         </div>
-        <div className="relative flex items-center gap-2 text-[#70430D]">
+        <div className="relative flex flex-wrap items-center gap-2 text-[#70430D]">
           <CalendarDays className="h-5 w-5 shrink-0" aria-hidden="true" />
           <h3 id="dashboard-upcoming-heading" className="text-base font-bold sm:text-lg">
             आगामी कार्यक्रम (Upcoming Events)
           </h3>
           <span
-            className="ml-auto rounded-md bg-[#8A4B12] px-2.5 py-0.5 text-xs font-semibold text-white tabular-nums"
+            className="ml-auto rounded-md bg-[#8A4B12] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-white"
             aria-label={`एकूण ${events.length} आगामी कार्यक्रम`}
           >
             {events.length}
           </span>
+          {canManageDashboard && (
+            <Link
+              to="/programs"
+              className="whitespace-nowrap rounded-lg border border-[#D7AD52] bg-white/90 px-2.5 py-1 text-xs font-semibold text-[#70430D] transition hover:bg-white"
+            >
+              व्यवस्थापित करा
+            </Link>
+          )}
         </div>
+
+        {shareNote && (
+          <p role="status" className="relative mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">
+            {shareNote}
+          </p>
+        )}
 
         {events.length === 0 ? (
           <p className="relative mt-3 text-sm text-[#6B4E3B]">
@@ -208,7 +360,7 @@ const Dashboard: React.FC = () => {
           <div
             className={`relative mt-3 grid gap-3 ${
               events.length === 1
-                ? 'grid-cols-1 max-w-2xl'
+                ? 'max-w-2xl grid-cols-1'
                 : events.length === 2
                 ? 'grid-cols-1 md:grid-cols-2'
                 : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
@@ -216,10 +368,22 @@ const Dashboard: React.FC = () => {
           >
             {events.map((event) => {
               const showPhoto = Boolean(event.imageUrl) && !brokenImageIds[event.id];
+              const catMeta =
+                UNIFIED_CATEGORY_META_MAP[event.category ?? 'MANDAL_PROGRAM'] ??
+                UNIFIED_CATEGORY_META_MAP.MANDAL_PROGRAM;
               return (
                 <article
                   key={event.id}
-                  className="overflow-hidden rounded-xl border border-[#E5C77E] bg-white/90 shadow-sm flex flex-col"
+                  onClick={() => setSelectedEvent(event)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedEvent(event);
+                    }
+                  }}
+                  className="flex cursor-pointer flex-col overflow-hidden rounded-xl border border-[#E5C77E] bg-white/95 shadow-sm transition hover:border-[#C85A17] hover:shadow-md"
                 >
                   {showPhoto && (
                     <img
@@ -229,33 +393,66 @@ const Dashboard: React.FC = () => {
                       onError={() =>
                         setBrokenImageIds((prev) => ({ ...prev, [event.id]: true }))
                       }
-                      className="h-44 sm:h-48 w-full object-cover bg-[#FAF3E0] border-b border-[#E5C77E]/60"
+                      className="h-44 w-full border-b border-[#E5C77E]/60 bg-[#FAF3E0] object-cover sm:h-48"
                     />
                   )}
-                  <div className="p-3.5 sm:p-4 flex-1 flex flex-col gap-1.5">
+                  <div className="flex flex-1 flex-col gap-1.5 p-3.5 sm:p-4">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="font-semibold text-[#512D16] break-words leading-snug">
-                        {event.name}
-                      </p>
-                      {event.status === 'ONGOING' && (
-                        <span className="shrink-0 rounded-md bg-emerald-100 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 whitespace-nowrap">
-                          सध्या सुरू
-                        </span>
-                      )}
+                      <div className="min-w-0">
+                        <p className="break-words font-semibold leading-snug text-[#512D16]">
+                          {event.name}
+                        </p>
+                        {event.titleEn && (
+                          <p className="text-[11px] font-medium text-[#8B6239]">{event.titleEn}</p>
+                        )}
+                      </div>
+                      <span
+                        className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-semibold ${catMeta.badgeClass}`}
+                      >
+                        {event.status === 'ONGOING' ? 'सध्या सुरू' : catMeta.label}
+                      </span>
                     </div>
                     <p className="text-sm font-medium text-[#8A4B12]">
-                      {formatDashboardEventDate(event.date)}
+                      {formatEventDateRangeMarathi(event.date, event.endDate)}
                     </p>
+                    {(event.eventTime || event.location) && (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6B4E3B]">
+                        {event.eventTime && (
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="h-3.5 w-3.5 text-[#C85A17]" /> {event.eventTime}
+                          </span>
+                        )}
+                        {event.location && (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="h-3.5 w-3.5 text-[#C85A17]" /> {event.location}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     {event.abstract && (
-                      <p className="text-sm text-[#6B4E3B] leading-relaxed line-clamp-4">
-                        <span className="font-semibold text-[#70430D]">संक्षिप्त आढावा: </span>{event.abstract}
+                      <p className="line-clamp-3 text-sm leading-relaxed text-[#6B4E3B]">
+                        <span className="font-semibold text-[#70430D]">संक्षिप्त आढावा: </span>
+                        {event.abstract}
                       </p>
                     )}
-                    {event.description && (
-                      <p className="text-xs text-[#806B58] leading-relaxed line-clamp-2">
+                    {event.description && !event.abstract && (
+                      <p className="line-clamp-2 text-xs leading-relaxed text-[#806B58]">
                         {event.description}
                       </p>
                     )}
+                    <div className="mt-auto flex items-center justify-between pt-2 text-[11px] font-semibold text-[#7A231D]">
+                      <span>तपशील पहा →</span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleShareEvent(event);
+                        }}
+                        className="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[#70430D] hover:bg-amber-100"
+                      >
+                        <Share2 className="h-3 w-3" /> शेअर
+                      </button>
+                    </div>
                   </div>
                 </article>
               );
@@ -264,13 +461,79 @@ const Dashboard: React.FC = () => {
         )}
       </section>
 
+      {/* Path Booking Highlight */}
+      <section
+        aria-labelledby="dashboard-path-booking-heading"
+        className="flex flex-col gap-3 rounded-2xl border border-[#D7AD52] bg-gradient-to-r from-[#FFF9EC] via-[#FFF3D8] to-[#FFF9EC] p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-maroon text-[#FFF9EC] shadow-sm">
+            <CalendarClock className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <h3 id="dashboard-path-booking-heading" className="font-bold text-maroon">
+              सुंदरकांड पाठ बुकिंग (Path Booking)
+            </h3>
+            <p className="mt-0.5 text-xs leading-relaxed text-[#6B4E3B] sm:text-sm">
+              शनिवारचा मंदिरातील पाठ किंवा इतर दिवशी घरी / इतर ठिकाणी पाठाची उपलब्धता तपासा व WhatsApp पावती मिळवा.
+            </p>
+          </div>
+        </div>
+        <Link
+          to="/programs#path-booking"
+          className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-lg bg-maroon px-4 py-2.5 text-sm font-semibold text-[#FFF9EC] transition hover:bg-[#5c1618]"
+        >
+          <span>पाठ बुकिंग करा</span>
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      </section>
+
+      {/* Full Dashboard Quick Management Controls (Admin & Co-Admin) */}
+      {canManageDashboard && (
+        <section
+          aria-labelledby="dashboard-quick-manage-heading"
+          className="space-y-3 rounded-2xl border border-gold-light bg-white p-4 shadow-sm sm:p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="dashboard-quick-manage-heading" className="text-sm font-bold text-maroon sm:text-base">
+              जलद व्यवस्थापन (Quick Actions)
+            </h3>
+            <span className="text-xs font-medium text-[#6B4E3B]">
+              {overview.role === 'admin' ? 'Admin पूर्ण प्रवेश' : 'Co-Admin पूर्ण Dashboard प्रवेश'}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+            {[
+              { to: '/transactions', label: 'जमा-खर्च', icon: ReceiptIndianRupee },
+              { to: '/reports', label: 'मासिक अहवाल', icon: FileBarChart2 },
+              { to: '/programs', label: 'कार्यक्रम', icon: CalendarDays },
+              { to: '/bhajans', label: 'भजन संग्रह', icon: BookOpen },
+              { to: '/music', label: 'संगीत', icon: Music },
+              { to: '/members', label: 'सभासद', icon: Users },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-gold-light/80 bg-[#FFFCF5] px-3 py-3 text-center text-xs font-semibold text-maroon transition hover:border-maroon/40 hover:bg-cream sm:text-[13px]"
+                >
+                  <Icon className="h-4 w-4 shrink-0 text-forest" aria-hidden="true" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Separate aggregate-only financial summaries for Regular and Program accounts */}
       <section aria-labelledby="dashboard-finance-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id="dashboard-finance-heading" className="section-title text-gray-800">
             स्वतंत्र आर्थिक सारांश
           </h3>
-          <span className="text-xs sm:text-[13px] font-medium text-gray-500">
+          <span className="text-xs font-medium text-gray-500 sm:text-[13px]">
             {view === 'month' ? monthTitle(today) : 'सर्वकालीन'}
           </span>
         </div>
@@ -282,65 +545,80 @@ const Dashboard: React.FC = () => {
           <div key={summary.key} className="space-y-3 rounded-2xl border border-gold-light/80 bg-[#FFFCF5] p-3.5 sm:p-4">
             <h4 className="font-bold text-maroon">{summary.title}</h4>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <StatCard
-                label="एकूण जमा"
-                value={summary.totals.income}
-                symbol={overview.currencySymbol}
-                kind="income"
-              />
-              <StatCard
-                label="एकूण खर्च"
-                value={summary.totals.expense}
-                symbol={overview.currencySymbol}
-                kind="expense"
-              />
-              <StatCard
-                label="निव्वळ शिल्लक"
-                value={calculateDashboardBalance(summary.totals)}
-                symbol={overview.currencySymbol}
-                kind="balance"
-              />
+              <StatCard label="एकूण जमा" value={summary.totals.income} symbol={overview.currencySymbol} kind="income" />
+              <StatCard label="एकूण खर्च" value={summary.totals.expense} symbol={overview.currencySymbol} kind="expense" />
+              <StatCard label="निव्वळ शिल्लक" value={calculateDashboardBalance(summary.totals)} symbol={overview.currencySymbol} kind="balance" />
             </div>
           </div>
         ))}
 
-        <p className="text-xs text-gray-500 leading-relaxed">
+        <p className="text-xs leading-relaxed text-gray-500">
           दोन्ही सारांशांमध्ये फक्त मंजूर आणि रद्द न केलेले व्यवहार समाविष्ट आहेत. Dashboard वर वैयक्तिक व्यवहार, पावत्या किंवा देणगीदारांची माहिती दिसत नाही.
         </p>
       </section>
 
-      {/* Mandal Instagram */}
-      <section
-        aria-labelledby="dashboard-instagram-heading"
-        className="flex flex-col gap-3 rounded-2xl border border-[#E8B7C8] bg-gradient-to-r from-[#FFF4F7] via-white to-[#FFF8EF] p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5"
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#833AB4] via-[#C13584] to-[#F77737] text-white shadow-sm">
-            <Instagram className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <h3 id="dashboard-instagram-heading" className="font-bold text-[#512D3B]">
-              आमच्या Instagram पेजला भेट द्या
-            </h3>
-            <p className="mt-0.5 break-all text-sm text-[#765365]">
-              @sundarkand_mandal_urjanagar
-            </p>
-            <p className="mt-1 text-xs text-[#765365]">
-              मंडळाचे कार्यक्रम, उपक्रम आणि छायाचित्रे पाहण्यासाठी आमच्याशी Instagram वर जोडले जा.
-            </p>
-          </div>
-        </div>
-        <a
-          href="https://www.instagram.com/sundarkand_mandal_urjanagar/"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="सुंदरकांड मंडळ ऊर्जानगर Instagram प्रोफाइल उघडा"
-          className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-lg bg-[#A83278] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#87245F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A83278]"
+      <AboutAppSection />
+
+      {/* Event Details Modal */}
+      {selectedEvent && (
+        <Modal
+          isOpen={Boolean(selectedEvent)}
+          onClose={() => setSelectedEvent(null)}
+          title={selectedEvent.name}
         >
-          <Instagram className="h-4 w-4" aria-hidden="true" />
-          Instagram उघडा
-        </a>
-      </section>
+          <div className="space-y-3 text-sm text-stone-700">
+            {selectedEvent.imageUrl && !brokenImageIds[selectedEvent.id] && (
+              <img
+                src={selectedEvent.imageUrl}
+                alt={selectedEvent.name}
+                className="max-h-60 w-full rounded-lg border border-amber-200 object-cover"
+              />
+            )}
+            {selectedEvent.titleEn && (
+              <p className="text-xs font-semibold text-[#8B6239]">{selectedEvent.titleEn}</p>
+            )}
+            <p className="font-bold text-[#7A231D]">
+              {formatEventDateRangeMarathi(selectedEvent.date, selectedEvent.endDate)}
+            </p>
+            {(selectedEvent.eventTime || selectedEvent.location) && (
+              <div className="flex flex-wrap items-center gap-3 text-xs text-[#6B4E3B]">
+                {selectedEvent.eventTime && (
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="h-4 w-4 text-[#C85A17]" /> {selectedEvent.eventTime}
+                  </span>
+                )}
+                {selectedEvent.location && (
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="h-4 w-4 text-[#C85A17]" /> {selectedEvent.location}
+                  </span>
+                )}
+              </div>
+            )}
+            {selectedEvent.abstract && (
+              <p className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-xs leading-relaxed text-[#512D16]">
+                {selectedEvent.abstract}
+              </p>
+            )}
+            {selectedEvent.description && <p className="leading-relaxed">{selectedEvent.description}</p>}
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => void handleShareEvent(selectedEvent)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-[#7A231D] hover:bg-amber-100"
+              >
+                <Share2 className="h-3.5 w-3.5" /> शेअर करा
+              </button>
+              <Link
+                to="/programs"
+                onClick={() => setSelectedEvent(null)}
+                className="rounded-lg bg-maroon px-3 py-1.5 text-xs font-semibold text-[#FFF9EC] hover:bg-[#5c1618]"
+              >
+                कॅलेंडरमध्ये पहा
+              </Link>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 };

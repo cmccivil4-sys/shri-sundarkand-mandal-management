@@ -19,13 +19,18 @@ import { getCloudSettings, saveCloudSettings, CLOUD_DEFAULT_SETTINGS } from '../
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { clearAllAppData } from '../services/clearDataService';
 import { ProfileSettingsSection } from '../components/settings/ProfileSettingsSection';
+import { AppUpdateNoticeSection } from '../components/settings/AppUpdateNoticeSection';
 import AdminPinPreflight from '../components/AdminPinPreflight';
 import { usePinVerification } from '../contexts/PinVerificationContext';
+import { getRolePermissions, type AppRole } from '../utils/rolePermissions';
 
-type SettingsSectionKey = 'profile' | 'admin' | 'mandal' | 'reset';
+type SettingsSectionKey = 'profile' | 'updates' | 'admin' | 'mandal' | 'reset';
 
 const Settings: React.FC = () => {
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [role, setRole] = useState<AppRole | null>(null);
+  const perms = getRolePermissions(role);
+  const isAdmin = perms.canEditMandalSettings;
+  const isManager = perms.canManagePrograms;
   const [form, setForm] = useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [errors, setErrors] = useState<string[]>([]);
@@ -55,29 +60,30 @@ const Settings: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    getCloudSettings()
-      .then((v) => {
-        if (active) setForm(v);
-      })
-      .catch((e) => {
-        if (active) setErrors([e instanceof Error ? e.message : 'सेटिंग्ज लोड करता आल्या नाहीत.']);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
     getActiveMandalContext()
       .then((ctx) => {
-        if (active) setIsAdmin(ctx.role === 'admin');
+        if (!active) return;
+        setRole(ctx.role);
+        if (ctx.role === 'admin' || ctx.role === 'sub_admin') {
+          getCloudSettings()
+            .then((v) => {
+              if (active) setForm(v);
+            })
+            .catch((e) => {
+              if (active) setErrors([e instanceof Error ? e.message : 'सेटिंग्ज लोड करता आल्या नाहीत.']);
+            })
+            .finally(() => {
+              if (active) setLoading(false);
+            });
+        } else {
+          setLoading(false);
+        }
       })
       .catch(() => {
-        if (active) setIsAdmin(false);
+        if (active) {
+          setRole(null);
+          setLoading(false);
+        }
       });
     return () => {
       active = false;
@@ -171,14 +177,20 @@ const Settings: React.FC = () => {
         </p>
       </div>
 
-      {/* Section 1: Profile Edit (Admin & Member) */}
+      {/* Section 1: Profile Edit (All 4 Approved Roles) */}
       <ProfileSettingsSection
         isOpen={activeSection === 'profile'}
         onToggle={() => toggleSection('profile')}
       />
 
-      {/* Section 2: Admin Data Management (Admin Only) */}
-      {isAdmin && (
+      {/* Section 2: App Update Notice & Version Info (All 4 Approved Roles) */}
+      <AppUpdateNoticeSection
+        isOpen={activeSection === 'updates'}
+        onToggle={() => toggleSection('updates')}
+      />
+
+      {/* Section 3: Admin & Co-Admin Management Shortcuts (Cloud Backup Admin-only) */}
+      {isManager && (
         <section id="admin-data-management" className="rounded-xl border bg-white shadow-sm overflow-hidden">
           <button
             type="button"
@@ -190,10 +202,12 @@ const Settings: React.FC = () => {
             <div className="min-w-0">
               <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
                 <Sliders className="w-5 h-5 text-amber-700 shrink-0" />
-                <span>Admin Data Management</span>
+                <span>{isAdmin ? 'Admin Data Management' : 'व्यवस्थापन दुवे (Co-Admin)'}</span>
               </h3>
               <p className="text-sm text-gray-500 mt-0.5">
-                Cloud backup, प्रलंबित खर्च मंजुरी आणि सभासद प्रवेश व्यवस्थापन.
+                {isAdmin
+                  ? 'Cloud backup, जमा-खर्च व्यवस्थापन आणि सभासद प्रवेश व्यवस्थापन.'
+                  : 'जमा-खर्च व्यवस्थापन आणि सभासद प्रवेश व्यवस्थापन.'}
               </p>
             </div>
             <ChevronDown
@@ -206,19 +220,21 @@ const Settings: React.FC = () => {
           {activeSection === 'admin' && (
             <div id="admin-data-management-panel" className="px-6 pb-6 pt-4 border-t space-y-3">
               <div className="flex flex-wrap gap-3">
+                {isAdmin && (
+                  <Link
+                    to="/backup"
+                    className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 transition"
+                  >
+                    <DatabaseBackup className="h-4 w-4" />
+                    <span>Cloud Backup व Export</span>
+                  </Link>
+                )}
                 <Link
-                  to="/backup"
-                  className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 transition"
-                >
-                  <DatabaseBackup className="h-4 w-4" />
-                  <span>Cloud Backup व इतिहास</span>
-                </Link>
-                <Link
-                  to="/expenses"
+                  to="/transactions"
                   className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
                 >
                   <ClipboardCheck className="h-4 w-4" />
-                  <span>प्रलंबित खर्च मंजुरी</span>
+                  <span>जमा-खर्च व्यवस्थापन</span>
                 </Link>
                 <Link
                   to="/members#user-accounts"
@@ -229,14 +245,17 @@ const Settings: React.FC = () => {
                 </Link>
               </div>
               <p className="text-xs text-amber-800">
-                Admin व Sub-Admin &quot;User Accounts&quot; मधून खात्यांचे Designations आणि प्रवेश व्यवस्थापित करू शकतात.
+                {isAdmin
+                  ? 'Cloud Backup, Factory Reset आणि आमंत्रण लिंक अधिकार फक्त मुख्य प्रशासकाकडे (Admin) आहेत.'
+                  : 'Cloud Backup व Factory Reset फक्त मुख्य प्रशासकासाठी (Admin) राखीव आहेत.'}
               </p>
             </div>
           )}
         </section>
       )}
 
-      {/* Section 3: मंडळ व अहवाल सेटिंग्ज */}
+      {/* Section 4: मंडळ व अहवाल सेटिंग्ज (Admin edit, Co-Admin read-only) */}
+      {isManager && (
       <section id="mandal-report-settings" className="bg-white rounded-xl border shadow-sm overflow-hidden">
         <button
           type="button"
@@ -392,8 +411,9 @@ const Settings: React.FC = () => {
           </form>
         )}
       </section>
+      )}
 
-      {/* Section 4: फॅक्टरी डेटा रीसेट (Admin Only — Collapsible: PIN Preflight + Option A Settings/Cache Reset) */}
+      {/* Section 5: फॅक्टरी डेटा रीसेट (Admin Only — Collapsible: PIN Preflight + Option A Settings/Cache Reset) */}
       {isAdmin && (
         <section id="factory-reset" className="bg-white rounded-xl border border-amber-200 shadow-sm overflow-hidden">
           <button

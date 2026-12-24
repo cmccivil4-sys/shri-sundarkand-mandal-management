@@ -19,7 +19,7 @@ interface ProfileSettingsSectionProps {
 export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({ isOpen, onToggle }) => {
   const [activeSubtab, setActiveSubtab] = useState<ProfileSubtabKey | null>(null);
   const [loading, setLoading] = useState(true);
-  const [role, setRole] = useState<'admin' | 'sub_admin' | 'member' | null>(null);
+  const [role, setRole] = useState<'admin' | 'sub_admin' | 'member' | 'user' | null>(null);
   const [currentEmail, setCurrentEmail] = useState('');
   const [pendingEmail, setPendingEmail] = useState('');
 
@@ -192,7 +192,13 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({ 
             </h3>
             {role && (
               <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-medium text-amber-900">
-                {role === 'admin' ? 'प्रशासक (Admin)' : role === 'sub_admin' ? 'सह-प्रशासक (Sub-Admin)' : 'सदस्य (Member)'}
+                {role === 'admin'
+                  ? 'प्रशासक (Admin)'
+                  : role === 'sub_admin'
+                  ? 'सह-प्रशासक (Co-Admin)'
+                  : role === 'member'
+                  ? 'सभासद (Member)'
+                  : 'वापरकर्ता (User)'}
               </span>
             )}
           </div>

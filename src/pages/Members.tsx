@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
-import { Users, Mail, Copy, Check, Ban, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { Users, Mail, Copy, Check, Ban, RefreshCw, AlertTriangle, BookUser, Cake, FileText, ArrowRight } from 'lucide-react';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import {
   createCloudInvitation,
@@ -8,9 +8,14 @@ import {
   revokeCloudInvitation,
   type CloudInvitation,
 } from '../services/cloudInvitationService';
+import { listCloudMembers } from '../services/cloudDirectoryService';
+import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../services/cloudSettingsService';
 import { usePinVerification } from '../contexts/PinVerificationContext';
 import { UserAccountsPanel } from '../components/UserAccountsPanel';
+import { MemberDirectoryPanel } from '../components/members/MemberDirectoryPanel';
+import { BirthdayListPanel } from '../components/members/BirthdayListPanel';
 import { CollapsibleSection } from '../components/common/CollapsibleSection';
+import type { MandalSettings, Member } from '../types/Transaction';
 import {
   getInvitationStatusBadgeClass,
   getInvitationStatusLabel,
@@ -18,7 +23,7 @@ import {
   validateInvitationEmail,
 } from '../utils/invitations';
 
-type MembersSectionKey = 'accounts' | 'invite';
+type MembersSectionKey = 'accounts' | 'directory' | 'birthdays' | 'invite' | 'settings';
 type InviteNotice = { type: 'ok' | 'err' | 'warn'; text: string };
 
 async function copyTextToClipboard(text: string): Promise<void> {
@@ -61,12 +66,31 @@ const Members: React.FC = () => {
   const [invitationsLoading, setInvitationsLoading] = useState(false);
   const [invitationsError, setInvitationsError] = useState('');
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [directoryMembers, setDirectoryMembers] = useState<Member[]>([]);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+  const [directoryError, setDirectoryError] = useState('');
+  const [mandalSettings, setMandalSettings] = useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
   const [activeSection, setActiveSection] = useState<MembersSectionKey | null>('accounts');
   const { requirePin } = usePinVerification();
 
   const toggleSection = (section: MembersSectionKey) => {
     setActiveSection((prev) => (prev === section ? null : section));
   };
+
+  const refreshDirectory = useCallback(async () => {
+    setDirectoryLoading(true);
+    setDirectoryError('');
+    try {
+      const list = await listCloudMembers();
+      setDirectoryMembers(list);
+    } catch (error) {
+      setDirectoryError(
+        error instanceof Error ? error.message : 'सभासद निर्देशिका लोड करता आली नाही.'
+      );
+    } finally {
+      setDirectoryLoading(false);
+    }
+  }, []);
 
   const refreshInvitations = useCallback(async () => {
     setInvitationsLoading(true);
@@ -92,6 +116,16 @@ const Members: React.FC = () => {
         const admin = context.role === 'admin';
         setIsAdmin(admin);
         setIsSubAdmin(context.role === 'sub_admin');
+        if (admin || context.role === 'sub_admin') {
+          void refreshDirectory();
+          getCloudSettings()
+            .then((s) => {
+              if (active) setMandalSettings(s);
+            })
+            .catch(() => {
+              // Non-fatal preview fallback.
+            });
+        }
         if (admin) {
           setInvitationsLoading(true);
           setInvitationsError('');
@@ -121,7 +155,7 @@ const Members: React.FC = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshDirectory]);
 
   useEffect(() => {
     if (!location.hash) return;
@@ -434,6 +468,74 @@ const Members: React.FC = () => {
           </div>
         </CollapsibleSection>
       )}
+
+      <CollapsibleSection
+        id="member-directory"
+        title="सभासद निर्देशिका (Member Directory)"
+        subtitle="मंडळातील सभासदांची नावे, संपर्क, पदे आणि स्थिती व्यवस्थापित करा."
+        icon={<BookUser className="h-5 w-5 text-forest shrink-0" />}
+        isOpen={activeSection === 'directory'}
+        onToggle={() => toggleSection('directory')}
+      >
+        <MemberDirectoryPanel
+          members={directoryMembers}
+          loading={directoryLoading}
+          error={directoryError}
+          canManage={isAdmin || isSubAdmin}
+          canDelete={isAdmin}
+          onRefresh={refreshDirectory}
+        />
+      </CollapsibleSection>
+
+      <CollapsibleSection
+        id="member-birthdays"
+        title="आगामी वाढदिवस यादी"
+        subtitle="सक्रिय सभासदांचे आजचे व आगामी वाढदिवस."
+        icon={<Cake className="h-5 w-5 text-amber-700 shrink-0" />}
+        isOpen={activeSection === 'birthdays'}
+        onToggle={() => toggleSection('birthdays')}
+      >
+        <BirthdayListPanel members={directoryMembers} />
+      </CollapsibleSection>
+
+      <CollapsibleSection
+        id="mandal-report-summary-settings"
+        title="मंडळ व अहवाल सेटिंग्ज"
+        subtitle="मंडळाचे नाव, डीफॉल्ट पेमेंट मोड, खाते प्रकार व अहवाल पर्याय."
+        icon={<FileText className="h-5 w-5 text-forest shrink-0" />}
+        isOpen={activeSection === 'settings'}
+        onToggle={() => toggleSection('settings')}
+      >
+        <div className="space-y-3 text-sm text-gray-700">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 rounded-lg border border-gold-light/70 bg-cream/60 p-4">
+            <div>
+              <p className="text-xs text-gray-500">मंडळाचे नाव</p>
+              <p className="font-semibold text-maroon">{mandalSettings.mandalName}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-500">नोंदणी क्रमांक</p>
+              <p className="font-medium">{mandalSettings.registrationNumber || 'नोंदवलेले नाही'}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-500">डीफॉल्ट पेमेंट मोड</p>
+              <p className="font-medium">{mandalSettings.defaultPaymentMode}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-500">अहवाल पेमेंट विभागणी</p>
+              <p className="font-medium">
+                {mandalSettings.includePaymentBreakdownInExport ? 'समाविष्ट' : 'बंद'}
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/settings"
+            className="inline-flex items-center gap-2 rounded-lg bg-maroon px-4 py-2 text-sm font-medium text-[#FFF9EC] hover:bg-[#5c1618] transition"
+          >
+            <span>{isAdmin ? 'Settings मध्ये संपादित करा' : 'Settings मध्ये पहा'}</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+      </CollapsibleSection>
     </div>
   );
 };

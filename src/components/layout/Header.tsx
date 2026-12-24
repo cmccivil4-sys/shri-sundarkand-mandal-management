@@ -6,14 +6,17 @@ import { usePinVerification } from '../../contexts/PinVerificationContext';
 import { MandalLogo } from '../common/BrandAssets';
 
 const routeTitles: Record<string, string> = {
-  '/dashboard': 'डॅशबोर्ड',
-  '/income': 'जमा व्यवस्थापन',
-  '/expenses': 'खर्च व्यवस्थापन',
-  '/programs': 'कार्यक्रम व उत्सव',
+  '/dashboard': 'Dashboard',
+  '/transactions': 'जमा-खर्च व्यवस्थापन',
+  '/income': 'जमा-खर्च व्यवस्थापन',
+  '/expenses': 'जमा-खर्च व्यवस्थापन',
+  '/reports': 'मासिक नोंदी आणि अहवाल',
+  '/programs': 'कार्यक्रम व्यवस्थापन',
+  '/bhajans': 'भजन संग्रह',
+  '/music': 'संगीत',
   '/members': 'सभासद व्यवस्थापन',
-  '/reports': 'आर्थिक अहवाल',
+  '/settings': 'Settings',
   '/backup': 'Cloud Backup व Export',
-  '/settings': 'सेटिंग्ज',
 };
 
 export const Header: React.FC = () => {

@@ -1,14 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   ArrowDownLeft,
   ArrowUpRight,
   Calendar,
+  CalendarDays,
   ChevronDown,
   ChevronRight,
   Edit2,
+  ExternalLink,
   Eye,
   FolderClosed,
   FolderOpen,
+  LayoutList,
   Lock,
   MessageCircle,
   Plus,
@@ -20,6 +24,8 @@ import { Modal } from '../components/common/Modal';
 import { IncomeForm } from '../components/income/IncomeForm';
 import { ExpenseForm } from '../components/expenses/ExpenseForm';
 import { ReceiptShareModal } from '../components/ledger/ReceiptShareModal';
+import { EventCalendar } from '../components/programs/EventCalendar';
+import { PathBookingPanel } from '../components/programs/PathBookingPanel';
 import {
   createCloudProgram,
   uploadProgramImage,
@@ -61,6 +67,8 @@ import {
   formatProgramPhotoSize,
   validateProgramPhotoFile,
 } from '../utils/programPhotos';
+import { getRolePermissions } from '../utils/rolePermissions';
+import { isSafeExternalUrl } from '../utils/pathBooking';
 
 const formatMoney = (value: number, symbol = '₹'): string =>
   `${symbol}${value.toLocaleString('mr-IN', { maximumFractionDigits: 2 })}`;
@@ -163,38 +171,42 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
           </p>
         )}
 
-        <div className="grid grid-cols-3 gap-2 rounded-lg border border-gold-light/60 bg-cream/70 p-2.5 sm:p-3 text-center">
-          <div>
-            <p className="text-[11.5px] sm:text-xs font-medium text-stone-600">एकूण जमा</p>
-            <p className="mt-0.5 text-[13.5px] sm:text-[14.5px] lg:text-[15px] font-bold text-emerald-700 tabular-nums">
-              {formatMoney(summary.totalIncome, currencySymbol)}
-            </p>
-          </div>
-          <div className="border-x border-gold-light/60 px-1">
-            <p className="text-[11.5px] sm:text-xs font-medium text-stone-600">एकूण खर्च</p>
-            <p className="mt-0.5 text-[13.5px] sm:text-[14.5px] lg:text-[15px] font-bold text-red-700 tabular-nums">
-              {formatMoney(summary.totalExpense, currencySymbol)}
-            </p>
-          </div>
-          <div>
-            <p className="text-[11.5px] sm:text-xs font-medium text-stone-600">शिल्लक</p>
-            <p
-              className={`mt-0.5 text-[13.5px] sm:text-[14.5px] lg:text-[15px] font-bold tabular-nums ${
-                summary.balance >= 0 ? 'text-maroon' : 'text-red-700'
-              }`}
-            >
-              {formatMoney(summary.balance, currencySymbol)}
-            </p>
-          </div>
-        </div>
+        {isAdmin && (
+          <>
+            <div className="grid grid-cols-3 gap-2 rounded-lg border border-gold-light/60 bg-cream/70 p-2.5 sm:p-3 text-center">
+              <div>
+                <p className="text-[11.5px] sm:text-xs font-medium text-stone-600">एकूण जमा</p>
+                <p className="mt-0.5 text-[13.5px] sm:text-[14.5px] lg:text-[15px] font-bold text-emerald-700 tabular-nums">
+                  {formatMoney(summary.totalIncome, currencySymbol)}
+                </p>
+              </div>
+              <div className="border-x border-gold-light/60 px-1">
+                <p className="text-[11.5px] sm:text-xs font-medium text-stone-600">एकूण खर्च</p>
+                <p className="mt-0.5 text-[13.5px] sm:text-[14.5px] lg:text-[15px] font-bold text-red-700 tabular-nums">
+                  {formatMoney(summary.totalExpense, currencySymbol)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11.5px] sm:text-xs font-medium text-stone-600">शिल्लक</p>
+                <p
+                  className={`mt-0.5 text-[13.5px] sm:text-[14.5px] lg:text-[15px] font-bold tabular-nums ${
+                    summary.balance >= 0 ? 'text-maroon' : 'text-red-700'
+                  }`}
+                >
+                  {formatMoney(summary.balance, currencySymbol)}
+                </p>
+              </div>
+            </div>
 
-        <p className="meta-text text-stone-500 tabular-nums">
-          {summary.totalCount === 0
-            ? 'अद्याप कोणतेही व्यवहार नोंदवलेले नाहीत.'
-            : `एकूण ${summary.totalCount} व्यवहार${
-                summary.pendingCount > 0 ? ` · ${summary.pendingCount} प्रलंबित` : ''
-              }${summary.cancelledCount > 0 ? ` · ${summary.cancelledCount} रद्द` : ''}`}
-        </p>
+            <p className="meta-text text-stone-500 tabular-nums">
+              {summary.totalCount === 0
+                ? 'अद्याप कोणतेही व्यवहार नोंदवलेले नाहीत.'
+                : `एकूण ${summary.totalCount} व्यवहार${
+                    summary.pendingCount > 0 ? ` · ${summary.pendingCount} प्रलंबित` : ''
+                  }${summary.cancelledCount > 0 ? ` · ${summary.cancelledCount} रद्द` : ''}`}
+            </p>
+          </>
+        )}
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3">
@@ -204,7 +216,13 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
           className="inline-flex items-center gap-1.5 rounded-lg bg-maroon px-3 py-1.5 text-xs font-medium text-[#FFF9EC] transition hover:bg-[#5c1618]"
         >
           <Eye className="h-3.5 w-3.5" />
-          <span>{isClosed ? 'इतिहास व व्यवहार पहा' : 'तपशील व व्यवहार पहा'}</span>
+          <span>
+            {isAdmin
+              ? isClosed
+                ? 'इतिहास व व्यवहार पहा'
+                : 'तपशील व व्यवहार पहा'
+              : 'कार्यक्रम तपशील पहा'}
+          </span>
         </button>
 
         {isAdmin && (
@@ -276,12 +294,14 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
 };
 
 const Programs: React.FC = () => {
+  const location = useLocation();
   const [programs, setPrograms] = useState<Program[]>([]);
   const [transactions, setTransactions] = useState<LedgerRow[]>([]);
   const [settings, setSettings] = useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
 
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [closedFolderOpen, setClosedFolderOpen] = useState(false);
@@ -340,15 +360,19 @@ const Programs: React.FC = () => {
   const loadAll = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const [programList, txList, ctx, cloudSettings] = await Promise.all([
+      const ctx = await getActiveMandalContext();
+      const canManage = getRolePermissions(ctx.role).canManagePrograms;
+      setIsAdmin(canManage);
+
+      const [programList, txList, cloudSettings] = await Promise.all([
         listCloudPrograms(),
-        listLedgerTransactions(),
-        getActiveMandalContext(),
-        getCloudSettings().catch(() => CLOUD_DEFAULT_SETTINGS),
+        canManage ? listLedgerTransactions() : Promise.resolve([] as LedgerRow[]),
+        canManage
+          ? getCloudSettings().catch(() => CLOUD_DEFAULT_SETTINGS)
+          : Promise.resolve(CLOUD_DEFAULT_SETTINGS),
       ]);
       setPrograms(programList);
       setTransactions(txList);
-      setIsAdmin(ctx.role === 'admin' || ctx.role === 'sub_admin');
       setSettings(cloudSettings);
     } catch (error) {
       setNotice({
@@ -363,6 +387,15 @@ const Programs: React.FC = () => {
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (!location.hash) return;
+    const targetId = location.hash.replace(/^#/, '');
+    const timer = window.setTimeout(() => {
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [location.hash, loading]);
 
   const grouped = useMemo(() => groupProgramsByStatus(programs), [programs]);
   const counts = useMemo(() => getProgramCounts(programs), [programs]);
@@ -674,13 +707,40 @@ const Programs: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 rounded-xl border border-gold-light bg-cream px-4 py-4 lg:flex-row lg:items-center lg:px-6">
         <div className="min-w-0">
-          <h2 className="page-title text-maroon">कार्यक्रम व उत्सव यादी</h2>
+          <h2 className="page-title text-maroon">कार्यक्रम व्यवस्थापन</h2>
           <p className="mt-1 body-copy text-[#6B4E3B]">
-            आगामी, सुरू असलेले आणि बंद झालेले कार्यक्रम स्वतंत्रपणे व्यवस्थापित करा. प्रत्येक कार्यक्रमाचा जमा-खर्च त्याच्या स्वतःच्या आयडीशी जोडलेला राहतो.
+            {isAdmin
+              ? 'आगामी, सुरू असलेले आणि बंद झालेले कार्यक्रम, दिनदर्शिका व पाठ बुकिंग व्यवस्थापित करा. प्रत्येक कार्यक्रमाचा जमा-खर्च त्याच्या स्वतःच्या आयडीशी जोडलेला राहतो.'
+              : 'आगामी व सुरू असलेले कार्यक्रम, कार्यक्रम दिनदर्शिका पहा आणि आपल्या घरी सुंदरकांड पाठासाठी बुकिंग विनंती सादर करा.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="inline-flex rounded-lg border border-gold-light bg-white p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              aria-pressed={viewMode === 'list'}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
+                viewMode === 'list' ? 'bg-maroon text-[#FFF9EC]' : 'text-maroon hover:bg-cream-deep'
+              }`}
+            >
+              <LayoutList className="h-3.5 w-3.5" />
+              <span>यादी</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('calendar')}
+              aria-pressed={viewMode === 'calendar'}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
+                viewMode === 'calendar' ? 'bg-maroon text-[#FFF9EC]' : 'text-maroon hover:bg-cream-deep'
+              }`}
+            >
+              <CalendarDays className="h-3.5 w-3.5" />
+              <span>दिनदर्शिका</span>
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => void loadAll()}
@@ -762,8 +822,10 @@ const Programs: React.FC = () => {
 
       {loading ? (
         <div className="rounded-xl border border-gold-light bg-white p-8 text-center text-sm text-stone-500">
-          कार्यक्रम व व्यवहार लोड होत आहेत…
+          {isAdmin ? 'कार्यक्रम व व्यवहार लोड होत आहेत…' : 'कार्यक्रम माहिती लोड होत आहे…'}
         </div>
+      ) : viewMode === 'calendar' ? (
+        <EventCalendar programs={programs} onSelectProgram={openDetailModal} />
       ) : (
         <div className="space-y-8">
           {/* Section 1: आगामी कार्यक्रम */}
@@ -885,7 +947,9 @@ const Programs: React.FC = () => {
                     </span>
                   </h3>
                   <p className="meta-text text-stone-600">
-                    {PROGRAM_STATUS_META.COMPLETED.subtitle}
+                    {isAdmin
+                      ? PROGRAM_STATUS_META.COMPLETED.subtitle
+                      : 'पूर्ण झालेले किंवा बंद केलेले कार्यक्रम.'}
                   </p>
                 </div>
               </div>
@@ -931,6 +995,9 @@ const Programs: React.FC = () => {
           </section>
         </div>
       )}
+
+      {/* Path Booking Section (accessible to all 4 approved roles; manage controls only for Admin/Co-Admin) */}
+      <PathBookingPanel canManage={isAdmin} />
 
       {/* Add / Edit Program Modal */}
       {isAdmin && (
@@ -1157,7 +1224,13 @@ const Programs: React.FC = () => {
       <Modal
         isOpen={Boolean(selectedProgram)}
         onClose={closeDetailModal}
-        title={selectedProgram ? `${selectedProgram.name} — स्वतंत्र हिशोब` : 'कार्यक्रम तपशील'}
+        title={
+          selectedProgram
+            ? isAdmin
+              ? `${selectedProgram.name} — स्वतंत्र हिशोब`
+              : `${selectedProgram.name} — कार्यक्रम तपशील`
+            : 'कार्यक्रम तपशील'
+        }
         maxWidthClass="max-w-5xl"
       >
         {selectedProgram && (
@@ -1250,15 +1323,49 @@ const Programs: React.FC = () => {
               </div>
             )}
 
+            {selectedProgram.abstract && (
+              <div className="rounded-xl border border-gold-light/70 bg-cream/50 p-3.5 text-sm text-stone-700 leading-relaxed">
+                <p className="font-semibold text-maroon mb-1">कार्यक्रमाचा संक्षिप्त आढावा (Abstract)</p>
+                <p>{selectedProgram.abstract}</p>
+              </div>
+            )}
+
+            {selectedProgram.relatedLinks &&
+              selectedProgram.relatedLinks.filter((l) => isSafeExternalUrl(l.url)).length > 0 && (
+                <div className="rounded-xl border border-gold-light/70 bg-white p-3.5 space-y-2">
+                  <p className="text-xs font-semibold text-maroon">संबंधित दुवे</p>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedProgram.relatedLinks
+                      .filter((l) => isSafeExternalUrl(l.url))
+                      .map((link, idx) => (
+                        <a
+                          key={idx}
+                          href={link.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-gold-light bg-cream px-3 py-1.5 text-xs font-medium text-maroon hover:bg-cream-deep transition"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{link.label}</span>
+                        </a>
+                      ))}
+                  </div>
+                </div>
+              )}
+
             {selectedProgram.status === 'COMPLETED' && (
               <div className="flex items-start gap-2 rounded-lg border border-stone-300 bg-stone-50 px-3.5 py-2.5 text-xs text-stone-700">
                 <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-stone-600" aria-hidden="true" />
                 <span>
-                  हा कार्यक्रम बंद झालेला आहे. त्याचा संपूर्ण ऐतिहासिक जमा-खर्च आणि पावत्या येथे सुरक्षित आहेत. बंद झालेला कार्यक्रम पुन्हा नियोजित किंवा सुरू करता येत नाही.
+                  {isAdmin
+                    ? 'हा कार्यक्रम बंद झालेला आहे. त्याचा संपूर्ण ऐतिहासिक जमा-खर्च आणि पावत्या येथे सुरक्षित आहेत. बंद झालेला कार्यक्रम पुन्हा नियोजित किंवा सुरू करता येत नाही.'
+                    : 'हा कार्यक्रम यशस्वीरीत्या पूर्ण झाला आहे.'}
                 </span>
               </div>
             )}
 
+            {isAdmin && (
+            <>
             {/* Program-Specific Totals */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-xl border border-emerald-200 bg-white p-3.5 sm:p-4">
@@ -1548,6 +1655,8 @@ const Programs: React.FC = () => {
                 फक्त मंजूर व रद्द न केलेले व्यवहार वरील आर्थिक एकूण रकमेत धरले जातात. बंद झालेल्या कार्यक्रमांचा संपूर्ण इतिहास कायम सुरक्षित ठेवला जातो.
               </p>
             </div>
+            </>
+            )}
           </div>
         )}
       </Modal>
