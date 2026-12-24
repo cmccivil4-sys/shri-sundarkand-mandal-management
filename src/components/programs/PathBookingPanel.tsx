@@ -115,13 +115,7 @@ const PathBookingPanel: React.FC = () => {
   };
 
   function selectedSlotSlotId(): string {
-    const match = slots.find((slot) => selectedSlot
-      && slot.serviceDate === selectedSlot.serviceDate
-      && slot.startTime === selectedSlot.startTime
-      && slot.endTime === selectedSlot.endTime);
-    // Calendar RPC intentionally returns no slot ID. Resolve the matching active
-    // slot through the reader-safe slots table, without reading booking details.
-    return match ? (match as V2BookingCalendarSlot & { id?: string }).id ?? '' : '';
+    return selectedSlot?.id ?? '';
   }
 
   const addSlot = async (event: React.FormEvent) => {
@@ -218,7 +212,7 @@ const PathBookingPanel: React.FC = () => {
                       {timeLabel(slot.startTime)} – {timeLabel(slot.endTime)} · {slot.availability === 'BOOKED' ? 'BOOKED' : 'AVAILABLE'}
                     </button>
                     {manager && <button type="button" onClick={() => {
-                      const slotId = (slot as V2BookingCalendarSlot & { id?: string }).id;
+                      const slotId = slot.id;
                       if (slotId) void removeSlot(slotId);
                     }} className="rounded px-2 py-2 text-xs text-red-600 hover:bg-red-50" aria-label="वेळ हटवा">×</button>}
                   </div>
