@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 import { exportMonthlyReportPdf } from '../services/exportService';
 import { loadCloudFinancialSnapshot, buildCloudMonthSummary, type CloudFinancialSnapshot, type CloudTransaction } from '../services/cloudReportingService';
 import { getMonthKey, getPreviousMonthKey, getNextMonthKey } from '../utils/date';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export const monthNamesMarathi = ['जानेवारी','फेब्रुवारी','मार्च','एप्रिल','मे','जून','जुलै','ऑगस्ट','सप्टेंबर','ऑक्टोबर','नोव्हेंबर','डिसेंबर'];
 const appLocale = () => document.documentElement.lang === 'hi' ? 'hi-IN' : document.documentElement.lang === 'en' ? 'en-IN' : 'mr-IN';
@@ -47,7 +48,8 @@ function exportMonth(key:string,rows:CloudTransaction[],summary:ReturnType<typeo
 }
 
 const Reports:React.FC=()=>{
- const months=getMonthNames();
+ const { language } = useLanguage();
+ const months=useMemo(()=>getMonthNames(),[language]);
  const [snapshot,setSnapshot]=useState<CloudFinancialSnapshot|null>(null);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState('');
