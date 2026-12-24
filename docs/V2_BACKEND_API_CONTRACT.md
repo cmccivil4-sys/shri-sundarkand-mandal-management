@@ -84,6 +84,12 @@ Storage contract:
 - Expired unconsumed upload sessions and expired per-message SMS webhook tokens are cleaned hourly by the server-side maintenance function; consumed upload-session metadata is retained for seven days.
 - Supabase Free organization storage quota is 1 GB total across buckets/projects in the organization; monitor usage before bulk uploads.
 
+### Search
+- Call RPC `search_sundarkand_reader(p_mandal_id, p_query, p_language, p_limit)` for approved Reader content. It returns section metadata and a plain-text excerpt; managers can also search unapproved sections for review.
+- Call RPC `search_bhajan_library(p_mandal_id, p_query, p_language, p_category, p_limit)` for Bhajan title/first-line/category search. It returns metadata only, never a storage path.
+- Search text must be 2–120 characters; limit is clamped to 1–50. Search results respect approved/published visibility.
+- Treat the Reader snippet as plain text; do not inject it as HTML.
+
 ## Sundarkand Reader
 
 Tables:
