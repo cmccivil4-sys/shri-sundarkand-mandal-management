@@ -71,6 +71,7 @@ Storage contract:
 - Per-file limit: 50 MiB (also the current Free-plan global maximum).
 - Allowed MIME types: PDF, DOC, DOCX, TXT and RTF.
 - Never create public URLs or query `storage.objects` directly from the frontend.
+- Expired unconsumed upload sessions and expired per-message SMS webhook tokens are cleaned hourly by the server-side maintenance function; consumed upload-session metadata is retained for seven days.
 - Supabase Free organization storage quota is 1 GB total across buckets/projects in the organization; monitor usage before bulk uploads.
 
 ## Sundarkand Reader
