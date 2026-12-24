@@ -1,0 +1,179 @@
+import { supabase } from '../lib/supabase';
+import { getActiveMandalContext } from './supabaseLedgerService';
+
+export type V2BookingAvailability = 'AVAILABLE' | 'BOOKED';
+export type V2BookingStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'RESCHEDULED' | 'CANCELLED';
+
+export interface V2BookingCalendarSlot {
+  serviceDate: string;
+  startTime: string;
+  endTime: string;
+  availability: V2BookingAvailability;
+}
+
+export interface V2PathBookingRequest {
+  id: string;
+  slotId: string;
+  serviceDate: string;
+  startTime: string;
+  endTime: string;
+  status: V2BookingStatus;
+  createdAt: string;
+  updatedAt: string;
+  // Applicant details are returned only for the request owner or a manager,
+  // as enforced by the Staging path_bookings RLS policy.
+  familyName?: string;
+  mobile?: string;
+  address?: string;
+  specialInstructions?: string | null;
+  adminNotes?: string | null;
+}
+
+type BookingRow = {
+  id: string;
+  slot_id: string;
+  status: V2BookingStatus;
+  created_at: string;
+  updated_at: string;
+  family_name?: string;
+  mobile?: string;
+  address?: string;
+  special_instructions?: string | null;
+  admin_notes?: string | null;
+};
+
+type SlotRow = {
+  id: string;
+  service_date: string;
+  start_time: string;
+  end_time: string;
+};
+
+function db() {
+  if (!supabase) throw new Error('Supabase configuration is missing.');
+  return supabase;
+}
+
+function isManager(role: string): boolean {
+  return role === 'admin' || role === 'sub_admin';
+}
+
+export const v2PathBookingService = {
+  async listCalendarSlots(fromDate: string, toDate: string): Promise<V2BookingCalendarSlot[]> {
+    const client = db();
+    await getActiveMandalContext();
+    const { data, error } = await client.rpc('get_path_booking_calendar', {
+      p_from_date: fromDate,
+      p_to_date: toDate,
+    });
+    if (error) throw error;
+    return (data ?? []).map((row: {
+      service_date: string;
+      start_time: string;
+      end_time: string;
+      availability: V2BookingAvailability;
+    }) => ({
+      serviceDate: String(row.service_date).slice(0, 10),
+      startTime: String(row.start_time).slice(0, 5),
+      endTime: String(row.end_time).slice(0, 5),
+      availability: row.availability,
+    }));
+  },
+
+  async listRequests(): Promise<V2PathBookingRequest[]> {
+    const client = db();
+    const { role } = await getActiveMandalContext();
+    const manager = isManager(role);
+    const columns = manager
+      ? 'id,slot_id,status,created_at,updated_at,family_name,mobile,address,special_instructions,admin_notes'
+      : 'id,slot_id,status,created_at,updated_at';
+
+    // RLS limits non-managers to their own requests. Do not weaken or bypass it.
+    const { data: bookingData, error: bookingError } = await client
+      .from('path_bookings')
+      .select(columns)
+      .order('created_at', { ascending: false });
+    if (bookingError) throw bookingError;
+
+    const rows = (bookingData ?? []) as unknown as BookingRow[];
+    if (rows.length === 0) return [];
+    const slotIds = [...new Set(rows.map((row) => row.slot_id))];
+    const { data: slotData, error: slotError } = await client
+      .from('path_booking_slots')
+      .select('id,service_date,start_time,end_time')
+      .in('id', slotIds);
+    if (slotError) throw slotError;
+
+    const slots = new Map<string, SlotRow>(
+      ((slotData ?? []) as unknown as SlotRow[]).map((slot) => [slot.id, slot])
+    );
+    return rows.flatMap((row) => {
+      const slot = slots.get(row.slot_id);
+      if (!slot) return [];
+      return [{
+        id: row.id,
+        slotId: row.slot_id,
+        serviceDate: String(slot.service_date).slice(0, 10),
+        startTime: String(slot.start_time).slice(0, 5),
+        endTime: String(slot.end_time).slice(0, 5),
+        status: row.status,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        ...(manager ? {
+          familyName: row.family_name,
+          mobile: row.mobile,
+          address: row.address,
+          specialInstructions: row.special_instructions,
+          adminNotes: row.admin_notes,
+        } : {}),
+      }];
+    });
+  },
+
+  async createRequest(input: {
+    slotId: string;
+    familyName: string;
+    mobile: string;
+    address: string;
+    specialInstructions?: string;
+  }): Promise<string> {
+    const client = db();
+    await getActiveMandalContext();
+    const { data, error } = await client.rpc('create_path_booking', {
+      p_slot_id: input.slotId,
+      p_family_name: input.familyName.trim(),
+      p_mobile: input.mobile.trim(),
+      p_address: input.address.trim(),
+      p_special_instructions: input.specialInstructions?.trim() || null,
+    });
+    if (error) throw error;
+    if (typeof data !== 'string' || !data) {
+      throw new Error('The booking request was not confirmed by the server.');
+    }
+    return data;
+  },
+
+  async reviewRequest(input: {
+    bookingId: string;
+    action: 'APPROVE' | 'REJECT' | 'RESCHEDULE' | 'CANCEL';
+    newSlotId?: string;
+    adminNotes?: string;
+  }): Promise<string> {
+    const client = db();
+    const { role } = await getActiveMandalContext();
+    if (!isManager(role)) {
+      throw new Error('Only Admin or Co-Admin can manage Path Bookings.');
+    }
+    const { data, error } = await client.rpc('review_path_booking', {
+      p_booking_id: input.bookingId,
+      p_action: input.action,
+      p_new_slot_id: input.newSlotId ?? null,
+      p_admin_notes: input.adminNotes?.trim() || null,
+    });
+    if (error) throw error;
+    if (typeof data !== 'string' || !data) {
+      throw new Error('The booking update was not confirmed by the server.');
+    }
+    return data;
+  },
+};
