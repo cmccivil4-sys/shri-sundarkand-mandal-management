@@ -75,8 +75,8 @@ const ProgramRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 };
 
 const ProtectedApp: React.FC = () => (
+  <LanguageProvider>
   <AuthGate>
-    <LanguageProvider>
     <Suspense fallback={<LoadingFallback />}>
       <PinVerificationProvider>
         <Layout>
@@ -99,8 +99,8 @@ const ProtectedApp: React.FC = () => (
         </Layout>
       </PinVerificationProvider>
     </Suspense>
-    </LanguageProvider>
   </AuthGate>
+  </LanguageProvider>
 );
 
 const App: React.FC = () => (
