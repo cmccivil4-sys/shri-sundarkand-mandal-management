@@ -63,13 +63,11 @@
 - SMS opt-in defaults to false. A record cannot be opted in without a consent timestamp and method.
 - `birthday_notification_settings.sms_enabled` defaults to false.
 - `birthday-notifications` creates in-app reminders for Admin/Co-Admin and sends Brevo transactional SMS only when the Mandal setting is enabled, the individual member has recorded opt-in, and Brevo configuration is present.
+- Supabase Cron runs hourly and checks each Mandal's configured local send hour. The bearer secret is generated and stored in Supabase Vault as `v2_birthday_cron_secret`; the Edge Function validates it through a service-role-only RPC. `v2_project_url` and `v2_publishable_key` are also stored in Vault for `pg_net` requests.
 - Required Edge Function secrets:
-  - `BIRTHDAY_CRON_SECRET`
   - `BREVO_API_KEY`
   - `BREVO_SMS_SENDER` (registered/approved sender for India)
   - `BREVO_SMS_TEMPLATE_ID` (active transactional SMS template)
-- Vercel schedule endpoint: `/api/birthday-notifications`.
-- Vercel environment variable `CRON_SECRET` must have the same value as Staging's `BIRTHDAY_CRON_SECRET`.
 - Do not enable SMS until consent records, sender registration, template approval, and account credits have been verified. No SMS has been sent by this implementation.
 
 ## Other backend contracts
@@ -81,13 +79,14 @@
 
 ## Staging verification performed
 
-- All five Version 2.0 migrations applied successfully to Staging.
+- All seven Version 2.0 migrations applied successfully to Staging.
 - Program reader smoke tests: Member and approved User each saw a test Program row while seeing zero test transaction rows.
 - Library/Reader/Music/release smoke test: approved User saw only published/approved content; directory and financial rows remained hidden.
 - Path Booking conflict test: first overlapping request approved, second remained Pending after the expected conflict was caught; status notification was created.
+- Supabase `pg_cron` and `pg_net` enabled; hourly Staging job `v2-birthday-notifications-hourly` is active. Vault secret verification passed.
 - Edge Functions deployed to Staging:
   - `google-drive-connect` (JWT gateway disabled; callback uses single-use expiring OAuth state, while management actions verify the caller token and manager role)
   - `bhajan-library` (JWT verification enabled)
   - `birthday-notifications` (JWT gateway disabled; requires a private cron bearer secret)
 - Google OAuth, Drive file transfer, and Brevo SMS end-to-end tests remain blocked until the required secrets and Google/Brevo account settings are supplied.
-- No Production migration, Production Edge Function deployment, Production Vercel schedule activation, or SMS send was performed.
+- No Production migration, Production Edge Function deployment, Production scheduler activation, or SMS send was performed.
