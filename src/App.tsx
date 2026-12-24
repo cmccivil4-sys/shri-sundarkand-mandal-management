@@ -11,6 +11,7 @@ import Dashboard from './pages/Dashboard';
 import Income from './pages/Income';
 import Expenses from './pages/Expenses';
 import Programs from './pages/Programs';
+import BhajanCollection from './pages/BhajanCollection';
 import Members from './pages/Members';
 import Reports from './pages/Reports';
 import Backup from './pages/Backup';
@@ -75,6 +76,7 @@ const ProtectedApp: React.FC = () => (
           <Route path="/income" element={<AdminRoute><Income /></AdminRoute>} />
           <Route path="/expenses" element={<AdminRoute><Expenses /></AdminRoute>} />
           <Route path="/programs" element={<ProgramRoute><Programs /></ProgramRoute>} />
+          <Route path="/bhajans" element={<ProgramRoute><BhajanCollection /></ProgramRoute>} />
           <Route path="/members" element={<AdminRoute><Members /></AdminRoute>} />
           <Route path="/reports" element={<AdminRoute><Reports /></AdminRoute>} />
           <Route path="/backup" element={<AdminRoute><Backup /></AdminRoute>} />
