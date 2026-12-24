@@ -12,6 +12,15 @@ const allowedOrigins = new Set([
   }).filter(Boolean),
 ]);
 
+function isAllowedOrigin(origin: string) {
+  if (allowedOrigins.has(origin)) return true;
+  try {
+    const host = new URL(origin).hostname;
+    return /^shri-sundarkand-mandal-management-[a-z0-9-]+-sundarkand-mandal\\.vercel\\.app$/.test(host);
+  } catch {
+    return false;
+  }
+}
 function cors(req: Request) {
   const origin = req.headers.get("Origin") ?? "";
   const headers: Record<string, string> = {
@@ -19,7 +28,7 @@ function cors(req: Request) {
     "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
     "Vary": "Origin",
   };
-  if (allowedOrigins.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  if (isAllowedOrigin(origin)) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
 }
 function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
@@ -76,6 +85,8 @@ async function getManager(req: Request) {
 
 Deno.serve(async (req: Request) => {
   const headers = cors(req);
+  const origin = req.headers.get("Origin") ?? "";
+  if (origin && !isAllowedOrigin(origin)) return json({ error: "Origin not allowed." }, 403, headers);
   if (req.method === "OPTIONS") return new Response("ok", { headers });
   try {
     const url = new URL(req.url);
@@ -91,7 +102,7 @@ Deno.serve(async (req: Request) => {
       const admin = getAdmin();
       const stateHash = await sha256(state);
       const { data: stateRow, error: stateError } = await admin.from("google_drive_oauth_states")
-        .select("mandal_id,user_id,expires_at,used_at")
+        .select("mandal_id,user_id,expires_at,used_at,redirect_url")
         .eq("state_hash", stateHash).is("used_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
       if (stateError || !stateRow) throw new Error("OAuth state is invalid, expired, or already used.");
       const { data: consumed, error: consumeError } = await admin.from("google_drive_oauth_states")
@@ -127,7 +138,7 @@ Deno.serve(async (req: Request) => {
         updated_at: new Date().toISOString(),
       }, { onConflict: "mandal_id" });
       if (saveError) throw new Error("Google Drive connection could not be saved.");
-      const redirect = Deno.env.get("DRIVE_CONNECT_REDIRECT_URL")
+      const redirect = stateRow.redirect_url ?? Deno.env.get("DRIVE_CONNECT_REDIRECT_URL")
         ?? "https://shri-sundarkand-mandal-management.vercel.app/settings?drive=connected";
       return Response.redirect(redirect, 302);
     }
@@ -146,6 +157,9 @@ Deno.serve(async (req: Request) => {
       const stateHash = await sha256(state);
       const { error } = await admin.from("google_drive_oauth_states").insert({
         state_hash: stateHash, mandal_id: mandalId, user_id: user.id,
+        redirect_url: isAllowedOrigin(req.headers.get("Origin") ?? "")
+          ? new URL("/settings?drive=connected", req.headers.get("Origin")!).toString()
+          : (Deno.env.get("DRIVE_CONNECT_REDIRECT_URL") ?? "https://shri-sundarkand-mandal-management.vercel.app/settings?drive=connected"),
         expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
       });
       if (error) throw new Error("Could not start Google Drive authorization.");
