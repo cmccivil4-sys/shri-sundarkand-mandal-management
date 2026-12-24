@@ -26,13 +26,17 @@ function toIndianRecipient(phone: string) {
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
-  const cronSecret = Deno.env.get("BIRTHDAY_CRON_SECRET");
-  if (!cronSecret || req.headers.get("Authorization") !== `Bearer ${cronSecret}`) {
-    return json({ error: "Unauthorized scheduler request." }, 401);
-  }
+  const cronToken = (req.headers.get("Authorization") ?? "").match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
+  if (!cronToken) return json({ error: "Unauthorized scheduler request." }, 401);
 
   try {
     const db = adminClient();
+    const { data: validCronSecret, error: secretError } = await db.rpc("verify_birthday_cron_secret", {
+      p_secret: cronToken,
+    });
+    if (secretError || validCronSecret !== true) {
+      return json({ error: "Unauthorized scheduler request." }, 401);
+    }
     const { data: settings, error: settingsError } = await db.from("birthday_notification_settings")
       .select("mandal_id,sms_enabled,timezone,send_hour")
       .order("mandal_id");
