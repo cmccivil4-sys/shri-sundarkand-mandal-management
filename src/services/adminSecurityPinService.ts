@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { getActiveMandalContext } from './supabaseLedgerService';
+import { getActiveMandalContext, type MandalRole } from './supabaseLedgerService';
 
 function client() {
   if (!supabase) throw new Error('Supabase configuration is missing.');
@@ -16,7 +16,7 @@ function isMissingRpcError(err: unknown): boolean {
   );
 }
 
-export async function getUserPinStatus(): Promise<{ configured: boolean; role: 'admin' | 'sub_admin' | 'member' }> {
+export async function getUserPinStatus(): Promise<{ configured: boolean; role: MandalRole }> {
   const { mandalId, role } = await getActiveMandalContext();
   const { data, error } = await client().rpc('get_user_security_pin_status', { p_mandal_id: mandalId });
   if (!error) {
@@ -139,4 +139,3 @@ export async function resetMandalTransactions(
   if (error) throw error;
   return data as TransactionFactoryResetResult;
 }
-
