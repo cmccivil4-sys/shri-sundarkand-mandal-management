@@ -6,7 +6,6 @@ import {
   ArrowUpRight,
   Calendar,
   CalendarDays,
-  ChevronRight,
   Edit2,
   ExternalLink,
   Eye,
@@ -20,6 +19,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { Modal } from '../components/common/Modal';
+import { SectionOverviewCard, SectionPageFrame } from '../components/common/SectionPageView';
 import { IncomeForm } from '../components/income/IncomeForm';
 import { ExpenseForm } from '../components/expenses/ExpenseForm';
 import { ReceiptShareModal } from '../components/ledger/ReceiptShareModal';
@@ -869,56 +869,6 @@ const Programs: React.FC = () => {
 
       {/* Notice placeholder (confirmation now renders in dedicated Modal above overlays) */}
 
-      {/* Summary Counts (shown on कार्यक्रम यादी overview; each opens like its own page) */}
-      {viewMode === 'list' && sectionView === 'overview' && (
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
-        <button
-          type="button"
-          onClick={() => openSectionPage('upcoming')}
-          className="group flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white p-3.5 sm:p-4 text-left shadow-sm transition hover:border-amber-400 hover:shadow-md"
-        >
-          <div className="min-w-0">
-            <p className="text-[13px] sm:text-[13.5px] lg:text-sm font-medium leading-snug text-stone-600">आगामी कार्यक्रम</p>
-            <p className="mt-1 kpi-value text-amber-800">{counts.upcoming}</p>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="h-3 w-3 rounded-full bg-amber-500" aria-hidden="true" />
-            <ChevronRight className="h-4 w-4 text-amber-700 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => openSectionPage('running')}
-          className="group flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-white p-3.5 sm:p-4 text-left shadow-sm transition hover:border-emerald-400 hover:shadow-md"
-        >
-          <div className="min-w-0">
-            <p className="text-[13px] sm:text-[13.5px] lg:text-sm font-medium leading-snug text-stone-600">सुरू असलेले कार्यक्रम</p>
-            <p className="mt-1 kpi-value text-emerald-800">{counts.running}</p>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="h-3 w-3 rounded-full bg-emerald-600" aria-hidden="true" />
-            <ChevronRight className="h-4 w-4 text-emerald-700 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => openSectionPage('closed')}
-          className="group flex items-center justify-between gap-2 rounded-xl border border-stone-300 bg-white p-3.5 sm:p-4 text-left shadow-sm transition hover:border-stone-500 hover:shadow-md"
-        >
-          <div className="min-w-0">
-            <p className="text-[13px] sm:text-[13.5px] lg:text-sm font-medium leading-snug text-stone-600">बंद झालेले कार्यक्रम</p>
-            <p className="mt-1 kpi-value text-stone-700">{counts.closed}</p>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <FolderClosed className="h-5 w-5 text-stone-500" aria-hidden="true" />
-            <ChevronRight className="h-4 w-4 text-stone-600 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-          </div>
-        </button>
-      </div>
-      )}
-
       {viewMode === 'booking' ? (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D8C39A] bg-[#FBF8F1] px-4 py-2.5">
@@ -942,64 +892,31 @@ const Programs: React.FC = () => {
         </div>
       ) : activeSectionMeta ? (
         /* Dedicated full-page sub-view for आगामी / सुरू असलेले / बंद झालेले कार्यक्रम */
-        <section
+        <SectionPageFrame
           id={activeSectionMeta.sectionId}
-          aria-labelledby="heading-section-page"
-          className={`space-y-5 rounded-xl border ${activeSectionMeta.borderClass} ${activeSectionMeta.bgClass} p-4 sm:p-6 shadow-sm`}
+          parentLabel="कार्यक्रम व्यवस्थापन"
+          activeKey={sectionView as 'upcoming' | 'running' | 'closed'}
+          activeLabel={PROGRAM_STATUS_META[activeSectionMeta.status].sectionTitle}
+          activeSubtitle={activeSectionMeta.subtitle}
+          activeCount={activeSectionMeta.items.length}
+          activeIcon={
+            activeSectionMeta.status === 'COMPLETED' ? (
+              <FolderClosed className="h-5 w-5 shrink-0 text-stone-600" aria-hidden="true" />
+            ) : (
+              <span className={`h-3 w-3 shrink-0 rounded-full ${activeSectionMeta.dotClass}`} aria-hidden="true" />
+            )
+          }
+          tabs={[
+            { key: 'upcoming', label: 'आगामी', count: counts.upcoming },
+            { key: 'running', label: 'सुरू', count: counts.running },
+            { key: 'closed', label: 'बंद', count: counts.closed },
+          ]}
+          onBack={() => openSectionPage('overview')}
+          onSelectTab={(key) => openSectionPage(key)}
+          borderClassName={activeSectionMeta.borderClass}
+          bgClassName={activeSectionMeta.bgClass}
+          countClassName={activeSectionMeta.countClass}
         >
-          <div className="flex flex-col gap-3 border-b border-stone-200/80 pb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => openSectionPage('overview')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8C39A] bg-white px-3 py-1.5 text-xs font-semibold text-maroon transition hover:bg-cream"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>मागे जा</span>
-              </button>
-              <span className="text-xs text-stone-500">
-                कार्यक्रम व्यवस्थापन / {PROGRAM_STATUS_META[activeSectionMeta.status].sectionTitle}
-              </span>
-            </div>
-
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-gold-light bg-white p-0.5">
-              {([
-                { key: 'upcoming', label: `आगामी (${counts.upcoming})` },
-                { key: 'running', label: `सुरू (${counts.running})` },
-                { key: 'closed', label: `बंद (${counts.closed})` },
-              ] as const).map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => openSectionPage(tab.key)}
-                  aria-current={sectionView === tab.key ? 'page' : undefined}
-                  className={`rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition ${
-                    sectionView === tab.key
-                      ? 'bg-maroon text-[#FFF9EC]'
-                      : 'text-stone-700 hover:bg-cream-deep'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <h3 id="heading-section-page" className="flex items-center gap-2 page-title text-maroon">
-              {activeSectionMeta.status === 'COMPLETED' ? (
-                <FolderClosed className="h-5 w-5 shrink-0 text-stone-600" aria-hidden="true" />
-              ) : (
-                <span className={`h-3 w-3 shrink-0 rounded-full ${activeSectionMeta.dotClass}`} aria-hidden="true" />
-              )}
-              <span>{PROGRAM_STATUS_META[activeSectionMeta.status].sectionTitle}</span>
-              <span className={`text-base font-semibold tabular-nums ${activeSectionMeta.countClass}`}>
-                ({activeSectionMeta.items.length})
-              </span>
-            </h3>
-            <p className="mt-1 body-copy text-stone-600">{activeSectionMeta.subtitle}</p>
-          </div>
-
           {activeSectionMeta.items.length === 0 ? (
             <p className="rounded-xl border border-dashed border-stone-300 bg-white px-4 py-10 text-center text-sm text-stone-500">
               {activeSectionMeta.emptyText}
@@ -1022,151 +939,52 @@ const Programs: React.FC = () => {
               ))}
             </div>
           )}
-        </section>
+        </SectionPageFrame>
       ) : (
-        <div className="space-y-6">
-          {/* Section 1: आगामी कार्यक्रम */}
-          <section
+        <div className="space-y-3">
+          {/* All sections collapsed on overview; each opens its own dedicated URL-synced page view */}
+          <SectionOverviewCard
             id="programs-upcoming"
-            aria-labelledby="heading-upcoming"
-            className="space-y-4 rounded-xl border border-amber-200/80 bg-[#FFFDF7] p-4 sm:p-5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/70 pb-3">
-              <div>
-                <h3 id="heading-upcoming" className="flex items-center gap-2 section-title text-maroon">
-                  <span className="h-2.5 w-2.5 rounded-full bg-amber-500" aria-hidden="true" />
-                  <span>{PROGRAM_STATUS_META.PLANNED.sectionTitle}</span>
-                  <span className="text-[13.5px] sm:text-sm font-semibold text-amber-800 tabular-nums">
-                    ({grouped.upcoming.length})
-                  </span>
-                </h3>
-                <p className="mt-0.5 meta-text text-stone-600">
-                  {PROGRAM_STATUS_META.PLANNED.subtitle}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => openSectionPage('upcoming')}
-                className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-50"
-              >
-                <span>स्वतंत्र पानावर उघडा</span>
-                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
+            title={PROGRAM_STATUS_META.PLANNED.sectionTitle}
+            subtitle={PROGRAM_STATUS_META.PLANNED.subtitle}
+            count={grouped.upcoming.length}
+            icon={<span className="h-3 w-3 rounded-full bg-amber-500" aria-hidden="true" />}
+            borderClassName="border-amber-200/90 hover:border-amber-400"
+            bgClassName="bg-[#FFFDF7] hover:bg-amber-50/40"
+            countClassName="text-amber-800"
+            iconBoxClassName="border-amber-200 bg-white"
+            onClick={() => openSectionPage('upcoming')}
+          />
 
-            {grouped.upcoming.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-amber-200 bg-white px-4 py-6 text-center text-sm text-stone-500">
-                {PROGRAM_STATUS_META.PLANNED.emptyText}
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {grouped.upcoming.map((program) => (
-                  <ProgramCard
-                    key={program.id}
-                    program={program}
-                    summary={summariesByProgramId.get(program.id) ?? emptySummary}
-                    currencySymbol={currencySymbol}
-                    isAdmin={isAdmin}
-                    busyId={busyId}
-                    onOpenDetail={openDetailModal}
-                    onStatusChange={(p, status) => void handleStatusChange(p, status)}
-                    onEdit={openEditModal}
-                    onRequestDelete={handleRequestDelete}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Section 2: सुरू असलेले कार्यक्रम */}
-          <section
+          <SectionOverviewCard
             id="programs-running"
-            aria-labelledby="heading-running"
-            className="space-y-4 rounded-xl border border-emerald-200/80 bg-[#F8FCF9] p-4 sm:p-5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200/70 pb-3">
-              <div>
-                <h3 id="heading-running" className="flex items-center gap-2 section-title text-maroon">
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" aria-hidden="true" />
-                  <span>{PROGRAM_STATUS_META.ONGOING.sectionTitle}</span>
-                  <span className="text-[13.5px] sm:text-sm font-semibold text-emerald-800 tabular-nums">
-                    ({grouped.running.length})
-                  </span>
-                </h3>
-                <p className="mt-0.5 meta-text text-stone-600">
-                  {PROGRAM_STATUS_META.ONGOING.subtitle}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => openSectionPage('running')}
-                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-50"
-              >
-                <span>स्वतंत्र पानावर उघडा</span>
-                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
+            title={PROGRAM_STATUS_META.ONGOING.sectionTitle}
+            subtitle={PROGRAM_STATUS_META.ONGOING.subtitle}
+            count={grouped.running.length}
+            icon={<span className="h-3 w-3 rounded-full bg-emerald-600" aria-hidden="true" />}
+            borderClassName="border-emerald-200/90 hover:border-emerald-400"
+            bgClassName="bg-[#F8FCF9] hover:bg-emerald-50/40"
+            countClassName="text-emerald-800"
+            iconBoxClassName="border-emerald-200 bg-white"
+            onClick={() => openSectionPage('running')}
+          />
 
-            {grouped.running.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-emerald-200 bg-white px-4 py-6 text-center text-sm text-stone-500">
-                {PROGRAM_STATUS_META.ONGOING.emptyText}
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {grouped.running.map((program) => (
-                  <ProgramCard
-                    key={program.id}
-                    program={program}
-                    summary={summariesByProgramId.get(program.id) ?? emptySummary}
-                    currencySymbol={currencySymbol}
-                    isAdmin={isAdmin}
-                    busyId={busyId}
-                    onOpenDetail={openDetailModal}
-                    onStatusChange={(p, status) => void handleStatusChange(p, status)}
-                    onEdit={openEditModal}
-                    onRequestDelete={handleRequestDelete}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Section 3: बंद झालेले कार्यक्रम (Opens as a dedicated new page view) */}
-          <section
+          <SectionOverviewCard
             id="programs-closed-folder"
-            aria-labelledby="heading-closed"
-            className="overflow-hidden rounded-xl border border-stone-300 bg-stone-50 shadow-sm"
-          >
-            <button
-              type="button"
-              onClick={() => openSectionPage('closed')}
-              className="group flex w-full items-center justify-between gap-3 px-4 py-4 text-left transition hover:bg-stone-100 sm:px-5"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-stone-300 bg-white text-stone-700">
-                  <FolderClosed className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <h3 id="heading-closed" className="section-title text-stone-800">
-                    {PROGRAM_STATUS_META.COMPLETED.sectionTitle}{' '}
-                    <span className="text-[13.5px] sm:text-sm font-semibold text-stone-600 tabular-nums">
-                      ({grouped.closed.length})
-                    </span>
-                  </h3>
-                  <p className="meta-text text-stone-600">
-                    {isAdmin
-                      ? PROGRAM_STATUS_META.COMPLETED.subtitle
-                      : 'पूर्ण झालेले किंवा बंद केलेले कार्यक्रम.'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0 text-xs font-semibold text-stone-700">
-                <span className="hidden sm:inline">स्वतंत्र पानावर उघडा</span>
-                <ChevronRight className="h-5 w-5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-              </div>
-            </button>
-          </section>
+            title={PROGRAM_STATUS_META.COMPLETED.sectionTitle}
+            subtitle={
+              isAdmin
+                ? PROGRAM_STATUS_META.COMPLETED.subtitle
+                : 'पूर्ण झालेले किंवा बंद केलेले कार्यक्रम.'
+            }
+            count={grouped.closed.length}
+            icon={<FolderClosed className="h-5 w-5 text-stone-700" aria-hidden="true" />}
+            borderClassName="border-stone-300 hover:border-stone-500"
+            bgClassName="bg-stone-50 hover:bg-stone-100"
+            countClassName="text-stone-600"
+            iconBoxClassName="border-stone-300 bg-white"
+            onClick={() => openSectionPage('closed')}
+          />
         </div>
       )}
 

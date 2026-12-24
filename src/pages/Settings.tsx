@@ -12,21 +12,28 @@ import {
   ChevronDown,
   FileText,
   Sliders,
+  User,
+  Sparkles,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AccountingScope, MandalSettings, PaymentMode } from '../types/Transaction';
 import { getCloudSettings, saveCloudSettings, CLOUD_DEFAULT_SETTINGS } from '../services/cloudSettingsService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { clearAllAppData } from '../services/clearDataService';
 import { ProfileSettingsSection } from '../components/settings/ProfileSettingsSection';
 import { AppUpdateNoticeSection } from '../components/settings/AppUpdateNoticeSection';
+import { SectionOverviewCard, SectionPageFrame, type SectionPageTabItem } from '../components/common/SectionPageView';
 import AdminPinPreflight from '../components/AdminPinPreflight';
 import { usePinVerification } from '../contexts/PinVerificationContext';
 import { getRolePermissions, type AppRole } from '../utils/rolePermissions';
 
 type SettingsSectionKey = 'profile' | 'updates' | 'admin' | 'mandal' | 'reset';
 
+const isSettingsSectionKey = (v: string | null): v is SettingsSectionKey =>
+  v === 'profile' || v === 'updates' || v === 'admin' || v === 'mandal' || v === 'reset';
+
 const Settings: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [role, setRole] = useState<AppRole | null>(null);
   const perms = getRolePermissions(role);
   const isAdmin = perms.canEditMandalSettings;
@@ -37,15 +44,19 @@ const Settings: React.FC = () => {
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const { requirePin } = usePinVerification();
 
-  const [activeSection, setActiveSection] = useState<SettingsSectionKey | null>(null);
+  const rawSection = searchParams.get('section');
+  const activeSection: SettingsSectionKey | null = isSettingsSectionKey(rawSection) ? rawSection : null;
   const [activeResetSubtab, setActiveResetSubtab] = useState<'pin' | 'cache' | null>(null);
 
-  const toggleSection = (key: SettingsSectionKey) => {
-    setActiveSection((prev) => {
-      const next = prev === key ? null : key;
-      if (next !== 'reset') setActiveResetSubtab(null);
+  const openSection = (key: SettingsSectionKey | null) => {
+    if (key !== 'reset') setActiveResetSubtab(null);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (key) next.set('section', key);
+      else next.delete('section');
       return next;
     });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const toggleResetSubtab = (subtab: 'pin' | 'cache') => {
@@ -165,123 +176,123 @@ const Settings: React.FC = () => {
     }
   };
 
+  const settingsTabs: SectionPageTabItem<SettingsSectionKey>[] = [
+    { key: 'profile', label: 'प्रोफाइल' },
+    { key: 'updates', label: 'ॲप अपडेट' },
+    ...(isManager ? [{ key: 'admin' as const, label: isAdmin ? 'Data Management' : 'व्यवस्थापन दुवे' }] : []),
+    ...(isManager ? [{ key: 'mandal' as const, label: 'मंडळ सेटिंग्ज' }] : []),
+    ...(isAdmin ? [{ key: 'reset' as const, label: 'रीसेट / PIN' }] : []),
+  ];
+
+  const resolvedSection: SettingsSectionKey | null =
+    (activeSection === 'admin' || activeSection === 'mandal') && !isManager
+      ? null
+      : activeSection === 'reset' && !isAdmin
+      ? null
+      : activeSection;
+
   return (
-    <div className="space-y-4 max-w-4xl">
+    <div className="space-y-4 max-w-5xl mx-auto">
       <div className="pb-3 border-b">
         <h2 className="page-title text-gray-800 flex items-center gap-2">
           <SettingsIcon className="w-5 h-5 sm:w-6 sm:h-6 text-forest shrink-0" />
           <span>सेटिंग्ज</span>
         </h2>
         <p className="body-copy text-gray-500 mt-1">
-          खालीलपैकी आवश्यक विभागावर क्लिक करून सेटिंग्ज उघडा.
+          खालीलपैकी आवश्यक विभागावर क्लिक करून सेटिंग्ज स्वतंत्र पानावर उघडा.
         </p>
       </div>
 
-      {/* Section 1: Profile Edit (All 4 Approved Roles) */}
-      <ProfileSettingsSection
-        isOpen={activeSection === 'profile'}
-        onToggle={() => toggleSection('profile')}
-      />
-
-      {/* Section 2: App Update Notice & Version Info (All 4 Approved Roles) */}
-      <AppUpdateNoticeSection
-        isOpen={activeSection === 'updates'}
-        onToggle={() => toggleSection('updates')}
-      />
-
-      {/* Section 3: Admin & Co-Admin Management Shortcuts (Cloud Backup Admin-only) */}
-      {isManager && (
-        <section id="admin-data-management" className="rounded-xl border bg-white shadow-sm overflow-hidden">
-          <button
-            type="button"
-            onClick={() => toggleSection('admin')}
-            aria-expanded={activeSection === 'admin'}
-            aria-controls="admin-data-management-panel"
-            className="w-full flex items-center justify-between gap-4 p-5 text-left hover:bg-gray-50 transition"
-          >
-            <div className="min-w-0">
-              <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                <Sliders className="w-5 h-5 text-amber-700 shrink-0" />
-                <span>{isAdmin ? 'Admin Data Management' : 'व्यवस्थापन दुवे (Co-Admin)'}</span>
-              </h3>
-              <p className="text-sm text-gray-500 mt-0.5">
-                {isAdmin
-                  ? 'Cloud backup, जमा-खर्च व्यवस्थापन आणि सभासद प्रवेश व्यवस्थापन.'
-                  : 'जमा-खर्च व्यवस्थापन आणि सभासद प्रवेश व्यवस्थापन.'}
-              </p>
-            </div>
-            <ChevronDown
-              className={`w-5 h-5 text-gray-500 shrink-0 transition-transform duration-200 ${
-                activeSection === 'admin' ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
-
-          {activeSection === 'admin' && (
-            <div id="admin-data-management-panel" className="px-6 pb-6 pt-4 border-t space-y-3">
-              <div className="flex flex-wrap gap-3">
-                {isAdmin && (
-                  <Link
-                    to="/backup"
-                    className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 transition"
-                  >
-                    <DatabaseBackup className="h-4 w-4" />
-                    <span>Cloud Backup व Export</span>
-                  </Link>
-                )}
-                <Link
-                  to="/transactions"
-                  className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
-                >
-                  <ClipboardCheck className="h-4 w-4" />
-                  <span>जमा-खर्च व्यवस्थापन</span>
-                </Link>
-                <Link
-                  to="/members#user-accounts"
-                  className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
-                >
-                  <Users className="h-4 w-4" />
-                  <span>User Accounts व सभासद व्यवस्थापन</span>
-                </Link>
-              </div>
-              <p className="text-xs text-amber-800">
-                {isAdmin
-                  ? 'Cloud Backup, Factory Reset आणि आमंत्रण लिंक अधिकार फक्त मुख्य प्रशासकाकडे (Admin) आहेत.'
-                  : 'Cloud Backup व Factory Reset फक्त मुख्य प्रशासकासाठी (Admin) राखीव आहेत.'}
-              </p>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Section 4: मंडळ व अहवाल सेटिंग्ज (Admin edit, Co-Admin read-only) */}
-      {isManager && (
-      <section id="mandal-report-settings" className="bg-white rounded-xl border shadow-sm overflow-hidden">
-        <button
-          type="button"
-          onClick={() => toggleSection('mandal')}
-          aria-expanded={activeSection === 'mandal'}
-          aria-controls="mandal-report-settings-panel"
-          className="w-full flex items-center justify-between gap-4 p-5 text-left hover:bg-gray-50 transition"
+      {resolvedSection === 'profile' ? (
+        <SectionPageFrame
+          id="profile-settings-page"
+          parentLabel="सेटिंग्ज"
+          activeKey="profile"
+          activeLabel="माझे प्रोफाइल"
+          activeSubtitle="नाव, मोबाईल क्रमांक, ईमेल आणि पासवर्ड बदला."
+          activeIcon={<User className="w-5 h-5 text-forest shrink-0" />}
+          tabs={settingsTabs}
+          onBack={() => openSection(null)}
+          onSelectTab={(k) => openSection(k)}
         >
-          <div className="min-w-0">
-            <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-              <FileText className="w-5 h-5 text-forest shrink-0" />
-              <span>मंडळ व अहवाल सेटिंग्ज</span>
-            </h3>
-            <p className="text-sm text-gray-500 mt-0.5">
-              मंडळाची माहिती, डीफॉल्ट पेमेंट मोड/खाते प्रकार आणि PDF/Excel अहवाल पर्याय.
+          <ProfileSettingsSection isOpen onToggle={() => {}} embedded />
+        </SectionPageFrame>
+      ) : resolvedSection === 'updates' ? (
+        <SectionPageFrame
+          id="app-update-notice-page"
+          parentLabel="सेटिंग्ज"
+          activeKey="updates"
+          activeLabel="ॲप आवृत्ती व अपडेट सूचना"
+          activeSubtitle="सध्याची आवृत्ती व नवीनतम बदलांची माहिती."
+          activeIcon={<Sparkles className="w-5 h-5 text-amber-700 shrink-0" />}
+          tabs={settingsTabs}
+          onBack={() => openSection(null)}
+          onSelectTab={(k) => openSection(k)}
+        >
+          <AppUpdateNoticeSection isOpen onToggle={() => {}} embedded />
+        </SectionPageFrame>
+      ) : resolvedSection === 'admin' && isManager ? (
+        <SectionPageFrame
+          id="admin-data-management"
+          parentLabel="सेटिंग्ज"
+          activeKey="admin"
+          activeLabel={isAdmin ? 'Admin Data Management' : 'व्यवस्थापन दुवे (Co-Admin)'}
+          activeSubtitle={
+            isAdmin
+              ? 'Cloud backup, जमा-खर्च व्यवस्थापन आणि सभासद प्रवेश व्यवस्थापन.'
+              : 'जमा-खर्च व्यवस्थापन आणि सभासद प्रवेश व्यवस्थापन.'
+          }
+          activeIcon={<Sliders className="w-5 h-5 text-amber-700 shrink-0" />}
+          tabs={settingsTabs}
+          onBack={() => openSection(null)}
+          onSelectTab={(k) => openSection(k)}
+        >
+          <div id="admin-data-management-panel" className="space-y-3">
+            <div className="flex flex-wrap gap-3">
+              {isAdmin && (
+                <Link
+                  to="/backup"
+                  className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 transition"
+                >
+                  <DatabaseBackup className="h-4 w-4" />
+                  <span>Cloud Backup व Export</span>
+                </Link>
+              )}
+              <Link
+                to="/transactions"
+                className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
+              >
+                <ClipboardCheck className="h-4 w-4" />
+                <span>जमा-खर्च व्यवस्थापन</span>
+              </Link>
+              <Link
+                to="/members#user-accounts"
+                className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
+              >
+                <Users className="h-4 w-4" />
+                <span>User Accounts व सभासद व्यवस्थापन</span>
+              </Link>
+            </div>
+            <p className="text-xs text-amber-800">
+              {isAdmin
+                ? 'Cloud Backup, Factory Reset आणि आमंत्रण लिंक अधिकार फक्त मुख्य प्रशासकाकडे (Admin) आहेत.'
+                : 'Cloud Backup व Factory Reset फक्त मुख्य प्रशासकासाठी (Admin) राखीव आहेत.'}
             </p>
           </div>
-          <ChevronDown
-            className={`w-5 h-5 text-gray-500 shrink-0 transition-transform duration-200 ${
-              activeSection === 'mandal' ? 'rotate-180' : ''
-            }`}
-          />
-        </button>
-
-        {activeSection === 'mandal' && (
-          <form id="mandal-report-settings-panel" onSubmit={handleSave} className="px-6 pb-6 pt-4 border-t space-y-5">
+        </SectionPageFrame>
+      ) : resolvedSection === 'mandal' && isManager ? (
+        <SectionPageFrame
+          id="mandal-report-settings"
+          parentLabel="सेटिंग्ज"
+          activeKey="mandal"
+          activeLabel="मंडळ व अहवाल सेटिंग्ज"
+          activeSubtitle="मंडळाची माहिती, डीफॉल्ट पेमेंट मोड/खाते प्रकार आणि PDF/Excel अहवाल पर्याय."
+          activeIcon={<FileText className="w-5 h-5 text-forest shrink-0" />}
+          tabs={settingsTabs}
+          onBack={() => openSection(null)}
+          onSelectTab={(k) => openSection(k)}
+        >
+          <form id="mandal-report-settings-panel" onSubmit={handleSave} className="space-y-5">
             {loading && <p className="text-sm text-gray-500">सेटिंग्ज लोड होत आहेत…</p>}
             {!isAdmin && (
               <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
@@ -409,38 +420,21 @@ const Settings: React.FC = () => {
               </button>
             </div>
           </form>
-        )}
-      </section>
-      )}
-
-      {/* Section 5: फॅक्टरी डेटा रीसेट (Admin Only — Collapsible: PIN Preflight + Option A Settings/Cache Reset) */}
-      {isAdmin && (
-        <section id="factory-reset" className="bg-white rounded-xl border border-amber-200 shadow-sm overflow-hidden">
-          <button
-            type="button"
-            onClick={() => toggleSection('reset')}
-            aria-expanded={activeSection === 'reset'}
-            aria-controls="factory-reset-panel"
-            className="w-full flex items-center justify-between gap-4 p-5 text-left hover:bg-amber-50/40 transition"
-          >
-            <div className="min-w-0">
-              <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                <ShieldAlert className="w-5 h-5 text-amber-700 shrink-0" />
-                <span>फॅक्टरी डेटा रीसेट व सुरक्षा PIN</span>
-              </h3>
-              <p className="text-sm text-gray-500 mt-0.5">
-                Admin सुरक्षा PIN व्यवस्थापित करा किंवा मंडळ सेटिंग्ज व स्थानिक कॅशे डीफॉल्टवर आणा.
-              </p>
-            </div>
-            <ChevronDown
-              className={`w-5 h-5 text-gray-500 shrink-0 transition-transform duration-200 ${
-                activeSection === 'reset' ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
-
-          {activeSection === 'reset' && (
-            <div id="factory-reset-panel" className="px-6 pb-6 pt-4 border-t border-amber-100 space-y-3">
+        </SectionPageFrame>
+      ) : resolvedSection === 'reset' && isAdmin ? (
+        <SectionPageFrame
+          id="factory-reset"
+          parentLabel="सेटिंग्ज"
+          activeKey="reset"
+          activeLabel="फॅक्टरी डेटा रीसेट व सुरक्षा PIN"
+          activeSubtitle="Admin सुरक्षा PIN व्यवस्थापित करा किंवा मंडळ सेटिंग्ज व स्थानिक कॅशे डीफॉल्टवर आणा."
+          activeIcon={<ShieldAlert className="w-5 h-5 text-amber-700 shrink-0" />}
+          tabs={settingsTabs}
+          onBack={() => openSection(null)}
+          onSelectTab={(k) => openSection(k)}
+          borderClassName="border-amber-200"
+        >
+            <div id="factory-reset-panel" className="space-y-3">
               {/* Subtab 1: Admin Security PIN */}
               <div className="rounded-lg border border-amber-200 overflow-hidden">
                 <button
@@ -545,8 +539,59 @@ const Settings: React.FC = () => {
                 )}
               </div>
             </div>
+        </SectionPageFrame>
+      ) : (
+        <div className="space-y-3">
+          <SectionOverviewCard
+            id="profile-settings"
+            title="माझे प्रोफाइल"
+            subtitle="नाव, मोबाईल क्रमांक, ईमेल आणि पासवर्ड बदला."
+            icon={<User className="w-5 h-5 text-forest shrink-0" />}
+            onClick={() => openSection('profile')}
+          />
+          <SectionOverviewCard
+            id="app-update-notice"
+            title="ॲप आवृत्ती व अपडेट सूचना"
+            subtitle="सध्याची आवृत्ती व नवीनतम बदलांची माहिती."
+            icon={<Sparkles className="w-5 h-5 text-amber-700 shrink-0" />}
+            iconBoxClassName="border-amber-200 bg-amber-50"
+            onClick={() => openSection('updates')}
+          />
+          {isManager && (
+            <SectionOverviewCard
+              id="admin-data-management"
+              title={isAdmin ? 'Admin Data Management' : 'व्यवस्थापन दुवे (Co-Admin)'}
+              subtitle={
+                isAdmin
+                  ? 'Cloud backup, जमा-खर्च व्यवस्थापन आणि सभासद प्रवेश व्यवस्थापन.'
+                  : 'जमा-खर्च व्यवस्थापन आणि सभासद प्रवेश व्यवस्थापन.'
+              }
+              icon={<Sliders className="w-5 h-5 text-amber-700 shrink-0" />}
+              iconBoxClassName="border-amber-200 bg-amber-50"
+              onClick={() => openSection('admin')}
+            />
           )}
-        </section>
+          {isManager && (
+            <SectionOverviewCard
+              id="mandal-report-settings"
+              title="मंडळ व अहवाल सेटिंग्ज"
+              subtitle="मंडळाची माहिती, डीफॉल्ट पेमेंट मोड/खाते प्रकार आणि PDF/Excel अहवाल पर्याय."
+              icon={<FileText className="w-5 h-5 text-forest shrink-0" />}
+              onClick={() => openSection('mandal')}
+            />
+          )}
+          {isAdmin && (
+            <SectionOverviewCard
+              id="factory-reset"
+              title="फॅक्टरी डेटा रीसेट व सुरक्षा PIN"
+              subtitle="Admin सुरक्षा PIN व्यवस्थापित करा किंवा मंडळ सेटिंग्ज व स्थानिक कॅशे डीफॉल्टवर आणा."
+              icon={<ShieldAlert className="w-5 h-5 text-amber-700 shrink-0" />}
+              borderClassName="border-amber-200 hover:border-amber-400"
+              iconBoxClassName="border-amber-200 bg-amber-50"
+              onClick={() => openSection('reset')}
+            />
+          )}
+        </div>
       )}
     </div>
   );

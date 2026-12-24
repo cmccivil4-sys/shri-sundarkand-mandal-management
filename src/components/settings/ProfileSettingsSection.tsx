@@ -14,9 +14,14 @@ type ProfileSubtabKey = 'identity' | 'email' | 'password';
 interface ProfileSettingsSectionProps {
   isOpen: boolean;
   onToggle: () => void;
+  embedded?: boolean;
 }
 
-export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({ isOpen, onToggle }) => {
+export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
+  isOpen,
+  onToggle,
+  embedded = false,
+}) => {
   const [activeSubtab, setActiveSubtab] = useState<ProfileSubtabKey | null>(null);
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<'admin' | 'sub_admin' | 'member' | 'user' | null>(null);
@@ -175,48 +180,24 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({ 
     );
   };
 
-  return (
-    <section id="profile-edit" className="bg-white rounded-xl border shadow-sm overflow-hidden">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={isOpen}
-        aria-controls="profile-edit-panel"
-        className="w-full flex items-center justify-between gap-4 p-5 text-left hover:bg-gray-50 transition"
-      >
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-              <User className="w-5 h-5 text-forest shrink-0" />
-              <span>प्रोफाइल संपादन</span>
-            </h3>
-            {role && (
-              <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-medium text-amber-900">
-                {role === 'admin'
-                  ? 'प्रशासक (Admin)'
-                  : role === 'sub_admin'
-                  ? 'सह-प्रशासक (Co-Admin)'
-                  : role === 'member'
-                  ? 'सभासद (Member)'
-                  : 'वापरकर्ता (User)'}
-              </span>
-            )}
-          </div>
-          <p className="text-sm text-gray-500 mt-0.5">
-            नाव, मोबाईल क्रमांक, लॉगिन ईमेल आणि पासवर्ड बदला.
-          </p>
+  const panelContent = (
+    <div id="profile-edit-panel" className={embedded ? 'space-y-3' : 'px-6 pb-6 pt-4 border-t space-y-3'}>
+      {embedded && role && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-md bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-medium text-amber-900">
+            प्रवेश स्तर:{' '}
+            {role === 'admin'
+              ? 'प्रशासक (Admin)'
+              : role === 'sub_admin'
+              ? 'सह-प्रशासक (Co-Admin)'
+              : role === 'member'
+              ? 'सभासद (Member)'
+              : 'वापरकर्ता (User)'}
+          </span>
         </div>
-        <ChevronDown
-          className={`w-5 h-5 text-gray-500 shrink-0 transition-transform duration-200 ${
-            isOpen ? 'rotate-180' : ''
-          }`}
-        />
-      </button>
-
-      {isOpen && (
-        <div id="profile-edit-panel" className="px-6 pb-6 pt-4 border-t space-y-3">
-          {loading ? (
-            <p className="text-sm text-gray-500">प्रोफाइल माहिती लोड होत आहे…</p>
+      )}
+      {loading ? (
+        <p className="text-sm text-gray-500">प्रोफाइल माहिती लोड होत आहे…</p>
           ) : (
             <div className="space-y-3">
               {/* Subtab 1: Name & Mobile */}
@@ -433,8 +414,56 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({ 
               </div>
             </div>
           )}
+    </div>
+  );
+
+  if (embedded) {
+    return (
+      <div id="profile-edit" className="space-y-3">
+        {panelContent}
+      </div>
+    );
+  }
+
+  return (
+    <section id="profile-edit" className="bg-white rounded-xl border shadow-sm overflow-hidden">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={isOpen}
+        aria-controls="profile-edit-panel"
+        className="w-full flex items-center justify-between gap-4 p-5 text-left hover:bg-gray-50 transition"
+      >
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+              <User className="w-5 h-5 text-forest shrink-0" />
+              <span>प्रोफाइल संपादन</span>
+            </h3>
+            {role && (
+              <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-medium text-amber-900">
+                {role === 'admin'
+                  ? 'प्रशासक (Admin)'
+                  : role === 'sub_admin'
+                  ? 'सह-प्रशासक (Co-Admin)'
+                  : role === 'member'
+                  ? 'सभासद (Member)'
+                  : 'वापरकर्ता (User)'}
+              </span>
+            )}
+          </div>
+          <p className="text-sm text-gray-500 mt-0.5">
+            नाव, मोबाईल क्रमांक, लॉगिन ईमेल आणि पासवर्ड बदला.
+          </p>
         </div>
-      )}
+        <ChevronDown
+          className={`w-5 h-5 text-gray-500 shrink-0 transition-transform duration-200 ${
+            isOpen ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+
+      {isOpen && panelContent}
     </section>
   );
 };

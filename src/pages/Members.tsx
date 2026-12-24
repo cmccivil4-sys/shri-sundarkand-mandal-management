@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Users, Mail, Copy, Check, Ban, RefreshCw, AlertTriangle, BookUser, Cake, FileText, ArrowRight } from 'lucide-react';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import {
@@ -14,7 +14,7 @@ import { usePinVerification } from '../contexts/PinVerificationContext';
 import { UserAccountsPanel } from '../components/UserAccountsPanel';
 import { MemberDirectoryPanel } from '../components/members/MemberDirectoryPanel';
 import { BirthdayListPanel } from '../components/members/BirthdayListPanel';
-import { CollapsibleSection } from '../components/common/CollapsibleSection';
+import { SectionOverviewCard, SectionPageFrame, type SectionPageTabItem } from '../components/common/SectionPageView';
 import type { MandalSettings, Member } from '../types/Transaction';
 import {
   getInvitationStatusBadgeClass,
@@ -25,6 +25,9 @@ import {
 
 type MembersSectionKey = 'accounts' | 'directory' | 'birthdays' | 'invite' | 'settings';
 type InviteNotice = { type: 'ok' | 'err' | 'warn'; text: string };
+
+const isMembersSectionKey = (v: string | null): v is MembersSectionKey =>
+  v === 'accounts' || v === 'directory' || v === 'birthdays' || v === 'invite' || v === 'settings';
 
 async function copyTextToClipboard(text: string): Promise<void> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -51,6 +54,7 @@ async function copyTextToClipboard(text: string): Promise<void> {
 
 const Members: React.FC = () => {
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isSubAdmin, setIsSubAdmin] = useState(false);
@@ -70,12 +74,20 @@ const Members: React.FC = () => {
   const [directoryLoading, setDirectoryLoading] = useState(false);
   const [directoryError, setDirectoryError] = useState('');
   const [mandalSettings, setMandalSettings] = useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
-  const [activeSection, setActiveSection] = useState<MembersSectionKey | null>('accounts');
   const { requirePin } = usePinVerification();
 
-  const toggleSection = (section: MembersSectionKey) => {
-    setActiveSection((prev) => (prev === section ? null : section));
-  };
+  const rawSection = searchParams.get('section');
+  const activeSection: MembersSectionKey | null = isMembersSectionKey(rawSection) ? rawSection : null;
+
+  const openSection = useCallback((section: MembersSectionKey | null) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (section) next.set('section', section);
+      else next.delete('section');
+      return next;
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [setSearchParams]);
 
   const refreshDirectory = useCallback(async () => {
     setDirectoryLoading(true);
@@ -161,16 +173,11 @@ const Members: React.FC = () => {
     if (!location.hash) return;
     const id = location.hash.replace(/^#/, '');
     if (id === 'invite' || id === 'invite-member') {
-      setActiveSection('invite');
+      openSection('invite');
     } else if (id === 'user-accounts') {
-      setActiveSection('accounts');
+      openSection('accounts');
     }
-    const timer = window.setTimeout(() => {
-      const target = document.getElementById(id);
-      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 100);
-    return () => window.clearTimeout(timer);
-  }, [location.hash, isAdmin, loading]);
+  }, [location.hash, isAdmin, loading, openSection]);
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -246,6 +253,17 @@ const Members: React.FC = () => {
     }
   };
 
+  const membersTabs: SectionPageTabItem<MembersSectionKey>[] = [
+    { key: 'accounts', label: 'User Accounts' },
+    ...(isAdmin ? [{ key: 'invite' as const, label: 'आमंत्रण', count: invitations.length }] : []),
+    { key: 'directory', label: 'सभासद निर्देशिका', count: directoryMembers.length },
+    { key: 'birthdays', label: 'वाढदिवस' },
+    { key: 'settings', label: 'मंडळ सेटिंग्ज' },
+  ];
+
+  const resolvedSection: MembersSectionKey | null =
+    activeSection === 'invite' && !isAdmin ? null : activeSection;
+
   return (
     <div className="space-y-4">
       <div className="pb-3 border-b">
@@ -255,30 +273,37 @@ const Members: React.FC = () => {
         </h2>
         <p className="body-copy text-gray-500 mt-1">
           {isSubAdmin
-            ? 'खालील विभागावर क्लिक करून User Accounts व्यवस्थापित करा.'
-            : 'खालीलपैकी आवश्यक विभागावर क्लिक करून व्यवस्थापन उघडा.'}
+            ? 'खालील विभागावर क्लिक करून स्वतंत्र पानावर व्यवस्थापित करा.'
+            : 'खालीलपैकी आवश्यक विभागावर क्लिक करून व्यवस्थापन स्वतंत्र पानावर उघडा.'}
         </p>
       </div>
 
-      <CollapsibleSection
-        id="user-accounts"
-        title="User Accounts"
-        subtitle="ॲपवर नोंदणी केलेली सर्व खाती व Designation व्यवस्थापन"
-        icon={<Users className="w-5 h-5 text-forest shrink-0" />}
-        isOpen={activeSection === 'accounts'}
-        onToggle={() => toggleSection('accounts')}
-      >
-        <UserAccountsPanel embedded />
-      </CollapsibleSection>
-
-      {isAdmin && (
-        <CollapsibleSection
+      {resolvedSection === 'accounts' ? (
+        <SectionPageFrame
+          id="user-accounts"
+          parentLabel="सभासद व्यवस्थापन"
+          activeKey="accounts"
+          activeLabel="User Accounts"
+          activeSubtitle="ॲपवर नोंदणी केलेली सर्व खाती व Designation व्यवस्थापन"
+          activeIcon={<Users className="w-5 h-5 text-forest shrink-0" />}
+          tabs={membersTabs}
+          onBack={() => openSection(null)}
+          onSelectTab={(k) => openSection(k)}
+        >
+          <UserAccountsPanel embedded />
+        </SectionPageFrame>
+      ) : resolvedSection === 'invite' && isAdmin ? (
+        <SectionPageFrame
           id="invite-member"
-          title="ॲप प्रवेशासाठी सदस्य आमंत्रित करा"
-          subtitle="नवीन सदस्य आमंत्रण लिंक तयार करा व प्रलंबित आमंत्रणे पहा."
-          icon={<Mail className="h-5 w-5 text-forest shrink-0" />}
-          isOpen={activeSection === 'invite'}
-          onToggle={() => toggleSection('invite')}
+          parentLabel="सभासद व्यवस्थापन"
+          activeKey="invite"
+          activeLabel="ॲप प्रवेशासाठी सदस्य आमंत्रित करा"
+          activeSubtitle="नवीन सदस्य आमंत्रण लिंक तयार करा व प्रलंबित आमंत्रणे पहा."
+          activeCount={invitations.length}
+          activeIcon={<Mail className="h-5 w-5 text-forest shrink-0" />}
+          tabs={membersTabs}
+          onBack={() => openSection(null)}
+          onSelectTab={(k) => openSection(k)}
         >
           <div className="space-y-4">
             <form noValidate onSubmit={handleInvite} className="flex flex-col sm:flex-row gap-2">
@@ -466,76 +491,129 @@ const Members: React.FC = () => {
               )}
             </div>
           </div>
-        </CollapsibleSection>
-      )}
-
-      <CollapsibleSection
-        id="member-directory"
-        title="सभासद निर्देशिका (Member Directory)"
-        subtitle="मंडळातील सभासदांची नावे, संपर्क, पदे आणि स्थिती व्यवस्थापित करा."
-        icon={<BookUser className="h-5 w-5 text-forest shrink-0" />}
-        isOpen={activeSection === 'directory'}
-        onToggle={() => toggleSection('directory')}
-      >
-        <MemberDirectoryPanel
-          members={directoryMembers}
-          loading={directoryLoading}
-          error={directoryError}
-          canManage={isAdmin || isSubAdmin}
-          canDelete={isAdmin}
-          onRefresh={refreshDirectory}
-        />
-      </CollapsibleSection>
-
-      <CollapsibleSection
-        id="member-birthdays"
-        title="आगामी वाढदिवस यादी"
-        subtitle="सक्रिय सभासदांचे आजचे व आगामी वाढदिवस."
-        icon={<Cake className="h-5 w-5 text-amber-700 shrink-0" />}
-        isOpen={activeSection === 'birthdays'}
-        onToggle={() => toggleSection('birthdays')}
-      >
-        <BirthdayListPanel members={directoryMembers} />
-      </CollapsibleSection>
-
-      <CollapsibleSection
-        id="mandal-report-summary-settings"
-        title="मंडळ व अहवाल सेटिंग्ज"
-        subtitle="मंडळाचे नाव, डीफॉल्ट पेमेंट मोड, खाते प्रकार व अहवाल पर्याय."
-        icon={<FileText className="h-5 w-5 text-forest shrink-0" />}
-        isOpen={activeSection === 'settings'}
-        onToggle={() => toggleSection('settings')}
-      >
-        <div className="space-y-3 text-sm text-gray-700">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 rounded-lg border border-gold-light/70 bg-cream/60 p-4">
-            <div>
-              <p className="text-xs text-gray-500">मंडळाचे नाव</p>
-              <p className="font-semibold text-maroon">{mandalSettings.mandalName}</p>
+        </SectionPageFrame>
+      ) : resolvedSection === 'directory' ? (
+        <SectionPageFrame
+          id="member-directory"
+          parentLabel="सभासद व्यवस्थापन"
+          activeKey="directory"
+          activeLabel="सभासद निर्देशिका (Member Directory)"
+          activeSubtitle="मंडळातील सभासदांची नावे, संपर्क, पदे आणि स्थिती व्यवस्थापित करा."
+          activeCount={directoryMembers.length}
+          activeIcon={<BookUser className="h-5 w-5 text-forest shrink-0" />}
+          tabs={membersTabs}
+          onBack={() => openSection(null)}
+          onSelectTab={(k) => openSection(k)}
+        >
+          <MemberDirectoryPanel
+            members={directoryMembers}
+            loading={directoryLoading}
+            error={directoryError}
+            canManage={isAdmin || isSubAdmin}
+            canDelete={isAdmin}
+            onRefresh={refreshDirectory}
+          />
+        </SectionPageFrame>
+      ) : resolvedSection === 'birthdays' ? (
+        <SectionPageFrame
+          id="member-birthdays"
+          parentLabel="सभासद व्यवस्थापन"
+          activeKey="birthdays"
+          activeLabel="आगामी वाढदिवस यादी"
+          activeSubtitle="सक्रिय सभासदांचे आजचे व आगामी वाढदिवस."
+          activeIcon={<Cake className="h-5 w-5 text-amber-700 shrink-0" />}
+          tabs={membersTabs}
+          onBack={() => openSection(null)}
+          onSelectTab={(k) => openSection(k)}
+        >
+          <BirthdayListPanel members={directoryMembers} />
+        </SectionPageFrame>
+      ) : resolvedSection === 'settings' ? (
+        <SectionPageFrame
+          id="mandal-report-summary-settings"
+          parentLabel="सभासद व्यवस्थापन"
+          activeKey="settings"
+          activeLabel="मंडळ व अहवाल सेटिंग्ज"
+          activeSubtitle="मंडळाचे नाव, डीफॉल्ट पेमेंट मोड, खाते प्रकार व अहवाल पर्याय."
+          activeIcon={<FileText className="h-5 w-5 text-forest shrink-0" />}
+          tabs={membersTabs}
+          onBack={() => openSection(null)}
+          onSelectTab={(k) => openSection(k)}
+        >
+          <div className="space-y-3 text-sm text-gray-700">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 rounded-lg border border-gold-light/70 bg-cream/60 p-4">
+              <div>
+                <p className="text-xs text-gray-500">मंडळाचे नाव</p>
+                <p className="font-semibold text-maroon">{mandalSettings.mandalName}</p>
+              </div>
+              <div>
+                <p className="text-xs text-gray-500">नोंदणी क्रमांक</p>
+                <p className="font-medium">{mandalSettings.registrationNumber || 'नोंदवलेले नाही'}</p>
+              </div>
+              <div>
+                <p className="text-xs text-gray-500">डीफॉल्ट पेमेंट मोड</p>
+                <p className="font-medium">{mandalSettings.defaultPaymentMode}</p>
+              </div>
+              <div>
+                <p className="text-xs text-gray-500">अहवाल पेमेंट विभागणी</p>
+                <p className="font-medium">
+                  {mandalSettings.includePaymentBreakdownInExport ? 'समाविष्ट' : 'बंद'}
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-xs text-gray-500">नोंदणी क्रमांक</p>
-              <p className="font-medium">{mandalSettings.registrationNumber || 'नोंदवलेले नाही'}</p>
-            </div>
-            <div>
-              <p className="text-xs text-gray-500">डीफॉल्ट पेमेंट मोड</p>
-              <p className="font-medium">{mandalSettings.defaultPaymentMode}</p>
-            </div>
-            <div>
-              <p className="text-xs text-gray-500">अहवाल पेमेंट विभागणी</p>
-              <p className="font-medium">
-                {mandalSettings.includePaymentBreakdownInExport ? 'समाविष्ट' : 'बंद'}
-              </p>
-            </div>
+            <Link
+              to="/settings"
+              className="inline-flex items-center gap-2 rounded-lg bg-maroon px-4 py-2 text-sm font-medium text-[#FFF9EC] hover:bg-[#5c1618] transition"
+            >
+              <span>{isAdmin ? 'Settings मध्ये संपादित करा' : 'Settings मध्ये पहा'}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
-          <Link
-            to="/settings"
-            className="inline-flex items-center gap-2 rounded-lg bg-maroon px-4 py-2 text-sm font-medium text-[#FFF9EC] hover:bg-[#5c1618] transition"
-          >
-            <span>{isAdmin ? 'Settings मध्ये संपादित करा' : 'Settings मध्ये पहा'}</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
+        </SectionPageFrame>
+      ) : (
+        <div className="space-y-3">
+          <SectionOverviewCard
+            id="user-accounts"
+            title="User Accounts"
+            subtitle="ॲपवर नोंदणी केलेली सर्व खाती व Designation व्यवस्थापन"
+            icon={<Users className="w-5 h-5 text-forest shrink-0" />}
+            onClick={() => openSection('accounts')}
+          />
+          {isAdmin && (
+            <SectionOverviewCard
+              id="invite-member"
+              title="ॲप प्रवेशासाठी सदस्य आमंत्रित करा"
+              subtitle="नवीन सदस्य आमंत्रण लिंक तयार करा व प्रलंबित आमंत्रणे पहा."
+              count={invitations.length}
+              icon={<Mail className="h-5 w-5 text-forest shrink-0" />}
+              onClick={() => openSection('invite')}
+            />
+          )}
+          <SectionOverviewCard
+            id="member-directory"
+            title="सभासद निर्देशिका (Member Directory)"
+            subtitle="मंडळातील सभासदांची नावे, संपर्क, पदे आणि स्थिती व्यवस्थापित करा."
+            count={directoryMembers.length}
+            icon={<BookUser className="h-5 w-5 text-forest shrink-0" />}
+            onClick={() => openSection('directory')}
+          />
+          <SectionOverviewCard
+            id="member-birthdays"
+            title="आगामी वाढदिवस यादी"
+            subtitle="सक्रिय सभासदांचे आजचे व आगामी वाढदिवस."
+            icon={<Cake className="h-5 w-5 text-amber-700 shrink-0" />}
+            iconBoxClassName="border-amber-200 bg-amber-50"
+            onClick={() => openSection('birthdays')}
+          />
+          <SectionOverviewCard
+            id="mandal-report-summary-settings"
+            title="मंडळ व अहवाल सेटिंग्ज"
+            subtitle="मंडळाचे नाव, डीफॉल्ट पेमेंट मोड, खाते प्रकार व अहवाल पर्याय."
+            icon={<FileText className="h-5 w-5 text-forest shrink-0" />}
+            onClick={() => openSection('settings')}
+          />
         </div>
-      </CollapsibleSection>
+      )}
     </div>
   );
 };

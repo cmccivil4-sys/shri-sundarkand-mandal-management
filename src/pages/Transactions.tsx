@@ -1,25 +1,32 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowDownLeft, ArrowUpRight, PlusCircle, List, Calendar } from 'lucide-react';
-import { CollapsibleSection } from '../components/common/CollapsibleSection';
+import { SectionOverviewCard, SectionPageFrame } from '../components/common/SectionPageView';
 import { IncomeForm } from '../components/income/IncomeForm';
 import { ExpenseForm } from '../components/expenses/ExpenseForm';
 import { CloudLedgerTable } from '../components/ledger/CloudLedgerTable';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { getRolePermissions } from '../utils/rolePermissions';
 
-type MainAccountingSection = 'income' | 'expense' | null;
-type SubPanel = 'add' | 'list' | null;
+type MainAccountingSection = 'income' | 'expense';
+type SubPanel = 'add' | 'list';
+
+const isMainSection = (v: string | null): v is MainAccountingSection =>
+  v === 'income' || v === 'expense';
+const isSubPanel = (v: string | null): v is SubPanel =>
+  v === 'add' || v === 'list';
 
 const Transactions: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [refreshKey, setRefreshKey] = useState(0);
   const [canAddIncome, setCanAddIncome] = useState(false);
   const [loadingRole, setLoadingRole] = useState(true);
   const [roleError, setRoleError] = useState('');
 
-  const [openSection, setOpenSection] = useState<MainAccountingSection>(null);
-  const [incomeSub, setIncomeSub] = useState<SubPanel>(null);
-  const [expenseSub, setExpenseSub] = useState<SubPanel>(null);
+  const rawSection = searchParams.get('section');
+  const activeSection: MainAccountingSection | null = isMainSection(rawSection) ? rawSection : null;
+  const rawSub = searchParams.get('sub');
+  const activeSub: SubPanel | null = isSubPanel(rawSub) ? rawSub : null;
 
   useEffect(() => {
     let active = true;
@@ -45,9 +52,22 @@ const Transactions: React.FC = () => {
 
   const handleRefresh = () => setRefreshKey((k) => k + 1);
 
-  const toggleMain = (section: Exclude<MainAccountingSection, null>) => {
-    setOpenSection((prev) => (prev === section ? null : section));
+  const navigateSection = (section: MainAccountingSection | null, sub: SubPanel | null = null) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (section) next.set('section', section);
+      else next.delete('section');
+      if (section && sub) next.set('sub', sub);
+      else next.delete('sub');
+      return next;
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const mainTabs = [
+    { key: 'income' as const, label: 'जमा व्यवस्थापन' },
+    { key: 'expense' as const, label: 'खर्च व्यवस्थापन' },
+  ];
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
@@ -71,83 +91,120 @@ const Transactions: React.FC = () => {
         नियमित मंडळ आणि कार्यक्रम खाती पूर्णपणे स्वतंत्र ठेवली आहेत. या टॅबमध्ये फक्त <strong>नियमित मंडळ (REGULAR)</strong> व्यवहार दिसतात; कार्यक्रमांचे जमा-खर्च व्यवहार फक्त <strong>कार्यक्रम व्यवस्थापन</strong> टॅबमध्ये नोंदवले व पाहिले जातात.
       </p>
 
-      {/* Expandable Income Section */}
-      <CollapsibleSection
-        id="accounting-income-section"
-        title="जमा व्यवस्थापन (नियमित)"
-        subtitle="नियमित देणगी, वर्गणी व दानपेटी जमा नोंदी जोडा, शोधा आणि पावत्या शेअर करा."
-        icon={<ArrowDownLeft className="h-5 w-5 text-emerald-700 shrink-0" />}
-        isOpen={openSection === 'income'}
-        onToggle={() => toggleMain('income')}
-      >
-        <div className="space-y-4">
-          <CollapsibleSection
-            id="accounting-income-add"
-            title="नवीन नियमित जमा नोंद जोडा"
-            subtitle={canAddIncome ? 'नियमित देणगी, वर्गणी किंवा इतर जमा नोंद प्रविष्ट करा.' : 'जमा नोंद अधिकाराची माहिती'}
-            icon={<PlusCircle className="h-4 w-4 text-forest shrink-0" />}
-            isOpen={incomeSub === 'add'}
-            onToggle={() => setIncomeSub((prev) => (prev === 'add' ? null : 'add'))}
-          >
-            {loadingRole ? (
-              <p className="text-sm text-gray-500">प्रवेश तपासत आहे…</p>
-            ) : roleError ? (
-              <p role="alert" className="text-sm text-red-700">{roleError}</p>
-            ) : canAddIncome ? (
-              <IncomeForm lockScope="REGULAR" onSuccess={handleRefresh} />
-            ) : (
-              <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                नवीन जमा नोंद करण्याचा अधिकार फक्त मुख्य प्रशासकाला (Admin) आहे. Co-Admin जमा नोंदी पाहू, संपादित करू व पावत्या शेअर करू शकतात.
-              </p>
-            )}
-          </CollapsibleSection>
-
-          <CollapsibleSection
-            id="accounting-income-list"
-            title="नियमित जमा नोंदी यादी"
-            subtitle="फक्त नियमित मंडळ खात्यातील जमा व्यवहार व अधिकृत पावती शेअरिंग"
-            icon={<List className="h-4 w-4 text-forest shrink-0" />}
-            isOpen={incomeSub === 'list'}
-            onToggle={() => setIncomeSub((prev) => (prev === 'list' ? null : 'list'))}
-          >
+      {activeSection === 'income' ? (
+        <SectionPageFrame
+          id="accounting-income-section"
+          parentLabel="जमा-खर्च व्यवस्थापन"
+          activeKey="income"
+          activeLabel={
+            activeSub === 'add'
+              ? 'नवीन नियमित जमा नोंद'
+              : activeSub === 'list'
+              ? 'नियमित जमा नोंदी यादी'
+              : 'जमा व्यवस्थापन (नियमित)'
+          }
+          activeSubtitle="नियमित देणगी, वर्गणी व दानपेटी जमा नोंदी जोडा, शोधा आणि पावत्या शेअर करा."
+          activeIcon={<ArrowDownLeft className="h-5 w-5 text-emerald-700 shrink-0" />}
+          tabs={mainTabs}
+          onBack={() => (activeSub ? navigateSection('income', null) : navigateSection(null))}
+          onSelectTab={(key) => navigateSection(key, null)}
+        >
+          {activeSub === 'add' ? (
+            <div className="space-y-4">
+              {loadingRole ? (
+                <p className="text-sm text-gray-500">प्रवेश तपासत आहे…</p>
+              ) : roleError ? (
+                <p role="alert" className="text-sm text-red-700">{roleError}</p>
+              ) : canAddIncome ? (
+                <IncomeForm lockScope="REGULAR" onSuccess={handleRefresh} />
+              ) : (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                  नवीन जमा नोंद करण्याचा अधिकार फक्त मुख्य प्रशासकाला (Admin) आहे. Co-Admin जमा नोंदी पाहू, संपादित करू व पावत्या शेअर करू शकतात.
+                </p>
+              )}
+            </div>
+          ) : activeSub === 'list' ? (
             <CloudLedgerTable key={`inc-${refreshKey}`} kind="INCOME" scopeFilter="REGULAR" onRefresh={handleRefresh} />
-          </CollapsibleSection>
-        </div>
-      </CollapsibleSection>
-
-      {/* Expandable Expense Section */}
-      <CollapsibleSection
-        id="accounting-expense-section"
-        title="खर्च व्यवस्थापन (नियमित)"
-        subtitle="नियमित खर्च सादर करा, मंजुरी प्रक्रिया पूर्ण करा आणि व्हाउचर/पावती शेअर करा."
-        icon={<ArrowUpRight className="h-5 w-5 text-red-700 shrink-0" />}
-        isOpen={openSection === 'expense'}
-        onToggle={() => toggleMain('expense')}
-      >
-        <div className="space-y-4">
-          <CollapsibleSection
-            id="accounting-expense-add"
-            title="नवीन नियमित खर्च नोंद सादर करा"
-            subtitle="नियमित मंडळ खर्चाची नोंद सादर करा."
-            icon={<PlusCircle className="h-4 w-4 text-forest shrink-0" />}
-            isOpen={expenseSub === 'add'}
-            onToggle={() => setExpenseSub((prev) => (prev === 'add' ? null : 'add'))}
-          >
+          ) : (
+            <div className="space-y-3">
+              <SectionOverviewCard
+                id="accounting-income-add"
+                title="नवीन नियमित जमा नोंद जोडा"
+                subtitle={canAddIncome ? 'नियमित देणगी, वर्गणी किंवा इतर जमा नोंद प्रविष्ट करा.' : 'जमा नोंद अधिकाराची माहिती'}
+                icon={<PlusCircle className="h-5 w-5 text-forest shrink-0" />}
+                onClick={() => navigateSection('income', 'add')}
+              />
+              <SectionOverviewCard
+                id="accounting-income-list"
+                title="नियमित जमा नोंदी यादी"
+                subtitle="फक्त नियमित मंडळ खात्यातील जमा व्यवहार व अधिकृत पावती शेअरिंग"
+                icon={<List className="h-5 w-5 text-forest shrink-0" />}
+                onClick={() => navigateSection('income', 'list')}
+              />
+            </div>
+          )}
+        </SectionPageFrame>
+      ) : activeSection === 'expense' ? (
+        <SectionPageFrame
+          id="accounting-expense-section"
+          parentLabel="जमा-खर्च व्यवस्थापन"
+          activeKey="expense"
+          activeLabel={
+            activeSub === 'add'
+              ? 'नवीन नियमित खर्च नोंद'
+              : activeSub === 'list'
+              ? 'नियमित खर्च नोंदी यादी'
+              : 'खर्च व्यवस्थापन (नियमित)'
+          }
+          activeSubtitle="नियमित खर्च सादर करा, मंजुरी प्रक्रिया पूर्ण करा आणि व्हाउचर/पावती शेअर करा."
+          activeIcon={<ArrowUpRight className="h-5 w-5 text-red-700 shrink-0" />}
+          tabs={mainTabs}
+          onBack={() => (activeSub ? navigateSection('expense', null) : navigateSection(null))}
+          onSelectTab={(key) => navigateSection(key, null)}
+        >
+          {activeSub === 'add' ? (
             <ExpenseForm lockScope="REGULAR" onSuccess={handleRefresh} />
-          </CollapsibleSection>
-
-          <CollapsibleSection
-            id="accounting-expense-list"
-            title="नियमित खर्च नोंदी यादी व मंजुरी"
-            subtitle="फक्त नियमित मंडळ खात्यातील खर्च व्यवहार व प्रलंबित मंजुरी"
-            icon={<List className="h-4 w-4 text-forest shrink-0" />}
-            isOpen={expenseSub === 'list'}
-            onToggle={() => setExpenseSub((prev) => (prev === 'list' ? null : 'list'))}
-          >
+          ) : activeSub === 'list' ? (
             <CloudLedgerTable key={`exp-${refreshKey}`} kind="EXPENSE" scopeFilter="REGULAR" onRefresh={handleRefresh} />
-          </CollapsibleSection>
+          ) : (
+            <div className="space-y-3">
+              <SectionOverviewCard
+                id="accounting-expense-add"
+                title="नवीन नियमित खर्च नोंद सादर करा"
+                subtitle="नियमित मंडळ खर्चाची नोंद सादर करा."
+                icon={<PlusCircle className="h-5 w-5 text-forest shrink-0" />}
+                onClick={() => navigateSection('expense', 'add')}
+              />
+              <SectionOverviewCard
+                id="accounting-expense-list"
+                title="नियमित खर्च नोंदी यादी व मंजुरी"
+                subtitle="फक्त नियमित मंडळ खात्यातील खर्च व्यवहार व प्रलंबित मंजुरी"
+                icon={<List className="h-5 w-5 text-forest shrink-0" />}
+                onClick={() => navigateSection('expense', 'list')}
+              />
+            </div>
+          )}
+        </SectionPageFrame>
+      ) : (
+        <div className="space-y-3">
+          <SectionOverviewCard
+            id="accounting-income-section"
+            title="जमा व्यवस्थापन (नियमित)"
+            subtitle="नियमित देणगी, वर्गणी व दानपेटी जमा नोंदी जोडा, शोधा आणि पावत्या शेअर करा."
+            icon={<ArrowDownLeft className="h-5 w-5 text-emerald-700 shrink-0" />}
+            iconBoxClassName="border-emerald-200 bg-emerald-50"
+            onClick={() => navigateSection('income')}
+          />
+          <SectionOverviewCard
+            id="accounting-expense-section"
+            title="खर्च व्यवस्थापन (नियमित)"
+            subtitle="नियमित खर्च सादर करा, मंजुरी प्रक्रिया पूर्ण करा आणि व्हाउचर/पावती शेअर करा."
+            icon={<ArrowUpRight className="h-5 w-5 text-red-700 shrink-0" />}
+            iconBoxClassName="border-red-200 bg-red-50"
+            onClick={() => navigateSection('expense')}
+          />
         </div>
-      </CollapsibleSection>
+      )}
     </div>
   );
 };
