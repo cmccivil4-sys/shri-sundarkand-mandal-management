@@ -1,5 +1,5 @@
 import type { ExpenseTransaction, IncomeTransaction, PaymentMode, Program, Summary } from '../types/Transaction';
-import { getActiveMandalContext, listLedgerTransactions, toExpenseTransaction, toIncomeTransaction, type LedgerRow } from './supabaseLedgerService';
+import { getActiveMandalContext, listLedgerTransactions, toExpenseTransaction, toIncomeTransaction, type LedgerRow, type MandalRole } from './supabaseLedgerService';
 import { supabase } from '../lib/supabase';
 import { listCloudPrograms } from './cloudProgramService';
 import { getCloudSettings } from './cloudSettingsService';
@@ -29,7 +29,7 @@ export interface CloudMonthSummary {
 }
 export interface CloudFinancialSnapshot {
   mandalId: string;
-  role: 'admin' | 'member';
+  role: MandalRole;
   transactions: CloudTransaction[];
   programs: Program[];
   settings: Awaited<ReturnType<typeof getCloudSettings>>;
@@ -131,6 +131,37 @@ export interface MemberDashboardSummary {
     program_income: number | string;
     program_expense: number | string;
   };
+}
+
+export interface UserDashboardEvent {
+  id: string;
+  name: string;
+  date: string;
+  description?: string | null;
+  abstract?: string | null;
+  imageUrl?: string | null;
+  status: string;
+}
+export interface UserDashboardOverview {
+  mandalId: string;
+  role: 'user';
+  mandalName: string;
+  currencySymbol: string;
+  financialsHidden: true;
+  upcomingEvents: UserDashboardEvent[];
+}
+
+/** User dashboard intentionally contains no financial totals. */
+export async function loadUserDashboardOverview(): Promise<UserDashboardOverview> {
+  const { role } = await getActiveMandalContext();
+  if (role !== 'user') throw new Error('ही माहिती सामान्य User खात्यांसाठी आहे.');
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data, error } = await supabase.rpc('get_dashboard_overview');
+  if (error) throw error;
+  if (!data || typeof data !== 'object' || data.financialsHidden !== true) {
+    throw new Error('User Dashboard privacy response is invalid.');
+  }
+  return data as UserDashboardOverview;
 }
 
 /** Fetches aggregate-only dashboard values for ordinary members. */

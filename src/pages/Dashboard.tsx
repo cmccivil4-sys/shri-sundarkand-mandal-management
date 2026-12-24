@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays, Wallet, RefreshCw, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
-import { loadCloudFinancialSnapshot, loadMemberDashboardSummary, buildCloudMonthSummary, buildCloudLifetimeSummary, type CloudFinancialSnapshot, type CloudScopedSummary, type MemberDashboardSummary } from '../services/cloudReportingService';
+import { loadCloudFinancialSnapshot, loadMemberDashboardSummary, loadUserDashboardOverview, buildCloudMonthSummary, buildCloudLifetimeSummary, type CloudFinancialSnapshot, type CloudScopedSummary, type MemberDashboardSummary, type UserDashboardOverview } from '../services/cloudReportingService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { getMonthKey } from '../utils/date';
 
@@ -74,21 +74,57 @@ const MemberDashboardView: React.FC<{data:MemberDashboardSummary;view:'month'|'a
   </div>;
 };
 
+const UserDashboardView: React.FC<{data:UserDashboardOverview;onRefresh:()=>void}> = ({data,onRefresh}) => (
+  <div className="mx-auto max-w-7xl space-y-6">
+    <div className="flex items-center justify-between gap-3 border-b pb-4">
+      <div>
+        <h2 className="text-2xl font-bold text-gray-900">डॅशबोर्ड</h2>
+        <p className="mt-1 text-sm text-gray-500">{data.mandalName}</p>
+      </div>
+      <button onClick={onRefresh} className="rounded-lg border bg-white px-3 py-2" title="Refresh"><RefreshCw className="h-4 w-4"/></button>
+    </div>
+    <section className="space-y-3">
+      <h3 className="font-semibold text-gray-800">आगामी कार्यक्रम</h3>
+      {data.upcomingEvents.length===0 ? <p className="rounded-xl border bg-white p-4 text-sm text-gray-500">सध्या आगामी कार्यक्रम उपलब्ध नाहीत.</p> :
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {data.upcomingEvents.map(event=>(
+            <article key={event.id} className="overflow-hidden rounded-xl border bg-white">
+              {event.imageUrl && <img src={event.imageUrl} alt="" className="h-40 w-full object-cover"/>}
+              <div className="space-y-2 p-4">
+                <h4 className="font-semibold text-gray-900">{event.name}</h4>
+                <p className="text-sm text-gray-500">{new Date(event.date).toLocaleDateString('mr-IN',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'})}</p>
+                {event.description && <p className="text-sm text-gray-700">{event.description}</p>}
+                {event.abstract && <p className="text-sm text-gray-700">{event.abstract}</p>}
+              </div>
+            </article>
+          ))}
+        </div>
+      }
+    </section>
+    <p className="text-xs text-gray-500">या खात्यासाठी आर्थिक माहिती आणि सभासद तपशील उपलब्ध नाहीत.</p>
+  </div>
+);
+
 const Dashboard: React.FC = () => {
   const [snapshot,setSnapshot] = useState<CloudFinancialSnapshot|null>(null);
   const [memberSummary,setMemberSummary] = useState<MemberDashboardSummary|null>(null);
+  const [userOverview,setUserOverview] = useState<UserDashboardOverview|null>(null);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState('');
   const [view,setView] = useState<'month'|'all'>('month');
   const currentMonth = useMemo(()=>getMonthKey(new Date()),[]);
   const load = async () => {
-    setLoading(true); setError(''); setSnapshot(null); setMemberSummary(null);
+    setLoading(true); setError(''); setSnapshot(null); setMemberSummary(null); setUserOverview(null);
     try {
       const context = await getActiveMandalContext();
-      if (context.role === 'member') {
+      if (context.role === 'user') {
+        setUserOverview(await loadUserDashboardOverview());
+      } else if (context.role === 'member') {
         setMemberSummary(await loadMemberDashboardSummary());
-      } else {
+      } else if (context.role === 'admin' || context.role === 'sub_admin') {
         setSnapshot(await loadCloudFinancialSnapshot());
+      } else {
+        throw new Error('या खात्यासाठी डॅशबोर्ड उपलब्ध नाही.');
       }
     }
     catch(e) { setError(e instanceof Error?e.message:'डॅशबोर्ड माहिती लोड करता आली नाही.'); }
@@ -97,6 +133,7 @@ const Dashboard: React.FC = () => {
   useEffect(()=>{void load();},[]);
   if(loading) return <div className="p-6 text-gray-500">डॅशबोर्ड लोड होत आहे…</div>;
   if(error) return <div className="space-y-3 rounded-lg border border-red-200 bg-red-50 p-4 text-red-800"><p>{error}</p><button onClick={load} className="rounded bg-red-700 px-3 py-2 text-white">पुन्हा प्रयत्न करा</button></div>;
+  if(userOverview) return <UserDashboardView data={userOverview} onRefresh={load}/>;
   if(memberSummary) return <MemberDashboardView data={memberSummary} view={view} onView={setView} onRefresh={load}/>;
   if(!snapshot) return null;
   const monthly = buildCloudMonthSummary(snapshot.transactions,currentMonth);

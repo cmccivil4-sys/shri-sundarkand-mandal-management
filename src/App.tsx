@@ -47,6 +47,24 @@ const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return <>{children}</>;
 };
 
+const ProgramRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { role, loading } = useMandalRole();
+  if (loading) return <div className="p-6 text-sm text-gray-500">प्रवेश तपासत आहे…</div>;
+  if (role !== 'admin' && role !== 'sub_admin' && role !== 'member' && role !== 'user') {
+    return (
+      <div className="mx-auto max-w-lg rounded-xl border border-amber-200 bg-white p-6 shadow-sm space-y-4">
+        <div className="flex items-center gap-2 text-amber-800">
+          <ShieldAlert className="h-5 w-5 shrink-0" />
+          <h2 className="text-lg font-bold">प्रवेश प्रतिबंधित</h2>
+        </div>
+        <p className="text-sm text-gray-700">हा विभाग पाहण्यासाठी मंडळाची मंजूर परवानगी आवश्यक आहे.</p>
+        <Link to="/dashboard" className="inline-block rounded-lg bg-forest px-4 py-2 text-sm font-medium text-white hover:bg-amber-800">डॅशबोर्डवर परत जा</Link>
+      </div>
+    );
+  }
+  return <>{children}</>;
+};
+
 const ProtectedApp: React.FC = () => (
   <AuthGate>
     <PinVerificationProvider>
@@ -56,7 +74,7 @@ const ProtectedApp: React.FC = () => (
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/income" element={<AdminRoute><Income /></AdminRoute>} />
           <Route path="/expenses" element={<AdminRoute><Expenses /></AdminRoute>} />
-          <Route path="/programs" element={<AdminRoute><Programs /></AdminRoute>} />
+          <Route path="/programs" element={<ProgramRoute><Programs /></ProgramRoute>} />
           <Route path="/members" element={<AdminRoute><Members /></AdminRoute>} />
           <Route path="/reports" element={<AdminRoute><Reports /></AdminRoute>} />
           <Route path="/backup" element={<AdminRoute><Backup /></AdminRoute>} />

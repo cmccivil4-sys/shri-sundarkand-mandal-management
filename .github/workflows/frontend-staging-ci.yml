@@ -1,0 +1,40 @@
+name: Frontend Staging CI
+
+on:
+  push:
+    branches:
+      - staging
+      - "fix/**"
+  pull_request:
+    branches:
+      - staging
+    paths:
+      - "src/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "vite.config.ts"
+      - "tsconfig*.json"
+      - ".github/workflows/frontend-staging-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: TypeScript and Vite build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Enable pnpm
+        run: corepack enable
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: TypeScript check
+        run: npm run lint
+      - name: Production build
+        run: npm run build
