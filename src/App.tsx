@@ -75,7 +75,6 @@ const ProgramRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 };
 
 const ProtectedApp: React.FC = () => (
-  <LanguageProvider>
   <AuthGate>
     <Suspense fallback={<LoadingFallback />}>
       <PinVerificationProvider>
@@ -100,16 +99,17 @@ const ProtectedApp: React.FC = () => (
       </PinVerificationProvider>
     </Suspense>
   </AuthGate>
-  </LanguageProvider>
 );
 
 const App: React.FC = () => (
+  <LanguageProvider>
   <Suspense fallback={<LoadingFallback />}>
     <Routes>
       <Route path="/update-password" element={<UpdatePassword />} />
       <Route path="/*" element={<ProtectedApp />} />
     </Routes>
   </Suspense>
+  </LanguageProvider>
 );
 
 export default App;
