@@ -92,6 +92,16 @@ async function exportMonth(
       summary.consolidated.pendingCount,
       summary.consolidated.rejectedCount,
     ],
+    [],
+    ['विभागनिहाय सारांश', 'जमा', 'खर्च', 'शिल्लक', 'प्रलंबित', 'नामंजूर'],
+    ...DEPARTMENTS.map((department) => [
+      department.label,
+      summary.departments[department.key].totalIncome,
+      summary.departments[department.key].totalExpense,
+      summary.departments[department.key].balance,
+      summary.departments[department.key].pendingCount,
+      summary.departments[department.key].rejectedCount,
+    ]),
   ];
   if (settings.includePaymentBreakdownInExport) {
     summaryRows.push([], ['पेमेंट मोड', 'जमा', 'खर्च']);
@@ -109,6 +119,7 @@ async function exportMonth(
     [
       'तारीख',
       'प्रकार',
+      'विभाग',
       'वर्ग',
       'वर्णन',
       'रक्कम',
@@ -125,6 +136,7 @@ async function exportMonth(
       txRows.push([
         tx.date,
         tx.txType === 'INCOME' ? 'जमा' : 'खर्च',
+        getDepartmentLabel(tx.scope === 'PROGRAM' ? 'KARYAKRAM_UTSAV' : tx.department),
         tx.category,
         tx.description,
         tx.amount,
