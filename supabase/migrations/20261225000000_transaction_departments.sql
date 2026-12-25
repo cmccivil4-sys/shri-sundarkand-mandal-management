@@ -29,7 +29,7 @@ CREATE INDEX IF NOT EXISTS idx_transactions_mandal_department_date
   ON public.transactions (mandal_id, department, date DESC);
 
 -- Versioned RPC wrappers preserve the existing RPC signatures for older app versions.
--- The original SECURITY DEFINER functions continue to enforce existing role checks,
+-- The original privileged functions continue to enforce existing role checks,
 -- PIN-gated client workflows, audit logging, and transaction validation.
 CREATE OR REPLACE FUNCTION public.create_mandal_transaction_with_department(
   p_mandal_id uuid,
