@@ -105,7 +105,9 @@ const Transactions: React.FC = () => {
       </div>
 
       <p className="rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-xs sm:text-[13px] text-amber-900 leading-relaxed">
-        नियमित मंडळ आणि कार्यक्रम खाती पूर्णपणे स्वतंत्र ठेवली आहेत. या टॅबमध्ये फक्त <strong>नियमित मंडळ (REGULAR)</strong> व्यवहार दिसतात; कार्यक्रमांचे जमा-खर्च व्यवहार फक्त <strong>कार्यक्रम व्यवस्थापन</strong> टॅबमध्ये नोंदवले व पाहिले जातात.
+        {activeDepartment === 'KARYAKRAM_UTSAV'
+          ? <>कार्यक्रम व उत्सव विभागात नियमित उत्सव व्यवहार आणि <strong>कार्यक्रम व्यवस्थापनातील PROGRAM व्यवहार</strong> एकत्रित दिसतात; मात्र दोन्ही खाते प्रकार स्वतंत्र राहतात. नवीन कार्यक्रम व्यवहार कार्यक्रम व्यवस्थापनातून नोंदवा.</>
+          : <>नियमित मंडळ आणि कार्यक्रम खाती स्वतंत्र आहेत. येथे <strong>REGULAR</strong> व्यवहार दिसतात; कार्यक्रमांचे जमा-खर्च व्यवहार <strong>कार्यक्रम व्यवस्थापन</strong> टॅबमध्ये नोंदवले जातात.</>}
       </p>
 
       {activeSection === 'income' ? (
@@ -140,15 +142,15 @@ const Transactions: React.FC = () => {
             <div className="space-y-3">
               <SectionOverviewCard
                 id="accounting-income-add"
-                title="नवीन नियमित जमा नोंद जोडा"
-                subtitle={canAddIncome ? 'नियमित देणगी, वर्गणी किंवा इतर जमा नोंद प्रविष्ट करा.' : 'जमा नोंद अधिकाराची माहिती'}
+                title={activeDepartment === "KARYAKRAM_UTSAV" ? "नवीन नियमित उत्सव जमा नोंद" : "नवीन नियमित जमा नोंद जोडा"}
+                subtitle={canAddIncome ? (activeDepartment === 'KARYAKRAM_UTSAV' ? 'नियमित उत्सव जमा नोंद; कार्यक्रम जमा कार्यक्रम व्यवस्थापनातून नोंदवा.' : 'नियमित देणगी, वर्गणी किंवा इतर जमा नोंद प्रविष्ट करा.') : 'जमा नोंद अधिकाराची माहिती'}
                 icon={<PlusCircle className="h-5 w-5 text-forest shrink-0" />}
                 onClick={() => navigateSection('income', 'add')}
               />
               <SectionOverviewCard
                 id="accounting-income-list"
                 title="नियमित जमा नोंदी यादी"
-                subtitle="फक्त नियमित मंडळ खात्यातील जमा व्यवहार व अधिकृत पावती शेअरिंग"
+                subtitle={activeDepartment === "KARYAKRAM_UTSAV" ? "नियमित उत्सव आणि कार्यक्रम व्यवस्थापनातील जमा व्यवहार व पावत्या." : "फक्त नियमित मंडळ खात्यातील जमा व्यवहार व अधिकृत पावती शेअरिंग"}
                 icon={<List className="h-5 w-5 text-forest shrink-0" />}
                 onClick={() => navigateSection('income', 'list')}
               />
@@ -175,15 +177,15 @@ const Transactions: React.FC = () => {
             <div className="space-y-3">
               <SectionOverviewCard
                 id="accounting-expense-add"
-                title="नवीन नियमित खर्च नोंद सादर करा"
-                subtitle="नियमित मंडळ खर्चाची नोंद सादर करा."
+                title={activeDepartment === "KARYAKRAM_UTSAV" ? "नवीन नियमित उत्सव खर्च नोंद" : "नवीन नियमित खर्च नोंद सादर करा"}
+                subtitle={activeDepartment === "KARYAKRAM_UTSAV" ? "नियमित उत्सव खर्च; कार्यक्रम खर्च कार्यक्रम व्यवस्थापनातून नोंदवा." : "नियमित मंडळ खर्चाची नोंद सादर करा."}
                 icon={<PlusCircle className="h-5 w-5 text-forest shrink-0" />}
                 onClick={() => navigateSection('expense', 'add')}
               />
               <SectionOverviewCard
                 id="accounting-expense-list"
                 title="नियमित खर्च नोंदी यादी व मंजुरी"
-                subtitle="फक्त नियमित मंडळ खात्यातील खर्च व्यवहार व प्रलंबित मंजुरी"
+                subtitle={activeDepartment === "KARYAKRAM_UTSAV" ? "नियमित उत्सव व कार्यक्रम व्यवस्थापनातील खर्च व्यवहार आणि मंजुरी." : "फक्त नियमित मंडळ खात्यातील खर्च व्यवहार व प्रलंबित मंजुरी"}
                 icon={<List className="h-5 w-5 text-forest shrink-0" />}
                 onClick={() => navigateSection('expense', 'list')}
               />
