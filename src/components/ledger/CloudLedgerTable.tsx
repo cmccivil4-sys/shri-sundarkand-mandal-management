@@ -47,7 +47,7 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,scopeFilter='REGULAR',de
   const filtered=useMemo(()=>rows.filter(r=>{
     const q=search.toLocaleLowerCase();
     const text=[r.description,r.category,kind==='INCOME'?r.payer:r.vendor].filter(Boolean).join(' ').toLocaleLowerCase();
-    return (!q||text.includes(q))&&(!category||r.category===category)&&(!payment||r.payment_mode===payment)&&(!department||(r.department??'OTHER')===department);
+    return (!q||text.includes(q))&&(!category||r.category===category)&&(!payment||r.payment_mode===payment)&&(!department||(r.scope==='PROGRAM'?'KARYAKRAM_UTSAV':(r.department??'OTHER'))===department);
   }).sort((a,b)=>{
     const c=sortField==='date'?a.date.localeCompare(b.date):Number(a.amount)-Number(b.amount);
     return sortAsc?c:-c;
