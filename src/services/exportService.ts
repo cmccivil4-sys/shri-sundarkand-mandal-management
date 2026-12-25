@@ -17,6 +17,8 @@ import { getMembers } from './memberService';
 import { getSettings } from './settingsService';
 import { getItem } from './storage';
 import { ExpenseTransaction, IncomeTransaction, MandalSettings, Program, Summary } from '../types/Transaction';
+import type { CloudMonthSummary } from './cloudReportingService';
+import { DEPARTMENTS, getDepartmentLabel } from '../utils/departments';
 
 export interface PdfExportResult {
   success: boolean;
@@ -739,6 +741,101 @@ export async function buildMonthlyReportPdfDoc(
 
   addPageFooters(doc, settings.mandalName);
   return doc;
+}
+
+
+/**
+ * Cloud-ledger PDF export with five-department totals.
+ * Kept separate from the legacy local-ledger PDF path to preserve its contract.
+ */
+export async function exportCloudMonthlyReportPdf(
+  monthKey: string,
+  summary: CloudMonthSummary,
+  settings: MandalSettings
+): Promise<PdfExportResult> {
+  try {
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    await ensurePdfFontsLoaded(doc);
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const marginX = 12;
+    const sym = settings.currencySymbol || '₹';
+    let y = 14;
+
+    y = drawPdfText(doc, settings.mandalName || 'श्री सुंदरकांड मंडळ', marginX, y, {
+      fontSize: 16, bold: true, color: '#0B6623', maxWidthMm: pageWidth - marginX * 2,
+    });
+    if (settings.registrationNumber) {
+      y = drawPdfText(doc, `नोंदणी क्र.: ${settings.registrationNumber}`, marginX, y, { fontSize: 8.5, color: '#4B5563' });
+    }
+    y = drawPdfText(doc, `मासिक जमा-खर्च अहवाल · ${formatMonthNameForPdf(monthKey)}`, marginX, y + 1, {
+      fontSize: 12, bold: true, color: '#1F2937',
+    });
+    y = drawPdfText(doc, `निर्मिती दिनांक: ${formatDateMarathi(new Date())}`, marginX, y, { fontSize: 8.5, color: '#6B7280' });
+
+    y = addAutoTableWithMarathi(doc, {
+      startY: y + 2,
+      head: [['खाते प्रकार', 'जमा', 'खर्च', 'शिल्लक', 'प्रलंबित खर्च']],
+      body: [
+        ['नियमित मंडळ', formatCurrencyINR(summary.regular.totalIncome, sym), formatCurrencyINR(summary.regular.totalExpense, sym), formatCurrencyINR(summary.regular.balance, sym), String(summary.regular.pendingCount)],
+        ['कार्यक्रम व्यवस्थापन', formatCurrencyINR(summary.program.totalIncome, sym), formatCurrencyINR(summary.program.totalExpense, sym), formatCurrencyINR(summary.program.balance, sym), String(summary.program.pendingCount)],
+        ['एकत्रित', formatCurrencyINR(summary.consolidated.totalIncome, sym), formatCurrencyINR(summary.consolidated.totalExpense, sym), formatCurrencyINR(summary.consolidated.balance, sym), String(summary.consolidated.pendingCount)],
+      ],
+      fontSize: 8,
+    });
+
+    y = drawPdfText(doc, 'विभागनिहाय सारांश', marginX, y + 7, { fontSize: 11, bold: true });
+    y = addAutoTableWithMarathi(doc, {
+      startY: y,
+      head: [['विभाग', 'एकूण जमा', 'एकूण खर्च', 'शिल्लक', 'नोंदी', 'प्रलंबित', 'नामंजूर']],
+      body: DEPARTMENTS.map((department) => {
+        const item = summary.departments[department.key];
+        return [
+          department.label,
+          formatCurrencyINR(item.totalIncome, sym),
+          formatCurrencyINR(item.totalExpense, sym),
+          formatCurrencyINR(item.balance, sym),
+          String(item.transactionCount),
+          String(item.pendingCount),
+          String(item.rejectedCount),
+        ];
+      }),
+      fontSize: 8,
+    });
+
+    const activeRows = summary.transactions.filter((tx) => !tx.cancelled);
+    if (activeRows.length > 0) {
+      if (y > 165) { doc.addPage(); y = 15; }
+      y = drawPdfText(doc, 'व्यवहार तपशील', marginX, y + 7, { fontSize: 11, bold: true });
+      addAutoTableWithMarathi(doc, {
+        startY: y,
+        head: [['तारीख', 'प्रकार', 'विभाग', 'वर्ग', 'वर्णन', 'रक्कम', 'खाते', 'मंजुरी']],
+        body: activeRows.map((tx) => [
+          tx.date,
+          tx.txType === 'INCOME' ? 'जमा' : 'खर्च',
+          getDepartmentLabel(tx.scope === 'PROGRAM' ? 'KARYAKRAM_UTSAV' : tx.department),
+          tx.category,
+          tx.description,
+          formatCurrencyINR(tx.amount, sym),
+          tx.scope === 'PROGRAM' ? 'कार्यक्रम' : 'नियमित',
+          tx.approvalStatus === 'APPROVED' ? 'मंजूर' : tx.approvalStatus === 'PENDING' ? 'प्रलंबित' : 'नामंजूर',
+        ]),
+        fontSize: 7.5,
+      });
+    }
+
+    const fileName = `Mandal_Report_${monthKey}.pdf`;
+    await downloadBlobFile(doc.output('blob'), fileName);
+    return { success: true, fileName, pageCount: doc.getNumberOfPages() };
+  } catch (err: any) {
+    console.error('Cloud monthly PDF export failed:', err);
+    return { success: false, error: err?.message || 'PDF अहवाल तयार करताना त्रुटी आली.' };
+  }
+}
+
+function formatMonthNameForPdf(monthKey: string): string {
+  const [year, month] = monthKey.split('-');
+  const monthNames = ['जानेवारी','फेब्रुवारी','मार्च','एप्रिल','मे','जून','जुलै','ऑगस्ट','सप्टेंबर','ऑक्टोबर','नोव्हेंबर','डिसेंबर'];
+  return monthNames[Number(month) - 1] ? `${monthNames[Number(month) - 1]} ${year}` : monthKey;
 }
 
 export async function exportMonthlyReportPdf(

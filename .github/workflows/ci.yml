@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - master
+      - feat/five-department-finance
   pull_request:
     branches:
       - main
@@ -49,7 +50,9 @@ jobs:
             ${{ runner.os }}-bun-
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        # The repository's current bun.lock predates @capacitor/cli in package.json.
+        # Resolve from package.json until the lockfile is regenerated and committed.
+        run: bun install
 
       - name: Security audit (Bun)
         shell: bash

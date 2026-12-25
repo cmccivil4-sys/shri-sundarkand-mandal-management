@@ -135,7 +135,7 @@ function toIsoDate(dt: Date): string {
   ).padStart(2, '0')}`;
 }
 
-export function getProgramEndDate(program: Pick<Program, 'date' | 'endDate'>): string {
+export function getProgramEndDate(program: { date: string; endDate?: string | null }): string {
   const start = program.date.slice(0, 10);
   const end = program.endDate ? program.endDate.slice(0, 10) : '';
   return end && end >= start ? end : start;
@@ -277,7 +277,7 @@ export function buildProgramsByDateMap(
  * Historical events remain untouched in `programs` for calendar history.
  */
 export function selectUpcomingActiveEvents<
-  T extends Pick<Program, 'date' | 'endDate' | 'status' | 'name'>
+  T extends { date: string; endDate?: string | null; status: Program['status']; name: string }
 >(events: T[], todayKey: string): T[] {
   return [...events]
     .filter((ev) => {

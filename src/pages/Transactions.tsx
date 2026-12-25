@@ -7,6 +7,9 @@ import { ExpenseForm } from '../components/expenses/ExpenseForm';
 import { CloudLedgerTable } from '../components/ledger/CloudLedgerTable';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { getRolePermissions } from '../utils/rolePermissions';
+import type { DepartmentKey } from '../types/Transaction';
+import { getDepartmentLabel, isDepartmentKey } from '../utils/departments';
+import { DepartmentOverview } from '../components/transactions/DepartmentOverview';
 
 type MainAccountingSection = 'income' | 'expense';
 type SubPanel = 'add' | 'list';
@@ -23,6 +26,8 @@ const Transactions: React.FC = () => {
   const [loadingRole, setLoadingRole] = useState(true);
   const [roleError, setRoleError] = useState('');
 
+  const rawDepartment = searchParams.get('dept');
+  const activeDepartment: DepartmentKey | null = isDepartmentKey(rawDepartment) ? rawDepartment : null;
   const rawSection = searchParams.get('section');
   const activeSection: MainAccountingSection | null = isMainSection(rawSection) ? rawSection : null;
   const rawSub = searchParams.get('sub');
@@ -52,6 +57,18 @@ const Transactions: React.FC = () => {
 
   const handleRefresh = () => setRefreshKey((k) => k + 1);
 
+  const navigateDepartment = (department: DepartmentKey | null) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (department) next.set('dept', department);
+      else next.delete('dept');
+      next.delete('section');
+      next.delete('sub');
+      return next;
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const navigateSection = (section: MainAccountingSection | null, sub: SubPanel | null = null) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -64,6 +81,7 @@ const Transactions: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Legacy REGULAR accounting remains scopeFilter="REGULAR"; only KARYAKRAM_UTSAV views opt into PROGRAM rows.
   const mainTabs = [
     { key: 'income' as const, label: 'जमा व्यवस्थापन' },
     { key: 'expense' as const, label: 'खर्च व्यवस्थापन' },
@@ -88,25 +106,21 @@ const Transactions: React.FC = () => {
       </div>
 
       <p className="rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-xs sm:text-[13px] text-amber-900 leading-relaxed">
-        नियमित मंडळ आणि कार्यक्रम खाती पूर्णपणे स्वतंत्र ठेवली आहेत. या टॅबमध्ये फक्त <strong>नियमित मंडळ (REGULAR)</strong> व्यवहार दिसतात; कार्यक्रमांचे जमा-खर्च व्यवहार फक्त <strong>कार्यक्रम व्यवस्थापन</strong> टॅबमध्ये नोंदवले व पाहिले जातात.
+        {activeDepartment === 'KARYAKRAM_UTSAV'
+          ? <>कार्यक्रम व उत्सव विभागात नियमित उत्सव व्यवहार आणि <strong>कार्यक्रम व्यवस्थापनातील PROGRAM व्यवहार</strong> एकत्रित दिसतात; मात्र दोन्ही खाते प्रकार स्वतंत्र राहतात. नवीन कार्यक्रम व्यवहार कार्यक्रम व्यवस्थापनातून नोंदवा.</>
+          : <>नियमित मंडळ आणि कार्यक्रम खाती स्वतंत्र आहेत. येथे <strong>REGULAR</strong> व्यवहार दिसतात; कार्यक्रमांचे जमा-खर्च व्यवहार <strong>कार्यक्रम व्यवस्थापन</strong> टॅबमध्ये नोंदवले जातात.</>}
       </p>
 
       {activeSection === 'income' ? (
         <SectionPageFrame
           id="accounting-income-section"
-          parentLabel="जमा-खर्च व्यवस्थापन"
+          parentLabel={activeDepartment ? getDepartmentLabel(activeDepartment) : "जमा-खर्च व्यवस्थापन"}
           activeKey="income"
-          activeLabel={
-            activeSub === 'add'
-              ? 'नवीन नियमित जमा नोंद'
-              : activeSub === 'list'
-              ? 'नियमित जमा नोंदी यादी'
-              : 'जमा व्यवस्थापन (नियमित)'
-          }
-          activeSubtitle="नियमित देणगी, वर्गणी व दानपेटी जमा नोंदी जोडा, शोधा आणि पावत्या शेअर करा."
+          activeLabel={activeDepartment ? `${getDepartmentLabel(activeDepartment)} · ${activeSub === 'add' ? 'नवीन जमा' : activeSub === 'list' ? 'जमा नोंदी' : 'जमा व्यवस्थापन'}` : activeSub === 'add' ? 'नवीन नियमित जमा नोंद' : activeSub === 'list' ? 'नियमित जमा नोंदी यादी' : 'जमा व्यवस्थापन (नियमित)'}
+          activeSubtitle={activeDepartment ? 'निवडलेल्या विभागातील जमा नोंदी व्यवस्थापित करा.' : 'नियमित देणगी, वर्गणी व दानपेटी जमा नोंदी जोडा, शोधा आणि पावत्या शेअर करा.'}
           activeIcon={<ArrowDownLeft className="h-5 w-5 text-emerald-700 shrink-0" />}
           tabs={mainTabs}
-          onBack={() => (activeSub ? navigateSection('income', null) : navigateSection(null))}
+          onBack={() => (activeSub ? navigateSection('income', null) : activeDepartment ? navigateDepartment(null) : navigateSection(null))}
           onSelectTab={(key) => navigateSection(key, null)}
         >
           {activeSub === 'add' ? (
@@ -116,7 +130,7 @@ const Transactions: React.FC = () => {
               ) : roleError ? (
                 <p role="alert" className="text-sm text-red-700">{roleError}</p>
               ) : canAddIncome ? (
-                <IncomeForm lockScope="REGULAR" onSuccess={handleRefresh} />
+                <IncomeForm lockScope="REGULAR" defaultDepartment={activeDepartment ?? undefined} onSuccess={handleRefresh} />
               ) : (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                   नवीन जमा नोंद करण्याचा अधिकार फक्त मुख्य प्रशासकाला (Admin) आहे. Co-Admin जमा नोंदी पाहू, संपादित करू व पावत्या शेअर करू शकतात.
@@ -124,20 +138,20 @@ const Transactions: React.FC = () => {
               )}
             </div>
           ) : activeSub === 'list' ? (
-            <CloudLedgerTable key={`inc-${refreshKey}`} kind="INCOME" scopeFilter="REGULAR" onRefresh={handleRefresh} />
+            <CloudLedgerTable key={`inc-${refreshKey}-${activeDepartment ?? "all"}`} kind="INCOME" scopeFilter={activeDepartment === "KARYAKRAM_UTSAV" ? "ALL" : "REGULAR"} departmentFilter={activeDepartment ?? undefined} onRefresh={handleRefresh} />
           ) : (
             <div className="space-y-3">
               <SectionOverviewCard
                 id="accounting-income-add"
-                title="नवीन नियमित जमा नोंद जोडा"
-                subtitle={canAddIncome ? 'नियमित देणगी, वर्गणी किंवा इतर जमा नोंद प्रविष्ट करा.' : 'जमा नोंद अधिकाराची माहिती'}
+                title={activeDepartment === "KARYAKRAM_UTSAV" ? "नवीन नियमित उत्सव जमा नोंद" : "नवीन नियमित जमा नोंद जोडा"}
+                subtitle={canAddIncome ? (activeDepartment === 'KARYAKRAM_UTSAV' ? 'नियमित उत्सव जमा नोंद; कार्यक्रम जमा कार्यक्रम व्यवस्थापनातून नोंदवा.' : 'नियमित देणगी, वर्गणी किंवा इतर जमा नोंद प्रविष्ट करा.') : 'जमा नोंद अधिकाराची माहिती'}
                 icon={<PlusCircle className="h-5 w-5 text-forest shrink-0" />}
                 onClick={() => navigateSection('income', 'add')}
               />
               <SectionOverviewCard
                 id="accounting-income-list"
                 title="नियमित जमा नोंदी यादी"
-                subtitle="फक्त नियमित मंडळ खात्यातील जमा व्यवहार व अधिकृत पावती शेअरिंग"
+                subtitle={activeDepartment === "KARYAKRAM_UTSAV" ? "नियमित उत्सव आणि कार्यक्रम व्यवस्थापनातील जमा व्यवहार व पावत्या." : "फक्त नियमित मंडळ खात्यातील जमा व्यवहार व अधिकृत पावती शेअरिंग"}
                 icon={<List className="h-5 w-5 text-forest shrink-0" />}
                 onClick={() => navigateSection('income', 'list')}
               />
@@ -147,62 +161,61 @@ const Transactions: React.FC = () => {
       ) : activeSection === 'expense' ? (
         <SectionPageFrame
           id="accounting-expense-section"
-          parentLabel="जमा-खर्च व्यवस्थापन"
+          parentLabel={activeDepartment ? getDepartmentLabel(activeDepartment) : "जमा-खर्च व्यवस्थापन"}
           activeKey="expense"
-          activeLabel={
-            activeSub === 'add'
-              ? 'नवीन नियमित खर्च नोंद'
-              : activeSub === 'list'
-              ? 'नियमित खर्च नोंदी यादी'
-              : 'खर्च व्यवस्थापन (नियमित)'
-          }
-          activeSubtitle="नियमित खर्च सादर करा, मंजुरी प्रक्रिया पूर्ण करा आणि व्हाउचर/पावती शेअर करा."
+          activeLabel={activeDepartment ? `${getDepartmentLabel(activeDepartment)} · ${activeSub === 'add' ? 'नवीन खर्च' : activeSub === 'list' ? 'खर्च नोंदी' : 'खर्च व्यवस्थापन'}` : activeSub === 'add' ? 'नवीन नियमित खर्च नोंद' : activeSub === 'list' ? 'नियमित खर्च नोंदी यादी' : 'खर्च व्यवस्थापन (नियमित)'}
+          activeSubtitle={activeDepartment ? 'निवडलेल्या विभागातील खर्च, मंजुरी आणि व्हाउचर व्यवस्थापित करा.' : 'नियमित खर्च सादर करा, मंजुरी प्रक्रिया पूर्ण करा आणि व्हाउचर/पावती शेअर करा.'}
           activeIcon={<ArrowUpRight className="h-5 w-5 text-red-700 shrink-0" />}
           tabs={mainTabs}
-          onBack={() => (activeSub ? navigateSection('expense', null) : navigateSection(null))}
+          onBack={() => (activeSub ? navigateSection('expense', null) : activeDepartment ? navigateDepartment(null) : navigateSection(null))}
           onSelectTab={(key) => navigateSection(key, null)}
         >
           {activeSub === 'add' ? (
-            <ExpenseForm lockScope="REGULAR" onSuccess={handleRefresh} />
+            <ExpenseForm lockScope="REGULAR" defaultDepartment={activeDepartment ?? undefined} onSuccess={handleRefresh} />
           ) : activeSub === 'list' ? (
-            <CloudLedgerTable key={`exp-${refreshKey}`} kind="EXPENSE" scopeFilter="REGULAR" onRefresh={handleRefresh} />
+            <CloudLedgerTable key={`exp-${refreshKey}-${activeDepartment ?? "all"}`} kind="EXPENSE" scopeFilter={activeDepartment === "KARYAKRAM_UTSAV" ? "ALL" : "REGULAR"} departmentFilter={activeDepartment ?? undefined} onRefresh={handleRefresh} />
           ) : (
             <div className="space-y-3">
               <SectionOverviewCard
                 id="accounting-expense-add"
-                title="नवीन नियमित खर्च नोंद सादर करा"
-                subtitle="नियमित मंडळ खर्चाची नोंद सादर करा."
+                title={activeDepartment === "KARYAKRAM_UTSAV" ? "नवीन नियमित उत्सव खर्च नोंद" : "नवीन नियमित खर्च नोंद सादर करा"}
+                subtitle={activeDepartment === "KARYAKRAM_UTSAV" ? "नियमित उत्सव खर्च; कार्यक्रम खर्च कार्यक्रम व्यवस्थापनातून नोंदवा." : "नियमित मंडळ खर्चाची नोंद सादर करा."}
                 icon={<PlusCircle className="h-5 w-5 text-forest shrink-0" />}
                 onClick={() => navigateSection('expense', 'add')}
               />
               <SectionOverviewCard
                 id="accounting-expense-list"
                 title="नियमित खर्च नोंदी यादी व मंजुरी"
-                subtitle="फक्त नियमित मंडळ खात्यातील खर्च व्यवहार व प्रलंबित मंजुरी"
+                subtitle={activeDepartment === "KARYAKRAM_UTSAV" ? "नियमित उत्सव व कार्यक्रम व्यवस्थापनातील खर्च व्यवहार आणि मंजुरी." : "फक्त नियमित मंडळ खात्यातील खर्च व्यवहार व प्रलंबित मंजुरी"}
                 icon={<List className="h-5 w-5 text-forest shrink-0" />}
                 onClick={() => navigateSection('expense', 'list')}
               />
             </div>
           )}
         </SectionPageFrame>
+      ) : activeDepartment ? (
+        <SectionPageFrame
+          id={`accounting-department-${activeDepartment.toLowerCase()}`}
+          parentLabel="जमा-खर्च व्यवस्थापन"
+          activeKey="income"
+          activeLabel={getDepartmentLabel(activeDepartment)}
+          activeSubtitle="या विभागातील जमा, खर्च आणि नोंदी स्वतंत्रपणे व्यवस्थापित करा."
+          activeIcon={<ArrowDownLeft className="h-5 w-5 text-emerald-700 shrink-0" />}
+          tabs={mainTabs}
+          onBack={() => navigateDepartment(null)}
+          onSelectTab={(key) => navigateSection(key, null)}
+        >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <SectionOverviewCard id={`${activeDepartment}-income-add`} title="जमा नोंद जोडा" subtitle="या विभागात नवीन जमा नोंद प्रविष्ट करा." icon={<PlusCircle className="h-5 w-5 text-forest shrink-0" />} onClick={() => navigateSection('income', 'add')} />
+            <SectionOverviewCard id={`${activeDepartment}-income-list`} title="जमा नोंदी" subtitle="या विभागातील जमा नोंदी, शोध व पावत्या." icon={<List className="h-5 w-5 text-forest shrink-0" />} onClick={() => navigateSection('income', 'list')} />
+            <SectionOverviewCard id={`${activeDepartment}-expense-add`} title="खर्च नोंद जोडा" subtitle="या विभागात नवीन खर्च नोंद सादर करा." icon={<PlusCircle className="h-5 w-5 text-red-700 shrink-0" />} onClick={() => navigateSection('expense', 'add')} />
+            <SectionOverviewCard id={`${activeDepartment}-expense-list`} title="खर्च नोंदी व मंजुरी" subtitle="या विभागातील खर्च, मंजुरी आणि व्हाउचर." icon={<List className="h-5 w-5 text-red-700 shrink-0" />} onClick={() => navigateSection('expense', 'list')} />
+          </div>
+        </SectionPageFrame>
       ) : (
         <div className="space-y-3">
-          <SectionOverviewCard
-            id="accounting-income-section"
-            title="जमा व्यवस्थापन (नियमित)"
-            subtitle="नियमित देणगी, वर्गणी व दानपेटी जमा नोंदी जोडा, शोधा आणि पावत्या शेअर करा."
-            icon={<ArrowDownLeft className="h-5 w-5 text-emerald-700 shrink-0" />}
-            iconBoxClassName="border-emerald-200 bg-emerald-50"
-            onClick={() => navigateSection('income')}
-          />
-          <SectionOverviewCard
-            id="accounting-expense-section"
-            title="खर्च व्यवस्थापन (नियमित)"
-            subtitle="नियमित खर्च सादर करा, मंजुरी प्रक्रिया पूर्ण करा आणि व्हाउचर/पावती शेअर करा."
-            icon={<ArrowUpRight className="h-5 w-5 text-red-700 shrink-0" />}
-            iconBoxClassName="border-red-200 bg-red-50"
-            onClick={() => navigateSection('expense')}
-          />
+          <DepartmentOverview onSelectDepartment={navigateDepartment} />
+
         </div>
       )}
     </div>

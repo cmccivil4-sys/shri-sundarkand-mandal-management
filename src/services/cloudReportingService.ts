@@ -1,4 +1,5 @@
-import type { ExpenseTransaction, IncomeTransaction, PaymentMode, Program, Summary } from '../types/Transaction';
+import type { DepartmentKey, ExpenseTransaction, IncomeTransaction, PaymentMode, Program, Summary } from '../types/Transaction';
+import { DEPARTMENTS, DEFAULT_DEPARTMENT } from '../utils/departments';
 import { getActiveMandalContext, listLedgerTransactions, toExpenseTransaction, toIncomeTransaction, type LedgerRow } from './supabaseLedgerService';
 import { listCloudPrograms } from './cloudProgramService';
 import { getCloudSettings } from './cloudSettingsService';
@@ -24,6 +25,7 @@ export interface CloudMonthSummary {
   regular: CloudScopedSummary;
   program: CloudScopedSummary;
   consolidated: CloudScopedSummary;
+  departments: Record<DepartmentKey, CloudScopedSummary>;
   transactions: CloudTransaction[];
 }
 export interface CloudFinancialSnapshot {
@@ -46,6 +48,7 @@ function mapRow(row: LedgerRow): CloudTransaction {
   return {
     ...base,
     txType: row.tx_type,
+    department: row.scope === 'PROGRAM' ? 'KARYAKRAM_UTSAV' : (row.department ?? DEFAULT_DEPARTMENT),
     approvalStatus: row.approval_status,
     approvedAt: row.approved_at ?? undefined,
     approvedBy: row.approved_by ?? undefined,
@@ -76,6 +79,17 @@ function summarize(rows: CloudTransaction[]): CloudScopedSummary {
   };
 }
 
+function summarizeDepartments(rows: CloudTransaction[]): Record<DepartmentKey, CloudScopedSummary> {
+  return Object.fromEntries(
+    DEPARTMENTS.map((department) => [
+      department.key,
+      summarize(rows.filter((row) =>
+        (row.scope === 'PROGRAM' ? 'KARYAKRAM_UTSAV' : (row.department ?? DEFAULT_DEPARTMENT)) === department.key
+      )),
+    ])
+  ) as Record<DepartmentKey, CloudScopedSummary>;
+}
+
 export function buildCloudMonthSummary(rows: CloudTransaction[], monthKey: string): CloudMonthSummary {
   const transactions = rows.filter(row => row.date?.slice(0, 7) === monthKey);
   const regular = transactions.filter(row => row.scope === 'REGULAR');
@@ -85,6 +99,7 @@ export function buildCloudMonthSummary(rows: CloudTransaction[], monthKey: strin
     regular: summarize(regular),
     program: summarize(program),
     consolidated: summarize(transactions),
+    departments: summarizeDepartments(transactions),
     transactions: [...transactions].sort((a,b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)),
   };
 }
@@ -92,7 +107,7 @@ export function buildCloudMonthSummary(rows: CloudTransaction[], monthKey: strin
 export function buildCloudLifetimeSummary(rows: CloudTransaction[]) {
   const regular = rows.filter(row => row.scope === 'REGULAR');
   const program = rows.filter(row => row.scope === 'PROGRAM');
-  return { regular: summarize(regular), program: summarize(program), consolidated: summarize(rows) };
+  return { regular: summarize(regular), program: summarize(program), consolidated: summarize(rows), departments: summarizeDepartments(rows) };
 }
 
 export async function loadCloudFinancialSnapshot(): Promise<CloudFinancialSnapshot> {
