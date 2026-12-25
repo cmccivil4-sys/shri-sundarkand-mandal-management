@@ -113,6 +113,9 @@ test('five-department migration is additive and keeps versioned RPCs hardened', 
   assert.match(sql, /create_mandal_transaction_with_department/i);
   assert.match(sql, /submit_expense_for_approval_with_department/i);
   assert.match(sql, /edit_mandal_transaction_with_department/i);
+  assert.equal((sql.match(/TRANSACTION_DEPARTMENT_ASSIGNED/g) ?? []).length, 2);
+  assert.match(sql, /TRANSACTION_DEPARTMENT_CHANGED/i);
+  assert.match(sql, /old_department[\s\S]*new_department/i);
   assert.doesNotMatch(sql, /\bDROP\s+TABLE\b|\bTRUNCATE\b/i);
   assert.equal(
     (sql.match(/SECURITY\s+DEFINER/gi) ?? []).length,
