@@ -1,6 +1,7 @@
 // src/types/Transaction.ts
 export type AccountingScope = 'REGULAR' | 'PROGRAM';
 export type PaymentMode = 'CASH' | 'BANK' | 'UPI';
+export type DepartmentKey = 'PUJA' | 'MAHAPRASAD' | 'KARYAKRAM_UTSAV' | 'HARIPATH' | 'OTHER';
 
 export interface BaseTransaction {
   id: string; // generated UUID
@@ -11,6 +12,7 @@ export interface BaseTransaction {
   paymentMode: PaymentMode;
   scope: AccountingScope;
   programId?: string; // required if scope === 'PROGRAM'
+  department?: DepartmentKey; // optional until the additive database migration is applied
   notes?: string;
   createdAt: string; // timestamp
   updatedAt: string; // timestamp
@@ -71,7 +73,7 @@ export interface Member {
   email?: string;
   address?: string;
   joinedDate?: string; // YYYY-MM-DD
-  birthDate?: string; // YYYY-MM-DD (optional; pending backend contract)
+  birthDate?: string; // YYYY-MM-DD (optional, pending backend contract)
   active: boolean;
   notes?: string;
   createdAt: string;
@@ -89,4 +91,3 @@ export interface MandalSettings {
   currencySymbol: string;
   updatedAt: string;
 }
-
