@@ -6,7 +6,7 @@ export type LedgerRow = {
   category: string; description: string; amount: number | string; payment_mode: PaymentMode;
   scope: AccountingScope; program_id: string | null; department?: DepartmentKey | null; notes: string | null;
   created_by: string | null; created_at: string; updated_at: string;
-  cancelled: boolean; cancel_reason: string | null; receipt_number: string | null;
+  cancelled: boolean; cancelled_at?: string | null; cancel_reason: string | null; receipt_number: string | null;
   receipt_required: boolean; payer: string | null; reference_number: string | null;
   vendor: string | null; voucher_number: string | null; document_ref: string | null;
   approval_status: 'PENDING' | 'APPROVED' | 'REJECTED'; approved_by: string | null;
