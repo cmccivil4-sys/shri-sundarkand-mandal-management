@@ -55,7 +55,19 @@ const Transactions: React.FC = () => {
     };
   }, []);
 
-  const handleRefresh = () => setRefreshKey((k) => k + 1);\n\n  const navigateDepartment = (department: DepartmentKey | null) => {\n    setSearchParams((prev) => {\n      const next = new URLSearchParams(prev);\n      if (department) next.set('dept', department);\n      else next.delete('dept');\n      next.delete('section');\n      next.delete('sub');\n      return next;\n    });\n    window.scrollTo({ top: 0, behavior: 'smooth' });\n  };
+  const handleRefresh = () => setRefreshKey((k) => k + 1);
+
+  const navigateDepartment = (department: DepartmentKey | null) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (department) next.set('dept', department);
+      else next.delete('dept');
+      next.delete('section');
+      next.delete('sub');
+      return next;
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const navigateSection = (section: MainAccountingSection | null, sub: SubPanel | null = null) => {
     setSearchParams((prev) => {
