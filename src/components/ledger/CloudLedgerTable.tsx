@@ -24,7 +24,7 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,scopeFilter='REGULAR',de
   const [search,setSearch]=useState('');
   const [category,setCategory]=useState('');
   const [payment,setPayment]=useState('');
-  const [department,setDepartment]=useState('');
+  const [department,setDepartment]=useState(departmentFilter ?? '');
   const [sortField,setSortField]=useState<'date'|'amount'>('date');
   const [sortAsc,setSortAsc]=useState(false);
   const [editRow,setEditRow]=useState<LedgerRow|null>(null);
@@ -79,7 +79,7 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,scopeFilter='REGULAR',de
       <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="शोध..." className="border rounded-lg px-2.5 py-2 text-base sm:text-sm" />
       <select value={category} onChange={e=>setCategory(e.target.value)} className="border rounded-lg px-2.5 py-2 text-base sm:text-sm"><option value="">सर्व वर्ग</option>{[...new Set(rows.map(r=>r.category))].sort().map(c=><option key={c}>{c}</option>)}</select>
       <select value={payment} onChange={e=>setPayment(e.target.value)} className="border rounded-lg px-2.5 py-2 text-base sm:text-sm"><option value="">सर्व पेमेंट मोड</option><option value="CASH">CASH</option><option value="BANK">BANK</option><option value="UPI">UPI</option></select>
-      <select value={department} onChange={e=>setDepartment(e.target.value)} className="border rounded-lg px-2.5 py-2 text-base sm:text-sm"><option value="">सर्व विभाग</option>{DEPARTMENTS.map(d=><option key={d.key} value={d.key}>{d.label}</option>)}</select>
+{!departmentFilter && <select value={department} onChange={e=>setDepartment(e.target.value)} className="border rounded-lg px-2.5 py-2 text-base sm:text-sm"><option value="">सर्व विभाग</option>{DEPARTMENTS.map(d=><option key={d.key} value={d.key}>{d.label}</option>)}</select>}
     </div>
     {loading?<p className="body-copy text-gray-500">नोंदी लोड होत आहेत…</p>:<div className="overflow-x-auto rounded-lg border">
       <table className="min-w-full bg-white table-responsive-text">
