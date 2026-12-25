@@ -5,6 +5,7 @@ import { IncomeForm } from '../income/IncomeForm';
 import { ExpenseForm } from '../expenses/ExpenseForm';
 import { ReceiptShareModal } from './ReceiptShareModal';
 import type { IncomeTransaction, ExpenseTransaction, MandalSettings, Program } from '../../types/Transaction';
+import { DEPARTMENTS, getDepartmentLabel } from '../../utils/departments';
 import { listCloudPrograms } from '../../services/cloudProgramService';
 import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../../services/cloudSettingsService';
 import { cancelLedgerTransaction, getActiveMandalContext, LedgerRow, listLedgerTransactions, reviewExpense, toExpenseTransaction, toIncomeTransaction } from '../../services/supabaseLedgerService';
@@ -23,6 +24,7 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,scopeFilter='REGULAR',on
   const [search,setSearch]=useState('');
   const [category,setCategory]=useState('');
   const [payment,setPayment]=useState('');
+  const [department,setDepartment]=useState('');
   const [sortField,setSortField]=useState<'date'|'amount'>('date');
   const [sortAsc,setSortAsc]=useState(false);
   const [editRow,setEditRow]=useState<LedgerRow|null>(null);
@@ -45,11 +47,11 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,scopeFilter='REGULAR',on
   const filtered=useMemo(()=>rows.filter(r=>{
     const q=search.toLocaleLowerCase();
     const text=[r.description,r.category,kind==='INCOME'?r.payer:r.vendor].filter(Boolean).join(' ').toLocaleLowerCase();
-    return (!q||text.includes(q))&&(!category||r.category===category)&&(!payment||r.payment_mode===payment);
+    return (!q||text.includes(q))&&(!category||r.category===category)&&(!payment||r.payment_mode===payment)&&(!department||(r.department??'OTHER')===department);
   }).sort((a,b)=>{
     const c=sortField==='date'?a.date.localeCompare(b.date):Number(a.amount)-Number(b.amount);
     return sortAsc?c:-c;
-  }),[rows,search,category,payment,sortField,sortAsc,kind]);
+  }),[rows,search,category,payment,department,sortField,sortAsc,kind]);
 
   const performReview=async(row:LedgerRow,decision:'APPROVED'|'REJECTED')=>{
     const pinOk=await requirePin({actionLabel:decision==='APPROVED'?'प्रलंबित खर्च मंजूर करा':'प्रलंबित खर्च नामंजूर करा'});
@@ -73,22 +75,23 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,scopeFilter='REGULAR',on
 
   return <div className="space-y-4">
     {error&&<p role="alert" className="rounded bg-red-50 border border-red-200 p-3 text-sm text-red-700">{error}</p>}
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
       <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="शोध..." className="border rounded-lg px-2.5 py-2 text-base sm:text-sm" />
       <select value={category} onChange={e=>setCategory(e.target.value)} className="border rounded-lg px-2.5 py-2 text-base sm:text-sm"><option value="">सर्व वर्ग</option>{[...new Set(rows.map(r=>r.category))].sort().map(c=><option key={c}>{c}</option>)}</select>
       <select value={payment} onChange={e=>setPayment(e.target.value)} className="border rounded-lg px-2.5 py-2 text-base sm:text-sm"><option value="">सर्व पेमेंट मोड</option><option value="CASH">CASH</option><option value="BANK">BANK</option><option value="UPI">UPI</option></select>
+      <select value={department} onChange={e=>setDepartment(e.target.value)} className="border rounded-lg px-2.5 py-2 text-base sm:text-sm"><option value="">सर्व विभाग</option>{DEPARTMENTS.map(d=><option key={d.key} value={d.key}>{d.label}</option>)}</select>
     </div>
     {loading?<p className="body-copy text-gray-500">नोंदी लोड होत आहेत…</p>:<div className="overflow-x-auto rounded-lg border">
       <table className="min-w-full bg-white table-responsive-text">
         <thead><tr className="bg-gray-100">
           <th className="p-2 text-left cursor-pointer" onClick={()=>toggleSort('date')}>तारीख {sortField==='date'?(sortAsc?'▲':'▼'):''}</th>
-          <th className="p-2 text-left">वर्ग</th><th className="p-2 text-left">वर्णन</th>
+          <th className="p-2 text-left">विभाग</th><th className="p-2 text-left">वर्ग</th><th className="p-2 text-left">वर्णन</th>
           <th className="p-2 text-right cursor-pointer" onClick={()=>toggleSort('amount')}>रक्कम (₹) {sortField==='amount'?(sortAsc?'▲':'▼'):''}</th>
           <th className="p-2 text-left">पेमेंट मोड</th><th className="p-2 text-left">खाते</th><th className="p-2 text-left">कार्यक्रम</th><th className="p-2 text-left">{kind==='INCOME'?'पावती क्र.':'व्हाउचर क्र.'}</th>
           {kind==='EXPENSE'&&<th className="p-2 text-left">मंजुरी</th>}<th className="p-2 text-left">क्रिया</th>
         </tr></thead>
-        <tbody>{filtered.length===0?<tr><td colSpan={kind==='EXPENSE'?10:9} className="p-4 text-center text-gray-500">{kind==='INCOME'?'कोणत्याही जमा नोंदी आढळल्या नाहीत.':'कोणत्याही खर्च नोंदी आढळल्या नाहीत.'}</td></tr>:filtered.map(row=><tr key={row.id} className="border-t">
-          <td className="p-2 whitespace-nowrap">{row.date}</td><td className="p-2">{row.category}</td><td className="p-2">{row.description}</td>
+        <tbody>{filtered.length===0?<tr><td colSpan={kind==='EXPENSE'?11:10} className="p-4 text-center text-gray-500">{kind==='INCOME'?'कोणत्याही जमा नोंदी आढळल्या नाहीत.':'कोणत्याही खर्च नोंदी आढळल्या नाहीत.'}</td></tr>:filtered.map(row=><tr key={row.id} className="border-t">
+          <td className="p-2 whitespace-nowrap">{row.date}</td><td className="p-2 whitespace-nowrap">{getDepartmentLabel(row.department)}</td><td className="p-2">{row.category}</td><td className="p-2">{row.description}</td>
           <td className="p-2 text-right whitespace-nowrap">{Number(row.amount).toLocaleString('mr-IN')}</td><td className="p-2">{row.payment_mode}</td>
           <td className="p-2">{row.scope==='REGULAR'?'नियमित':'कार्यक्रम'}</td>
           <td className="p-2">{row.scope==='PROGRAM'?programs.find(p=>p.id===row.program_id)?.name??'-':'-'}</td>
