@@ -1,5 +1,6 @@
 import type { LedgerRow } from '../services/supabaseLedgerService';
 import type { MandalSettings, Program } from '../types/Transaction';
+import { getDepartmentLabel } from './departments';
 
 export interface ReceiptFormatParams {
   row: LedgerRow;
