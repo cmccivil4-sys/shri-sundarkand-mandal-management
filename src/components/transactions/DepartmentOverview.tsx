@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Wallet } from 'lucide-react';
+import { ArrowDownLeft, Wallet } from 'lucide-react';
 import type { DepartmentKey } from '../../types/Transaction';
 import { DEPARTMENTS } from '../../utils/departments';
 import { buildCloudLifetimeSummary, loadCloudFinancialSnapshot } from '../../services/cloudReportingService';
