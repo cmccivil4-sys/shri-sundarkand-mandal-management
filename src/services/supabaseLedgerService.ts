@@ -4,7 +4,7 @@ import type { AccountingScope, DepartmentKey, PaymentMode, IncomeTransaction, Ex
 export type LedgerRow = {
   id: string; mandal_id: string; tx_type: 'INCOME' | 'EXPENSE'; date: string;
   category: string; description: string; amount: number | string; payment_mode: PaymentMode;
-  scope: AccountingScope; program_id: string | null; department: DepartmentKey; notes: string | null;
+  scope: AccountingScope; program_id: string | null; department?: DepartmentKey | null; notes: string | null;
   created_by: string | null; created_at: string; updated_at: string;
   cancelled: boolean; cancel_reason: string | null; receipt_number: string | null;
   receipt_required: boolean; payer: string | null; reference_number: string | null;
@@ -53,7 +53,7 @@ export function toIncomeTransaction(row: LedgerRow): IncomeTransaction {
   return {
     id: row.id, date: row.date, category: row.category, description: row.description,
     amount: Number(row.amount), paymentMode: row.payment_mode, scope: row.scope,
-    programId: row.program_id ?? undefined, department: row.department ?? 'OTHER', notes: row.notes ?? undefined,
+    programId: row.program_id ?? undefined, department: row.scope === 'PROGRAM' ? 'KARYAKRAM_UTSAV' : (row.department ?? 'OTHER'), notes: row.notes ?? undefined,
     createdAt: row.created_at, updatedAt: row.updated_at, cancelled: row.cancelled,
     cancelReason: row.cancel_reason ?? undefined, payer: row.payer ?? undefined,
     referenceNumber: row.reference_number ?? undefined, receiptRequired: !!row.receipt_required,
@@ -65,7 +65,7 @@ export function toExpenseTransaction(row: LedgerRow): ExpenseTransaction {
   return {
     id: row.id, date: row.date, category: row.category, description: row.description,
     amount: Number(row.amount), paymentMode: row.payment_mode, scope: row.scope,
-    programId: row.program_id ?? undefined, notes: row.notes ?? undefined,
+    programId: row.program_id ?? undefined, department: row.scope === 'PROGRAM' ? 'KARYAKRAM_UTSAV' : (row.department ?? 'OTHER'), notes: row.notes ?? undefined,
     createdAt: row.created_at, updatedAt: row.updated_at, cancelled: row.cancelled,
     cancelReason: row.cancel_reason ?? undefined, vendor: row.vendor ?? undefined,
     voucherNumber: row.voucher_number ?? undefined, documentRef: row.document_ref ?? undefined,
