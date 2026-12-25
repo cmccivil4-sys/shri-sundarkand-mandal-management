@@ -16,7 +16,7 @@ import { getPrograms } from './programService';
 import { getMembers } from './memberService';
 import { getSettings } from './settingsService';
 import { getItem } from './storage';
-import { DepartmentKey, ExpenseTransaction, IncomeTransaction, MandalSettings, Program, Summary } from '../types/Transaction';
+import { ExpenseTransaction, IncomeTransaction, MandalSettings, Program, Summary } from '../types/Transaction';
 import type { CloudMonthSummary } from './cloudReportingService';
 import { DEPARTMENTS, getDepartmentLabel } from '../utils/departments';
 
