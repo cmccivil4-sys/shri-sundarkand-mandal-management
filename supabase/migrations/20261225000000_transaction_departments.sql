@@ -58,6 +58,7 @@ AS $$
 DECLARE
   v_tx public.transactions;
   v_department text;
+  v_caller_email text;
 BEGIN
   v_department := CASE WHEN p_scope = 'PROGRAM' THEN 'KARYAKRAM_UTSAV'
                        ELSE COALESCE(NULLIF(btrim(p_department), ''), 'OTHER') END;
@@ -76,9 +77,14 @@ BEGIN
   WHERE id = v_tx.id
   RETURNING * INTO v_tx;
 
+  SELECT email INTO v_caller_email FROM auth.users WHERE id = auth.uid();
+  INSERT INTO public.admin_audit_log (mandal_id, actor_user_id, actor_email, action, details)
+  VALUES (v_tx.mandal_id, auth.uid(), v_caller_email, 'TRANSACTION_DEPARTMENT_ASSIGNED',
+          jsonb_build_object('transaction_id', v_tx.id, 'department', v_department, 'scope', v_tx.scope));
+
   RETURN v_tx;
 END;
-$$;
+$;
 
 CREATE OR REPLACE FUNCTION public.submit_expense_for_approval_with_department(
   p_mandal_id uuid,
@@ -103,6 +109,7 @@ AS $$
 DECLARE
   v_tx public.transactions;
   v_department text;
+  v_caller_email text;
 BEGIN
   v_department := CASE WHEN p_scope = 'PROGRAM' THEN 'KARYAKRAM_UTSAV'
                        ELSE COALESCE(NULLIF(btrim(p_department), ''), 'OTHER') END;
@@ -121,9 +128,14 @@ BEGIN
   WHERE id = v_tx.id
   RETURNING * INTO v_tx;
 
+  SELECT email INTO v_caller_email FROM auth.users WHERE id = auth.uid();
+  INSERT INTO public.admin_audit_log (mandal_id, actor_user_id, actor_email, action, details)
+  VALUES (v_tx.mandal_id, auth.uid(), v_caller_email, 'TRANSACTION_DEPARTMENT_ASSIGNED',
+          jsonb_build_object('transaction_id', v_tx.id, 'department', v_department, 'scope', v_tx.scope));
+
   RETURN v_tx;
 END;
-$$;
+$;
 
 CREATE OR REPLACE FUNCTION public.edit_mandal_transaction_with_department(
   p_transaction_id uuid,
@@ -150,6 +162,8 @@ AS $$
 DECLARE
   v_tx public.transactions;
   v_department text;
+  v_old_department text;
+  v_caller_email text;
 BEGIN
   v_department := CASE WHEN p_scope = 'PROGRAM' THEN 'KARYAKRAM_UTSAV'
                        ELSE COALESCE(NULLIF(btrim(p_department), ''), 'OTHER') END;
@@ -162,15 +176,26 @@ BEGIN
     p_payment_mode, p_scope, p_program_id, p_notes, p_payer,
     p_reference_number, p_vendor, p_voucher_number, p_document_ref
   );
+  v_old_department := v_tx.department;
 
   UPDATE public.transactions
   SET department = v_department
   WHERE id = v_tx.id
   RETURNING * INTO v_tx;
 
+  IF v_old_department IS DISTINCT FROM v_department THEN
+    SELECT email INTO v_caller_email FROM auth.users WHERE id = auth.uid();
+    INSERT INTO public.admin_audit_log (mandal_id, actor_user_id, actor_email, action, details)
+    VALUES (v_tx.mandal_id, auth.uid(), v_caller_email, 'TRANSACTION_DEPARTMENT_CHANGED',
+            jsonb_build_object('transaction_id', v_tx.id,
+                               'old_department', v_old_department,
+                               'new_department', v_department,
+                               'scope', v_tx.scope));
+  END IF;
+
   RETURN v_tx;
 END;
-$$;
+$;
 
 REVOKE EXECUTE ON FUNCTION public.create_mandal_transaction_with_department(uuid, text, date, text, text, numeric, text, text, uuid, text, text, text, boolean, text, text, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.create_mandal_transaction_with_department(uuid, text, date, text, text, numeric, text, text, uuid, text, text, text, boolean, text, text, text, text) TO authenticated;
