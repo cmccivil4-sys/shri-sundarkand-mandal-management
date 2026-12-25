@@ -1,4 +1,4 @@
-import type { DepartmentKey } from '../types/Transaction';
+import type { AccountingScope, DepartmentKey } from '../types/Transaction';
 
 export interface DepartmentDefinition {
   key: DepartmentKey;
@@ -56,6 +56,14 @@ export const DEFAULT_DEPARTMENT: DepartmentKey = 'OTHER';
 
 export function getDepartment(key: DepartmentKey | null | undefined): DepartmentDefinition {
   return DEPARTMENTS.find((department) => department.key === key) ?? DEPARTMENTS[4];
+}
+
+
+export function resolveTransactionDepartment(
+  scope: AccountingScope,
+  department?: DepartmentKey | null
+): DepartmentKey {
+  return scope === 'PROGRAM' ? 'KARYAKRAM_UTSAV' : (department ?? DEFAULT_DEPARTMENT);
 }
 
 export function getDepartmentLabel(key: DepartmentKey | null | undefined): string {
