@@ -141,7 +141,7 @@ const Transactions: React.FC = () => {
               )}
             </div>
           ) : activeSub === 'list' ? (
-            <CloudLedgerTable key={`inc-${refreshKey}-${activeDepartment ?? "all"}`} kind="INCOME" scopeFilter="REGULAR" departmentFilter={activeDepartment ?? undefined} onRefresh={handleRefresh} />
+            <CloudLedgerTable key={`inc-${refreshKey}-${activeDepartment ?? "all"}`} kind="INCOME" scopeFilter={activeDepartment === "KARYAKRAM_UTSAV" ? "ALL" : "REGULAR"} departmentFilter={activeDepartment ?? undefined} onRefresh={handleRefresh} />
           ) : (
             <div className="space-y-3">
               <SectionOverviewCard
