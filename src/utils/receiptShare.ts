@@ -157,6 +157,7 @@ export function formatReceiptMessage({ row, settings, programs, recipientName }:
     `रक्कम: *${formatCurrencyAmount(row.amount, currency)}*`,
     `पेमेंट मोड: ${PAYMENT_MODE_LABELS[row.payment_mode] ?? row.payment_mode}`,
     `खाते प्रकार: ${row.scope === 'PROGRAM' ? `कार्यक्रम (${programName})` : 'नियमित मंडळ'}`,
+    `विभाग: ${row.scope === 'PROGRAM' ? 'कार्यक्रम व उत्सव विभाग' : getDepartmentLabel(row.department)}`,
     `वर्ग: ${row.category}`
   );
 
