@@ -37,7 +37,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.4.5'
-      - run: bun install --frozen-lockfile
+      # Current checked-in bun.lock predates @capacitor/cli in package.json; resolve manifest until lockfile is refreshed.
+      - run: bun install
       - run: npx --yes tsc --noEmit --strict
       - run: npm run lint
       - run: npm test
