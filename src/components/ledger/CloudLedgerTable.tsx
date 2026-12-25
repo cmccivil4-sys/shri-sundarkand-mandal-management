@@ -4,7 +4,7 @@ import { Modal } from '../common/Modal';
 import { IncomeForm } from '../income/IncomeForm';
 import { ExpenseForm } from '../expenses/ExpenseForm';
 import { ReceiptShareModal } from './ReceiptShareModal';
-import type { IncomeTransaction, ExpenseTransaction, MandalSettings, Program } from '../../types/Transaction';
+import type { DepartmentKey, IncomeTransaction, ExpenseTransaction, MandalSettings, Program } from '../../types/Transaction';
 import { DEPARTMENTS, getDepartmentLabel } from '../../utils/departments';
 import { listCloudPrograms } from '../../services/cloudProgramService';
 import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../../services/cloudSettingsService';
@@ -13,8 +13,8 @@ import { canShareOfficialReceipt } from '../../utils/receiptShare';
 import { usePinVerification } from '../../contexts/PinVerificationContext';
 
 type Kind = 'INCOME' | 'EXPENSE';
-interface Props { kind: Kind; scopeFilter?: 'REGULAR' | 'ALL'; onRefresh?: () => void; }
-export const CloudLedgerTable: React.FC<Props> = ({kind,scopeFilter='REGULAR',onRefresh}) => {
+interface Props { kind: Kind; scopeFilter?: 'REGULAR' | 'ALL'; departmentFilter?: DepartmentKey; onRefresh?: () => void; }
+export const CloudLedgerTable: React.FC<Props> = ({kind,scopeFilter='REGULAR',departmentFilter,onRefresh}) => {
   const [rows,setRows]=useState<LedgerRow[]>([]);
   const [programs,setPrograms]=useState<Program[]>([]);
   const [settings,setSettings]=useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
@@ -38,10 +38,10 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,scopeFilter='REGULAR',on
     setLoading(true);setError('');
     try{
       const [tx,ps,ctx,s]=await Promise.all([listLedgerTransactions(),listCloudPrograms(),getActiveMandalContext(),getCloudSettings().catch(()=>CLOUD_DEFAULT_SETTINGS)]);
-      setRows(tx.filter(r=>r.tx_type===kind&&!r.cancelled&&(scopeFilter==='ALL'||r.scope===scopeFilter)));setPrograms(ps);setIsAdmin(ctx.role==='admin'||ctx.role==='sub_admin');setSettings(s);
+      setRows(tx.filter(r=>r.tx_type===kind&&!r.cancelled&&(scopeFilter==='ALL'||r.scope===scopeFilter)&&(!departmentFilter||(r.scope==='PROGRAM'?'KARYAKRAM_UTSAV':(r.department??'OTHER'))===departmentFilter)));setPrograms(ps);setIsAdmin(ctx.role==='admin'||ctx.role==='sub_admin');setSettings(s);
     }catch(e){setError(e instanceof Error?e.message:'व्यवहार नोंदी लोड करता आल्या नाहीत.');}
     finally{setLoading(false);}
-  },[kind,scopeFilter]);
+  },[kind,scopeFilter,departmentFilter]);
   useEffect(()=>{void load();},[load]);
 
   const filtered=useMemo(()=>rows.filter(r=>{
