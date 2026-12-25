@@ -7,6 +7,9 @@ import { ExpenseForm } from '../components/expenses/ExpenseForm';
 import { CloudLedgerTable } from '../components/ledger/CloudLedgerTable';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { getRolePermissions } from '../utils/rolePermissions';
+import type { DepartmentKey } from '../types/Transaction';
+import { getDepartmentLabel, isDepartmentKey } from '../utils/departments';
+import { DepartmentOverview } from '../components/transactions/DepartmentOverview';
 
 type MainAccountingSection = 'income' | 'expense';
 type SubPanel = 'add' | 'list';
@@ -23,6 +26,8 @@ const Transactions: React.FC = () => {
   const [loadingRole, setLoadingRole] = useState(true);
   const [roleError, setRoleError] = useState('');
 
+  const rawDepartment = searchParams.get('dept');
+  const activeDepartment: DepartmentKey | null = isDepartmentKey(rawDepartment) ? rawDepartment : null;
   const rawSection = searchParams.get('section');
   const activeSection: MainAccountingSection | null = isMainSection(rawSection) ? rawSection : null;
   const rawSub = searchParams.get('sub');
@@ -50,7 +55,7 @@ const Transactions: React.FC = () => {
     };
   }, []);
 
-  const handleRefresh = () => setRefreshKey((k) => k + 1);
+  const handleRefresh = () => setRefreshKey((k) => k + 1);\n\n  const navigateDepartment = (department: DepartmentKey | null) => {\n    setSearchParams((prev) => {\n      const next = new URLSearchParams(prev);\n      if (department) next.set('dept', department);\n      else next.delete('dept');\n      next.delete('section');\n      next.delete('sub');\n      return next;\n    });\n    window.scrollTo({ top: 0, behavior: 'smooth' });\n  };
 
   const navigateSection = (section: MainAccountingSection | null, sub: SubPanel | null = null) => {
     setSearchParams((prev) => {
@@ -94,7 +99,7 @@ const Transactions: React.FC = () => {
       {activeSection === 'income' ? (
         <SectionPageFrame
           id="accounting-income-section"
-          parentLabel="जमा-खर्च व्यवस्थापन"
+          parentLabel={activeDepartment ? getDepartmentLabel(activeDepartment) : "जमा-खर्च व्यवस्थापन"}
           activeKey="income"
           activeLabel={
             activeSub === 'add'
@@ -106,7 +111,7 @@ const Transactions: React.FC = () => {
           activeSubtitle="नियमित देणगी, वर्गणी व दानपेटी जमा नोंदी जोडा, शोधा आणि पावत्या शेअर करा."
           activeIcon={<ArrowDownLeft className="h-5 w-5 text-emerald-700 shrink-0" />}
           tabs={mainTabs}
-          onBack={() => (activeSub ? navigateSection('income', null) : navigateSection(null))}
+          onBack={() => (activeSub ? navigateSection('income', null) : activeDepartment ? navigateDepartment(null) : navigateSection(null))}
           onSelectTab={(key) => navigateSection(key, null)}
         >
           {activeSub === 'add' ? (
@@ -116,7 +121,7 @@ const Transactions: React.FC = () => {
               ) : roleError ? (
                 <p role="alert" className="text-sm text-red-700">{roleError}</p>
               ) : canAddIncome ? (
-                <IncomeForm lockScope="REGULAR" onSuccess={handleRefresh} />
+                <IncomeForm lockScope="REGULAR" defaultDepartment={activeDepartment ?? undefined} onSuccess={handleRefresh} />
               ) : (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                   नवीन जमा नोंद करण्याचा अधिकार फक्त मुख्य प्रशासकाला (Admin) आहे. Co-Admin जमा नोंदी पाहू, संपादित करू व पावत्या शेअर करू शकतात.
@@ -124,7 +129,7 @@ const Transactions: React.FC = () => {
               )}
             </div>
           ) : activeSub === 'list' ? (
-            <CloudLedgerTable key={`inc-${refreshKey}`} kind="INCOME" scopeFilter="REGULAR" onRefresh={handleRefresh} />
+            <CloudLedgerTable key={`inc-${refreshKey}-${activeDepartment ?? "all"}`} kind="INCOME" scopeFilter="REGULAR" departmentFilter={activeDepartment ?? undefined} onRefresh={handleRefresh} />
           ) : (
             <div className="space-y-3">
               <SectionOverviewCard
@@ -159,13 +164,13 @@ const Transactions: React.FC = () => {
           activeSubtitle="नियमित खर्च सादर करा, मंजुरी प्रक्रिया पूर्ण करा आणि व्हाउचर/पावती शेअर करा."
           activeIcon={<ArrowUpRight className="h-5 w-5 text-red-700 shrink-0" />}
           tabs={mainTabs}
-          onBack={() => (activeSub ? navigateSection('expense', null) : navigateSection(null))}
+          onBack={() => (activeSub ? navigateSection('expense', null) : activeDepartment ? navigateDepartment(null) : navigateSection(null))}
           onSelectTab={(key) => navigateSection(key, null)}
         >
           {activeSub === 'add' ? (
-            <ExpenseForm lockScope="REGULAR" onSuccess={handleRefresh} />
+            <ExpenseForm lockScope="REGULAR" defaultDepartment={activeDepartment ?? undefined} onSuccess={handleRefresh} />
           ) : activeSub === 'list' ? (
-            <CloudLedgerTable key={`exp-${refreshKey}`} kind="EXPENSE" scopeFilter="REGULAR" onRefresh={handleRefresh} />
+            <CloudLedgerTable key={`exp-${refreshKey}-${activeDepartment ?? "all"}`} kind="EXPENSE" scopeFilter="REGULAR" departmentFilter={activeDepartment ?? undefined} onRefresh={handleRefresh} />
           ) : (
             <div className="space-y-3">
               <SectionOverviewCard
@@ -185,8 +190,28 @@ const Transactions: React.FC = () => {
             </div>
           )}
         </SectionPageFrame>
+      ) : activeDepartment ? (
+        <SectionPageFrame
+          id={`accounting-department-${activeDepartment.toLowerCase()}`}
+          parentLabel="जमा-खर्च व्यवस्थापन"
+          activeKey="income"
+          activeLabel={getDepartmentLabel(activeDepartment)}
+          activeSubtitle="या विभागातील जमा, खर्च आणि नोंदी स्वतंत्रपणे व्यवस्थापित करा."
+          activeIcon={<ArrowDownLeft className="h-5 w-5 text-emerald-700 shrink-0" />}
+          tabs={mainTabs}
+          onBack={() => navigateDepartment(null)}
+          onSelectTab={(key) => navigateSection(key, null)}
+        >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <SectionOverviewCard id={`${activeDepartment}-income-add`} title="जमा नोंद जोडा" subtitle="या विभागात नवीन जमा नोंद प्रविष्ट करा." icon={<PlusCircle className="h-5 w-5 text-forest shrink-0" />} onClick={() => navigateSection('income', 'add')} />
+            <SectionOverviewCard id={`${activeDepartment}-income-list`} title="जमा नोंदी" subtitle="या विभागातील जमा नोंदी, शोध व पावत्या." icon={<List className="h-5 w-5 text-forest shrink-0" />} onClick={() => navigateSection('income', 'list')} />
+            <SectionOverviewCard id={`${activeDepartment}-expense-add`} title="खर्च नोंद जोडा" subtitle="या विभागात नवीन खर्च नोंद सादर करा." icon={<PlusCircle className="h-5 w-5 text-red-700 shrink-0" />} onClick={() => navigateSection('expense', 'add')} />
+            <SectionOverviewCard id={`${activeDepartment}-expense-list`} title="खर्च नोंदी व मंजुरी" subtitle="या विभागातील खर्च, मंजुरी आणि व्हाउचर." icon={<List className="h-5 w-5 text-red-700 shrink-0" />} onClick={() => navigateSection('expense', 'list')} />
+          </div>
+        </SectionPageFrame>
       ) : (
         <div className="space-y-3">
+          <DepartmentOverview onSelectDepartment={navigateDepartment} />
           <SectionOverviewCard
             id="accounting-income-section"
             title="जमा व्यवस्थापन (नियमित)"
