@@ -107,6 +107,7 @@ test('formatReceiptMessage formats income receipts and expense vouchers accurate
   assert.match(incomeText, /REC-0042/);
   assert.match(incomeText, /रमेश कुलकर्णी/);
   assert.match(incomeText, /10-12-2026/);
+  assert.match(incomeText, /विभाग: इतर विभाग/);
 
   const expenseText = formatReceiptMessage({
     row: makeRow({
@@ -126,6 +127,7 @@ test('formatReceiptMessage formats income receipts and expense vouchers accurate
   assert.match(expenseText, /खर्च पावती \(Expense Voucher\)/);
   assert.match(expenseText, /VCH-0011/);
   assert.match(expenseText, /हनुमान जयंती उत्सव/);
+  assert.match(expenseText, /विभाग: कार्यक्रम व उत्सव विभाग/);
   assert.match(expenseText, /सुरेश पाटील/);
   assert.match(expenseText, /BILL-77/);
 });
