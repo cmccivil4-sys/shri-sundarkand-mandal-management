@@ -113,14 +113,8 @@ const Transactions: React.FC = () => {
           id="accounting-income-section"
           parentLabel={activeDepartment ? getDepartmentLabel(activeDepartment) : "जमा-खर्च व्यवस्थापन"}
           activeKey="income"
-          activeLabel={
-            activeSub === 'add'
-              ? 'नवीन नियमित जमा नोंद'
-              : activeSub === 'list'
-              ? 'नियमित जमा नोंदी यादी'
-              : 'जमा व्यवस्थापन (नियमित)'
-          }
-          activeSubtitle="नियमित देणगी, वर्गणी व दानपेटी जमा नोंदी जोडा, शोधा आणि पावत्या शेअर करा."
+          activeLabel={activeDepartment ? `${getDepartmentLabel(activeDepartment)} · ${activeSub === 'add' ? 'नवीन जमा' : activeSub === 'list' ? 'जमा नोंदी' : 'जमा व्यवस्थापन'}` : activeSub === 'add' ? 'नवीन नियमित जमा नोंद' : activeSub === 'list' ? 'नियमित जमा नोंदी यादी' : 'जमा व्यवस्थापन (नियमित)'}
+          activeSubtitle={activeDepartment ? 'निवडलेल्या विभागातील जमा नोंदी व्यवस्थापित करा.' : 'नियमित देणगी, वर्गणी व दानपेटी जमा नोंदी जोडा, शोधा आणि पावत्या शेअर करा.'}
           activeIcon={<ArrowDownLeft className="h-5 w-5 text-emerald-700 shrink-0" />}
           tabs={mainTabs}
           onBack={() => (activeSub ? navigateSection('income', null) : activeDepartment ? navigateDepartment(null) : navigateSection(null))}
@@ -164,16 +158,10 @@ const Transactions: React.FC = () => {
       ) : activeSection === 'expense' ? (
         <SectionPageFrame
           id="accounting-expense-section"
-          parentLabel="जमा-खर्च व्यवस्थापन"
+          parentLabel={activeDepartment ? getDepartmentLabel(activeDepartment) : "जमा-खर्च व्यवस्थापन"}
           activeKey="expense"
-          activeLabel={
-            activeSub === 'add'
-              ? 'नवीन नियमित खर्च नोंद'
-              : activeSub === 'list'
-              ? 'नियमित खर्च नोंदी यादी'
-              : 'खर्च व्यवस्थापन (नियमित)'
-          }
-          activeSubtitle="नियमित खर्च सादर करा, मंजुरी प्रक्रिया पूर्ण करा आणि व्हाउचर/पावती शेअर करा."
+          activeLabel={activeDepartment ? `${getDepartmentLabel(activeDepartment)} · ${activeSub === 'add' ? 'नवीन खर्च' : activeSub === 'list' ? 'खर्च नोंदी' : 'खर्च व्यवस्थापन'}` : activeSub === 'add' ? 'नवीन नियमित खर्च नोंद' : activeSub === 'list' ? 'नियमित खर्च नोंदी यादी' : 'खर्च व्यवस्थापन (नियमित)'}
+          activeSubtitle={activeDepartment ? 'निवडलेल्या विभागातील खर्च, मंजुरी आणि व्हाउचर व्यवस्थापित करा.' : 'नियमित खर्च सादर करा, मंजुरी प्रक्रिया पूर्ण करा आणि व्हाउचर/पावती शेअर करा.'}
           activeIcon={<ArrowUpRight className="h-5 w-5 text-red-700 shrink-0" />}
           tabs={mainTabs}
           onBack={() => (activeSub ? navigateSection('expense', null) : activeDepartment ? navigateDepartment(null) : navigateSection(null))}
@@ -182,7 +170,7 @@ const Transactions: React.FC = () => {
           {activeSub === 'add' ? (
             <ExpenseForm lockScope="REGULAR" defaultDepartment={activeDepartment ?? undefined} onSuccess={handleRefresh} />
           ) : activeSub === 'list' ? (
-            <CloudLedgerTable key={`exp-${refreshKey}-${activeDepartment ?? "all"}`} kind="EXPENSE" scopeFilter="REGULAR" departmentFilter={activeDepartment ?? undefined} onRefresh={handleRefresh} />
+            <CloudLedgerTable key={`exp-${refreshKey}-${activeDepartment ?? "all"}`} kind="EXPENSE" scopeFilter={activeDepartment === "KARYAKRAM_UTSAV" ? "ALL" : "REGULAR"} departmentFilter={activeDepartment ?? undefined} onRefresh={handleRefresh} />
           ) : (
             <div className="space-y-3">
               <SectionOverviewCard
