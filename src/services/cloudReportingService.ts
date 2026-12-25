@@ -25,6 +25,7 @@ export interface CloudMonthSummary {
   regular: CloudScopedSummary;
   program: CloudScopedSummary;
   consolidated: CloudScopedSummary;
+  departments: Record<DepartmentKey, CloudScopedSummary>;
   transactions: CloudTransaction[];
 }
 export interface CloudFinancialSnapshot {
@@ -47,6 +48,7 @@ function mapRow(row: LedgerRow): CloudTransaction {
   return {
     ...base,
     txType: row.tx_type,
+    department: row.scope === 'PROGRAM' ? 'KARYAKRAM_UTSAV' : (row.department ?? DEFAULT_DEPARTMENT),
     approvalStatus: row.approval_status,
     approvedAt: row.approved_at ?? undefined,
     approvedBy: row.approved_by ?? undefined,
@@ -97,6 +99,7 @@ export function buildCloudMonthSummary(rows: CloudTransaction[], monthKey: strin
     regular: summarize(regular),
     program: summarize(program),
     consolidated: summarize(transactions),
+    departments: summarizeDepartments(transactions),
     transactions: [...transactions].sort((a,b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)),
   };
 }
