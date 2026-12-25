@@ -11,7 +11,6 @@ import { usePinVerification } from '../../contexts/PinVerificationContext';
 
 interface Props { onSuccess?: () => void; editTransaction?: IncomeTransaction; onCancelEdit?: () => void; defaultDate?: string; fixedProgramId?: string; fixedProgramName?: string; lockScope?: AccountingScope; defaultDepartment?: DepartmentKey; }
 const categories = ['देणगी','वर्गणी','दानपेटी','सदस्य योगदान','कार्यक्रम देणगी','व्याज','इतर जमा'];
-  const categoryOptions = [...new Set([...categories, ...getDepartment(department).incomeCategories, ...(category ? [category] : [])])];
 
 export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCancelEdit, defaultDate, fixedProgramId, fixedProgramName, lockScope, defaultDepartment }) => {
   const lockedProgramId = fixedProgramId ?? '';
@@ -25,6 +24,7 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
   const [scope,setScope]=useState<AccountingScope>(effectiveLockScope ?? (editTransaction?.scope??'REGULAR'));
   const [programId,setProgramId]=useState(lockedProgramId || (editTransaction?.programId??''));
   const [department,setDepartment]=useState<DepartmentKey>(effectiveLockScope === 'PROGRAM' ? 'KARYAKRAM_UTSAV' : (editTransaction?.department ?? defaultDepartment ?? DEFAULT_DEPARTMENT));
+  const categoryOptions = [...new Set([...categories, ...getDepartment(department).incomeCategories, ...(category ? [category] : [])])];
   const [referenceNumber,setReferenceNumber]=useState(editTransaction?.referenceNumber??'');
   const [notes,setNotes]=useState(editTransaction?.notes??'');
   const [receiptRequired,setReceiptRequired]=useState(editTransaction?.receiptRequired??false);
