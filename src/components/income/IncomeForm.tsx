@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
-import { Program, IncomeTransaction, PaymentMode, AccountingScope, MandalSettings } from '../../types/Transaction';
+import { Program, IncomeTransaction, PaymentMode, AccountingScope, DepartmentKey, MandalSettings } from '../../types/Transaction';
+import { DEPARTMENTS, DEFAULT_DEPARTMENT, getDepartment } from '../../utils/departments';
 import { listCloudPrograms } from '../../services/cloudProgramService';
 import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../../services/cloudSettingsService';
 import { createAdminTransaction, LedgerRow, updateLedgerTransaction } from '../../services/supabaseLedgerService';
@@ -8,10 +9,11 @@ import { ReceiptShareModal } from '../ledger/ReceiptShareModal';
 import { canShareOfficialReceipt } from '../../utils/receiptShare';
 import { usePinVerification } from '../../contexts/PinVerificationContext';
 
-interface Props { onSuccess?: () => void; editTransaction?: IncomeTransaction; onCancelEdit?: () => void; defaultDate?: string; fixedProgramId?: string; fixedProgramName?: string; lockScope?: AccountingScope; }
+interface Props { onSuccess?: () => void; editTransaction?: IncomeTransaction; onCancelEdit?: () => void; defaultDate?: string; fixedProgramId?: string; fixedProgramName?: string; lockScope?: AccountingScope; defaultDepartment?: DepartmentKey; }
 const categories = ['देणगी','वर्गणी','दानपेटी','सदस्य योगदान','कार्यक्रम देणगी','व्याज','इतर जमा'];
+  const categoryOptions = [...new Set([...categories, ...getDepartment(department).incomeCategories, ...(category ? [category] : [])])];
 
-export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCancelEdit, defaultDate, fixedProgramId, fixedProgramName, lockScope }) => {
+export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCancelEdit, defaultDate, fixedProgramId, fixedProgramName, lockScope, defaultDepartment }) => {
   const lockedProgramId = fixedProgramId ?? '';
   const effectiveLockScope: AccountingScope | undefined = lockedProgramId ? 'PROGRAM' : lockScope;
   const [date,setDate]=useState(editTransaction?.date??defaultDate??'');
@@ -22,6 +24,7 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
   const [paymentMode,setPaymentMode]=useState<PaymentMode>(editTransaction?.paymentMode??'CASH');
   const [scope,setScope]=useState<AccountingScope>(effectiveLockScope ?? (editTransaction?.scope??'REGULAR'));
   const [programId,setProgramId]=useState(lockedProgramId || (editTransaction?.programId??''));
+  const [department,setDepartment]=useState<DepartmentKey>(effectiveLockScope === 'PROGRAM' ? 'KARYAKRAM_UTSAV' : (editTransaction?.department ?? defaultDepartment ?? DEFAULT_DEPARTMENT));
   const [referenceNumber,setReferenceNumber]=useState(editTransaction?.referenceNumber??'');
   const [notes,setNotes]=useState(editTransaction?.notes??'');
   const [receiptRequired,setReceiptRequired]=useState(editTransaction?.receiptRequired??false);
@@ -58,7 +61,7 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
     if(!pinOk)return;
     setSaving(true);setErrors([]);setLastSavedRow(null);
     try{
-      const payload={date,category,description,amount:Number(amount),paymentMode,scope,programId:scope==='PROGRAM'?programId:undefined,notes:notes||undefined,payer:payer||undefined,referenceNumber:referenceNumber||undefined,receiptRequired};
+      const payload={date,category,description,amount:Number(amount),paymentMode,scope,department:scope==='PROGRAM'?'KARYAKRAM_UTSAV':department,programId:scope==='PROGRAM'?programId:undefined,notes:notes||undefined,payer:payer||undefined,referenceNumber:referenceNumber||undefined,receiptRequired};
       if(editTransaction) await updateLedgerTransaction(editTransaction.id,payload);
       else {
         const savedRow=await createAdminTransaction({...payload,txType:'INCOME'});
@@ -66,7 +69,7 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
       }
       setDate(defaultDate??'');setCategory('');setDescription('');setPayer('');setAmount('');
       setPaymentMode(defaults.defaultPaymentMode);
-      setScope(effectiveLockScope ?? defaults.defaultScope);
+      setScope(effectiveLockScope ?? defaults.defaultScope);setDepartment(effectiveLockScope === 'PROGRAM' ? 'KARYAKRAM_UTSAV' : (defaultDepartment ?? DEFAULT_DEPARTMENT));
       setProgramId(effectiveLockScope === 'PROGRAM' ? lockedProgramId : '');
       setReferenceNumber('');setNotes('');setReceiptRequired(false);
       onSuccess?.();onCancelEdit?.();
@@ -87,7 +90,18 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
     )}
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <label className="text-sm">तारीख<input required type="date" value={date} onChange={e=>setDate(e.target.value)} className="w-full border rounded px-2 py-1"/></label>
-      <label className="text-sm">वर्ग<select required value={category} onChange={e=>setCategory(e.target.value)} className="w-full border rounded px-2 py-1"><option value="">-- निवडा --</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
+      <label className="text-sm">वर्ग<select required value={category} onChange={e=>setCategory(e.target.value)} className="w-full border rounded px-2 py-1"><option value="">-- निवडा --</option>{categoryOptions.map(c=><option key={c}>{c}</option>)}</select></label>
+      {scope==='PROGRAM' ? (
+        <div className="sm:col-span-2 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm text-violet-900">
+          <span className="font-medium">विभाग:</span> कार्यक्रम व उत्सव विभाग (कार्यक्रम व्यवस्थापनाशी जोडलेले)
+        </div>
+      ) : (
+        <label className="text-sm">विभाग
+          <select value={department} onChange={e=>{setDepartment(e.target.value as DepartmentKey);setCategory('');}} className="w-full border rounded px-2 py-1">
+            {DEPARTMENTS.map(d=><option key={d.key} value={d.key}>{d.label}</option>)}
+          </select>
+        </label>
+      )}
       <label className="sm:col-span-2 text-sm">वर्णन<textarea required value={description} onChange={e=>setDescription(e.target.value)} className="w-full border rounded px-2 py-1" rows={2}/></label>
       <label className="text-sm">रक्कम (₹)<input required type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} className="w-full border rounded px-2 py-1"/></label>
       <label className="text-sm">पेमेंट मोड<select value={paymentMode} onChange={e=>setPaymentMode(e.target.value as PaymentMode)} className="w-full border rounded px-2 py-1"><option value="CASH">CASH</option><option value="BANK">BANK</option><option value="UPI">UPI</option></select></label>
