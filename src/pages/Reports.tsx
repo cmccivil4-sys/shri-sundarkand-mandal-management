@@ -699,6 +699,7 @@ const Reports: React.FC = () => {
                     <tr key={tx.id} className="border-t">
                       <td className="p-3 whitespace-nowrap">{tx.date}</td>
                       <td className="p-3 whitespace-nowrap">{tx.txType === 'INCOME' ? 'जमा' : 'खर्च'}</td>
+                      <td className="p-3 whitespace-nowrap">{getDepartmentLabel(tx.scope === 'PROGRAM' ? 'KARYAKRAM_UTSAV' : tx.department)}</td>
                       <td className="p-3">{tx.category}</td>
                       <td className="p-3">{tx.description}</td>
                       <td className="p-3 text-right whitespace-nowrap">{money(tx.amount, sym)}</td>
