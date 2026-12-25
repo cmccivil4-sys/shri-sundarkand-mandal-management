@@ -20,6 +20,7 @@ import {
 import { deleteCancelledTransactions } from '../services/supabaseLedgerService';
 import { usePinVerification } from '../contexts/PinVerificationContext';
 import { getMonthKey, getPreviousMonthKey, getNextMonthKey } from '../utils/date';
+import { DEPARTMENTS, getDepartmentLabel } from '../utils/departments';
 
 export const monthNamesMarathi = [
   'जानेवारी',
@@ -586,6 +587,28 @@ const Reports: React.FC = () => {
             ))}
           </div>
 
+          <div className="rounded-xl border bg-white p-4 space-y-3">
+            <div>
+              <h3 className="font-semibold text-gray-900">पाच विभागांचा मासिक जमा-खर्च</h3>
+              <p className="text-xs text-gray-500">कार्यक्रम व्यवस्थापनातील व्यवहार कार्यक्रम व उत्सव विभागात समाविष्ट आहेत; Regular आणि Program scope स्वतंत्र दाखवले आहेत.</p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-sm">
+                <thead className="bg-gray-50"><tr>{['विभाग','जमा','खर्च','शिल्लक','नोंदी','प्रलंबित'].map((h)=><th key={h} className="p-2 text-left whitespace-nowrap">{h}</th>)}</tr></thead>
+                <tbody>{DEPARTMENTS.map((department)=>
+                  <tr key={department.key} className="border-t">
+                    <td className="p-2 font-medium whitespace-nowrap">{department.label}</td>
+                    <td className="p-2 whitespace-nowrap">{money(summary.departments[department.key].totalIncome,sym)}</td>
+                    <td className="p-2 whitespace-nowrap">{money(summary.departments[department.key].totalExpense,sym)}</td>
+                    <td className="p-2 whitespace-nowrap">{money(summary.departments[department.key].balance,sym)}</td>
+                    <td className="p-2">{summary.departments[department.key].transactionCount}</td>
+                    <td className="p-2">{summary.departments[department.key].pendingCount}</td>
+                  </tr>
+                )}</tbody>
+              </table>
+            </div>
+          </div>
+
           <CollapsibleSection
             id="reports-scope-breakdown"
             title="नियमित मंडळ व कार्यक्रम विभागवार तपशील"
@@ -643,7 +666,7 @@ const Reports: React.FC = () => {
             <table className="min-w-full text-sm">
               <thead className="bg-gray-50">
                 <tr>
-                  {['तारीख', 'प्रकार', 'वर्ग', 'वर्णन', 'रक्कम', 'पेमेंट', 'खाते', 'मंजुरी'].map(
+                  {['तारीख', 'प्रकार', 'विभाग', 'वर्ग', 'वर्णन', 'रक्कम', 'पेमेंट', 'खाते', 'मंजुरी'].map(
                     (h) => (
                       <th key={h} className="p-3 text-left">
                         {h}
@@ -655,7 +678,7 @@ const Reports: React.FC = () => {
               <tbody>
                 {rows.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="p-5 text-center text-gray-500">
+                    <td colSpan={9} className="p-5 text-center text-gray-500">
                       या महिन्यात सक्रिय नोंदी नाहीत.
                     </td>
                   </tr>
