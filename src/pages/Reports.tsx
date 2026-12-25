@@ -356,8 +356,8 @@ const Reports: React.FC = () => {
     setPdfBusy(true);
     setExportMessage('');
     try {
-      const { exportMonthlyReportPdf } = await import('../services/exportService');
-      const result = await exportMonthlyReportPdf(monthKey, summary, snapshot.programs, {
+      const { exportCloudMonthlyReportPdf } = await import('../services/exportService');
+      const result = await exportCloudMonthlyReportPdf(monthKey, summary, {
         ...snapshot.settings,
         showCancelledInReports: false,
       });
