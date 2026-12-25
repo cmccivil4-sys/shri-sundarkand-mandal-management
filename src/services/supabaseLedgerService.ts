@@ -1,10 +1,10 @@
 import { supabase } from '../lib/supabase';
-import type { AccountingScope, PaymentMode, IncomeTransaction, ExpenseTransaction } from '../types/Transaction';
+import type { AccountingScope, DepartmentKey, PaymentMode, IncomeTransaction, ExpenseTransaction } from '../types/Transaction';
 
 export type LedgerRow = {
   id: string; mandal_id: string; tx_type: 'INCOME' | 'EXPENSE'; date: string;
   category: string; description: string; amount: number | string; payment_mode: PaymentMode;
-  scope: AccountingScope; program_id: string | null; notes: string | null;
+  scope: AccountingScope; program_id: string | null; department: DepartmentKey; notes: string | null;
   created_by: string | null; created_at: string; updated_at: string;
   cancelled: boolean; cancel_reason: string | null; receipt_number: string | null;
   receipt_required: boolean; payer: string | null; reference_number: string | null;
@@ -53,7 +53,7 @@ export function toIncomeTransaction(row: LedgerRow): IncomeTransaction {
   return {
     id: row.id, date: row.date, category: row.category, description: row.description,
     amount: Number(row.amount), paymentMode: row.payment_mode, scope: row.scope,
-    programId: row.program_id ?? undefined, notes: row.notes ?? undefined,
+    programId: row.program_id ?? undefined, department: row.department ?? 'OTHER', notes: row.notes ?? undefined,
     createdAt: row.created_at, updatedAt: row.updated_at, cancelled: row.cancelled,
     cancelReason: row.cancel_reason ?? undefined, payer: row.payer ?? undefined,
     referenceNumber: row.reference_number ?? undefined, receiptRequired: !!row.receipt_required,
@@ -80,7 +80,7 @@ function rowFromRpc(data: unknown): LedgerRow {
 
 type TransactionInput = {
   date: string; category: string; description: string; amount: number;
-  paymentMode: PaymentMode; scope: AccountingScope; programId?: string;
+  paymentMode: PaymentMode; scope: AccountingScope; programId?: string; department?: DepartmentKey;
   notes?: string; payer?: string; referenceNumber?: string; receiptRequired?: boolean;
   vendor?: string; voucherNumber?: string; documentRef?: string;
 };
@@ -88,14 +88,14 @@ type TransactionInput = {
 export async function createAdminTransaction(input: TransactionInput & { txType: 'INCOME' | 'EXPENSE' }): Promise<LedgerRow> {
   const db = client();
   const { mandalId } = await getActiveMandalContext();
-  const { data, error } = await db.rpc('create_mandal_transaction', {
+  const { data, error } = await db.rpc('create_mandal_transaction_with_department', {
     p_mandal_id: mandalId, p_tx_type: input.txType, p_date: input.date,
     p_category: input.category, p_description: input.description, p_amount: input.amount,
     p_payment_mode: input.paymentMode, p_scope: input.scope, p_program_id: input.programId ?? null,
     p_notes: input.notes ?? null, p_payer: input.payer ?? null,
     p_reference_number: input.referenceNumber ?? null, p_receipt_required: input.receiptRequired ?? false,
     p_vendor: input.vendor ?? null, p_voucher_number: input.voucherNumber ?? null,
-    p_document_ref: input.documentRef ?? null,
+    p_document_ref: input.documentRef ?? null, p_department: input.scope === 'PROGRAM' ? 'KARYAKRAM_UTSAV' : (input.department ?? 'OTHER'),
   });
   if (error) throw error;
   return rowFromRpc(data);
@@ -110,25 +110,25 @@ export async function createExpenseForCurrentUser(input: TransactionInput): Prom
 export async function submitMemberExpense(input: TransactionInput): Promise<LedgerRow> {
   const db = client();
   const { mandalId } = await getActiveMandalContext();
-  const { data, error } = await db.rpc('submit_expense_for_approval', {
+  const { data, error } = await db.rpc('submit_expense_for_approval_with_department', {
     p_mandal_id: mandalId, p_date: input.date, p_category: input.category,
     p_description: input.description, p_amount: input.amount,
     p_payment_mode: input.paymentMode, p_scope: input.scope, p_program_id: input.programId ?? null,
     p_notes: input.notes ?? null, p_vendor: input.vendor ?? null,
-    p_voucher_number: input.voucherNumber ?? null, p_document_ref: input.documentRef ?? null,
+    p_voucher_number: input.voucherNumber ?? null, p_document_ref: input.documentRef ?? null, p_department: input.scope === 'PROGRAM' ? 'KARYAKRAM_UTSAV' : (input.department ?? 'OTHER'),
   });
   if (error) throw error;
   return rowFromRpc(data);
 }
 
 export async function updateLedgerTransaction(id: string, input: TransactionInput): Promise<LedgerRow> {
-  const { data, error } = await client().rpc('edit_mandal_transaction', {
+  const { data, error } = await client().rpc('edit_mandal_transaction_with_department', {
     p_transaction_id: id, p_date: input.date, p_category: input.category,
     p_description: input.description, p_amount: input.amount, p_payment_mode: input.paymentMode,
     p_scope: input.scope, p_program_id: input.programId ?? null, p_notes: input.notes ?? null,
     p_payer: input.payer ?? null, p_reference_number: input.referenceNumber ?? null,
     p_vendor: input.vendor ?? null, p_voucher_number: input.voucherNumber ?? null,
-    p_document_ref: input.documentRef ?? null,
+    p_document_ref: input.documentRef ?? null, p_department: input.scope === 'PROGRAM' ? 'KARYAKRAM_UTSAV' : (input.department ?? 'OTHER'),
   });
   if (error) throw error;
   return rowFromRpc(data);
