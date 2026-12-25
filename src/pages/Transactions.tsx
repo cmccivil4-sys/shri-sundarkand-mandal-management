@@ -224,22 +224,7 @@ const Transactions: React.FC = () => {
       ) : (
         <div className="space-y-3">
           <DepartmentOverview onSelectDepartment={navigateDepartment} />
-          <SectionOverviewCard
-            id="accounting-income-section"
-            title="जमा व्यवस्थापन (नियमित)"
-            subtitle="नियमित देणगी, वर्गणी व दानपेटी जमा नोंदी जोडा, शोधा आणि पावत्या शेअर करा."
-            icon={<ArrowDownLeft className="h-5 w-5 text-emerald-700 shrink-0" />}
-            iconBoxClassName="border-emerald-200 bg-emerald-50"
-            onClick={() => navigateSection('income')}
-          />
-          <SectionOverviewCard
-            id="accounting-expense-section"
-            title="खर्च व्यवस्थापन (नियमित)"
-            subtitle="नियमित खर्च सादर करा, मंजुरी प्रक्रिया पूर्ण करा आणि व्हाउचर/पावती शेअर करा."
-            icon={<ArrowUpRight className="h-5 w-5 text-red-700 shrink-0" />}
-            iconBoxClassName="border-red-200 bg-red-50"
-            onClick={() => navigateSection('expense')}
-          />
+
         </div>
       )}
     </div>
