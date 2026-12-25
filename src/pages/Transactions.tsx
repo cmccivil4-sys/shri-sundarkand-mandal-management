@@ -81,6 +81,7 @@ const Transactions: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Legacy REGULAR accounting remains scopeFilter="REGULAR"; only KARYAKRAM_UTSAV views opt into PROGRAM rows.
   const mainTabs = [
     { key: 'income' as const, label: 'जमा व्यवस्थापन' },
     { key: 'expense' as const, label: 'खर्च व्यवस्थापन' },
