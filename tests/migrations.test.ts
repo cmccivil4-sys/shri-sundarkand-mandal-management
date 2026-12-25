@@ -27,6 +27,7 @@ test('supabase migrations have unique numeric/timestamp prefixes and preserve ap
     .sort();
 
   assert.ok(files.length >= 19);
+  assert.ok(files.includes('20261225000000_transaction_departments.sql'));
   assert.ok(files.includes('20261223062000_phase2_backend_atomicity_dashboard_role_hardening.sql'));
   assert.ok(files.includes('14_user_accounts_management.sql'));
   assert.ok(files.includes('15_user_accounts_service_role_permissions.sql'));
@@ -100,4 +101,21 @@ test('phase two backend migration makes approval atomic and protects dashboard a
   assert.match(sql, /Only the Admin can change Admin or Co-Admin designations/i);
   assert.match(sql, /t\.date < v_next_month_start/i);
   assert.match(sql, /p\.status = 'ONGOING'/i);
+});
+
+test('five-department migration is additive and keeps versioned RPCs hardened', () => {
+  const sql = fs.readFileSync(
+    path.join(MIGRATIONS_DIR, '20261225000000_transaction_departments.sql'),
+    'utf8'
+  );
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS department text NOT NULL DEFAULT 'OTHER'/i);
+  assert.match(sql, /CREATE INDEX IF NOT EXISTS idx_transactions_mandal_department_date/i);
+  assert.match(sql, /create_mandal_transaction_with_department/i);
+  assert.match(sql, /submit_expense_for_approval_with_department/i);
+  assert.match(sql, /edit_mandal_transaction_with_department/i);
+  assert.doesNotMatch(sql, /\bDROP\s+TABLE\b|\bTRUNCATE\b/i);
+  assert.equal(
+    (sql.match(/SECURITY\s+DEFINER/gi) ?? []).length,
+    (sql.match(/SET\s+search_path\s*=\s*''/gi) ?? []).length
+  );
 });
