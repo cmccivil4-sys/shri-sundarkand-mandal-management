@@ -6,6 +6,7 @@ import {
   getDepartment,
   getDepartmentLabel,
   isDepartmentKey,
+  resolveTransactionDepartment,
 } from '../src/utils/departments';
 
 test('five accounting departments have stable database keys and Marathi labels', () => {
@@ -42,4 +43,11 @@ test('unknown or missing legacy department resolves safely to OTHER', () => {
   assert.equal(getDepartment(null).key, 'OTHER');
   assert.equal(getDepartment('UNKNOWN' as never).key, 'OTHER');
   assert.equal(getDepartmentLabel(undefined), 'इतर विभाग');
+});
+
+test('PROGRAM scope always reports under KARYAKRAM_UTSAV without changing the account scope', () => {
+  assert.equal(resolveTransactionDepartment('PROGRAM', 'PUJA'), 'KARYAKRAM_UTSAV');
+  assert.equal(resolveTransactionDepartment('PROGRAM', undefined), 'KARYAKRAM_UTSAV');
+  assert.equal(resolveTransactionDepartment('REGULAR', 'HARIPATH'), 'HARIPATH');
+  assert.equal(resolveTransactionDepartment('REGULAR', undefined), 'OTHER');
 });
