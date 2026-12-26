@@ -1,25 +1,27 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense } from 'react';
 import { Routes, Route, Navigate, Link } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
 import { AuthGate } from './components/auth/AuthGate';
+import { AppErrorBoundary } from './components/common/AppErrorBoundary';
 import { useMandalRole } from './hooks/useMandalRole';
 import { MandalLogo } from './components/common/BrandAssets';
 import { canAccessV2Tab, type V2TabKey } from './utils/rolePermissions';
+import { lazyWithRetry } from './utils/lazyWithRetry';
 
-const Layout = lazy(() => import('./components/layout/Layout').then((mod) => ({ default: mod.Layout })));
-const PinVerificationProvider = lazy(() => import('./contexts/PinVerificationContext').then((mod) => ({ default: mod.PinVerificationProvider })));
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const Transactions = lazy(() => import('./pages/Transactions'));
-const Income = lazy(() => import('./pages/Income'));
-const Expenses = lazy(() => import('./pages/Expenses'));
-const Programs = lazy(() => import('./pages/Programs'));
-const BhajanCollection = lazy(() => import('./pages/BhajanCollection'));
-const Music = lazy(() => import('./pages/Music'));
-const Members = lazy(() => import('./pages/Members'));
-const Reports = lazy(() => import('./pages/Reports'));
-const Backup = lazy(() => import('./pages/Backup'));
-const Settings = lazy(() => import('./pages/Settings'));
-const UpdatePassword = lazy(() => import('./pages/UpdatePassword'));
+const Layout = lazyWithRetry(() => import('./components/layout/Layout').then((mod) => ({ default: mod.Layout })));
+const PinVerificationProvider = lazyWithRetry(() => import('./contexts/PinVerificationContext').then((mod) => ({ default: mod.PinVerificationProvider })));
+const Dashboard = lazyWithRetry(() => import('./pages/Dashboard'));
+const Transactions = lazyWithRetry(() => import('./pages/Transactions'));
+const Income = lazyWithRetry(() => import('./pages/Income'));
+const Expenses = lazyWithRetry(() => import('./pages/Expenses'));
+const Programs = lazyWithRetry(() => import('./pages/Programs'));
+const BhajanCollection = lazyWithRetry(() => import('./pages/BhajanCollection'));
+const Music = lazyWithRetry(() => import('./pages/Music'));
+const Members = lazyWithRetry(() => import('./pages/Members'));
+const Reports = lazyWithRetry(() => import('./pages/Reports'));
+const Backup = lazyWithRetry(() => import('./pages/Backup'));
+const Settings = lazyWithRetry(() => import('./pages/Settings'));
+const UpdatePassword = lazyWithRetry(() => import('./pages/UpdatePassword'));
 
 const FullPageLoadingFallback: React.FC<{ label?: string }> = ({ label = 'लोड होत आहे…' }) => (
   <div role="status" aria-live="polite" className="min-h-screen devotional-hero-bg flex flex-col items-center justify-center gap-3 text-maroon">
@@ -166,9 +168,11 @@ const ProtectedApp: React.FC = () => (
 );
 
 const App: React.FC = () => (
-  <Routes>
-    <Route path="/update-password" element={<Suspense fallback={<FullPageLoadingFallback />}><UpdatePassword /></Suspense>} />
-    <Route path="/*" element={<ProtectedApp />} />
-  </Routes>
+  <AppErrorBoundary>
+    <Routes>
+      <Route path="/update-password" element={<Suspense fallback={<FullPageLoadingFallback />}><UpdatePassword /></Suspense>} />
+      <Route path="/*" element={<ProtectedApp />} />
+    </Routes>
+  </AppErrorBoundary>
 );
 export default App;
