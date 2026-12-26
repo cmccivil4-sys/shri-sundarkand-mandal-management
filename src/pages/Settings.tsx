@@ -14,6 +14,7 @@ import {
   Sliders,
   User,
   Sparkles,
+  Globe,
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AccountingScope, MandalSettings, PaymentMode } from '../types/Transaction';
@@ -23,14 +24,17 @@ import { clearAllAppData } from '../services/clearDataService';
 import { ProfileSettingsSection } from '../components/settings/ProfileSettingsSection';
 import { AppUpdateNoticeSection } from '../components/settings/AppUpdateNoticeSection';
 import { SectionOverviewCard, SectionPageFrame, type SectionPageTabItem } from '../components/common/SectionPageView';
+import { LanguageSelector } from '../components/common/LanguageSelector';
 import AdminPinPreflight from '../components/AdminPinPreflight';
 import { usePinVerification } from '../contexts/PinVerificationContext';
+import { useLanguage } from '../contexts/LanguageContext';
+import { APP_LANGUAGE_OPTIONS } from '../utils/i18n';
 import { getRolePermissions, type AppRole } from '../utils/rolePermissions';
 
-type SettingsSectionKey = 'profile' | 'updates' | 'admin' | 'mandal' | 'reset';
+type SettingsSectionKey = 'language' | 'profile' | 'updates' | 'admin' | 'mandal' | 'reset';
 
 const isSettingsSectionKey = (v: string | null): v is SettingsSectionKey =>
-  v === 'profile' || v === 'updates' || v === 'admin' || v === 'mandal' || v === 'reset';
+  v === 'language' || v === 'profile' || v === 'updates' || v === 'admin' || v === 'mandal' || v === 'reset';
 
 const Settings: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -43,6 +47,9 @@ const Settings: React.FC = () => {
   const [errors, setErrors] = useState<string[]>([]);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const { requirePin } = usePinVerification();
+  const { language, strings: langStrings } = useLanguage();
+  const currentLangLabel =
+    APP_LANGUAGE_OPTIONS.find((opt) => opt.code === language)?.nativeLabel ?? 'मराठी';
 
   const rawSection = searchParams.get('section');
   const activeSection: SettingsSectionKey | null = isSettingsSectionKey(rawSection) ? rawSection : null;
@@ -177,6 +184,7 @@ const Settings: React.FC = () => {
   };
 
   const settingsTabs: SectionPageTabItem<SettingsSectionKey>[] = [
+    { key: 'language', label: 'भाषा' },
     { key: 'profile', label: 'प्रोफाइल' },
     { key: 'updates', label: 'ॲप अपडेट' },
     ...(isManager ? [{ key: 'admin' as const, label: isAdmin ? 'Data Management' : 'व्यवस्थापन दुवे' }] : []),
@@ -203,7 +211,21 @@ const Settings: React.FC = () => {
         </p>
       </div>
 
-      {resolvedSection === 'profile' ? (
+      {resolvedSection === 'language' ? (
+        <SectionPageFrame
+          id="language-settings-page"
+          parentLabel="सेटिंग्ज"
+          activeKey="language"
+          activeLabel={langStrings.sectionTitle}
+          activeSubtitle={langStrings.sectionSubtitle}
+          activeIcon={<Globe className="w-5 h-5 text-maroon shrink-0" />}
+          tabs={settingsTabs}
+          onBack={() => openSection(null)}
+          onSelectTab={(k) => openSection(k)}
+        >
+          <LanguageSelector variant="settings" />
+        </SectionPageFrame>
+      ) : resolvedSection === 'profile' ? (
         <SectionPageFrame
           id="profile-settings-page"
           parentLabel="सेटिंग्ज"
@@ -542,6 +564,15 @@ const Settings: React.FC = () => {
         </SectionPageFrame>
       ) : (
         <div className="space-y-3">
+          <SectionOverviewCard
+            id="language-settings"
+            title={langStrings.sectionTitle}
+            subtitle={`${langStrings.currentLabel}: ${currentLangLabel} — ${langStrings.sectionSubtitle}`}
+            icon={<Globe className="w-5 h-5 text-maroon shrink-0" />}
+            borderClassName="border-gold/80 hover:border-maroon"
+            iconBoxClassName="border-gold/70 bg-cream"
+            onClick={() => openSection('language')}
+          />
           <SectionOverviewCard
             id="profile-settings"
             title="माझे प्रोफाइल"

@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { useMandalRole } from '../../hooks/useMandalRole';
 import { canAccessV2Tab, V2_MAIN_TABS, type V2TabKey } from '../../utils/rolePermissions';
+import { useLanguage } from '../../contexts/LanguageContext';
+import { TAB_LABELS } from '../../utils/i18n';
 import { BRAND_TEXT, MandalLogo } from '../common/BrandAssets';
 
 const TAB_ICONS: Record<V2TabKey, React.ReactNode> = {
@@ -30,6 +32,7 @@ const TAB_ICONS: Record<V2TabKey, React.ReactNode> = {
 export const Sidebar: React.FC = () => {
   const [open, setOpen] = useState(false);
   const { role, loading } = useMandalRole();
+  const { language, strings } = useLanguage();
 
   const visibleItems = loading
     ? V2_MAIN_TABS.filter((tab) => tab.key === 'dashboard' || tab.key === 'settings')
@@ -41,7 +44,8 @@ export const Sidebar: React.FC = () => {
         type="button"
         className="p-2 md:hidden fixed top-2 sm:top-2.5 left-2.5 z-20 text-[#FFF9EC] hover:bg-white/10 rounded-lg"
         onClick={() => setOpen(true)}
-        aria-label="साइडबार उघडा"
+        aria-label={strings.openSidebar}
+        data-no-translate
       >
         <Menu size={24} />
       </button>
@@ -72,14 +76,15 @@ export const Sidebar: React.FC = () => {
           <button
             type="button"
             onClick={() => setOpen(false)}
-            aria-label="साइडबार बंद करा"
+            aria-label={strings.closeSidebar}
+            data-no-translate
             className="md:hidden p-1.5 rounded-lg text-maroon hover:bg-cream-deep"
           >
             <X size={20} />
           </button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto" aria-label="मुख्य नेव्हिगेशन">
+        <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto" aria-label={strings.mainNav} data-no-translate>
           {visibleItems.map((item) => (
             <NavLink
               key={item.to}
@@ -96,7 +101,7 @@ export const Sidebar: React.FC = () => {
               <span className="mr-3 text-forest shrink-0" aria-hidden="true">
                 {TAB_ICONS[item.key]}
               </span>
-              <span className="truncate">{item.label}</span>
+              <span className="truncate">{TAB_LABELS[item.key][language]}</span>
             </NavLink>
           ))}
         </nav>

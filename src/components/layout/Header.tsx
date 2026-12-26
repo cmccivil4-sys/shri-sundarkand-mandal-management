@@ -3,26 +3,16 @@ import { useLocation } from 'react-router-dom';
 import { LockKeyhole, LogOut } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { usePinVerification } from '../../contexts/PinVerificationContext';
+import { useLanguage } from '../../contexts/LanguageContext';
+import { getRouteHeaderTitle } from '../../utils/i18n';
+import { LanguageSelector } from '../common/LanguageSelector';
 import { MandalLogo } from '../common/BrandAssets';
-
-const routeTitles: Record<string, string> = {
-  '/dashboard': 'Dashboard',
-  '/transactions': 'जमा-खर्च व्यवस्थापन',
-  '/income': 'जमा-खर्च व्यवस्थापन',
-  '/expenses': 'जमा-खर्च व्यवस्थापन',
-  '/reports': 'मासिक नोंदी आणि अहवाल',
-  '/programs': 'कार्यक्रम व्यवस्थापन',
-  '/bhajans': 'भजन संग्रह',
-  '/music': 'संगीत',
-  '/members': 'सभासद व्यवस्थापन',
-  '/settings': 'Settings',
-  '/backup': 'Cloud Backup व Export',
-};
 
 export const Header: React.FC = () => {
   const location = useLocation();
   const [email, setEmail] = useState('');
   const { openManagePinModal } = usePinVerification();
+  const { language, strings } = useLanguage();
 
   useEffect(() => {
     let alive = true;
@@ -39,39 +29,46 @@ export const Header: React.FC = () => {
     };
   }, []);
 
-  const title = routeTitles[location.pathname] || 'सुंदरकांड मंडळ, ऊर्जानगर';
+  const title = getRouteHeaderTitle(location.pathname, language);
   const signOut = async () => {
     if (supabase) await supabase.auth.signOut();
   };
 
   return (
-    <header className="bg-maroon text-[#FFF9EC] border-b-2 border-gold px-3.5 sm:px-5 lg:px-6 py-2.5 sm:py-3 pl-14 md:pl-5 shadow-sm flex justify-between items-center gap-2.5 sm:gap-3">
+    <header className="bg-maroon text-[#FFF9EC] border-b-2 border-gold px-3 sm:px-5 lg:px-6 py-2.5 sm:py-3 pl-12 sm:pl-14 md:pl-5 shadow-sm flex justify-between items-center gap-2 sm:gap-3">
       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
         <MandalLogo size="sm" className="hidden sm:block" />
-        <h1 className="text-[17px] sm:text-[20px] lg:text-[24px] font-bold leading-snug tracking-[-0.01em] truncate whitespace-nowrap">
+        <h1
+          data-no-translate
+          className="text-[15.5px] sm:text-[20px] lg:text-[24px] font-bold leading-snug tracking-[-0.01em] truncate whitespace-nowrap"
+        >
           {title}
         </h1>
       </div>
-      <div className="flex items-center gap-1.5 sm:gap-2.5 lg:gap-3 shrink-0">
-        <span className="hidden lg:block max-w-56 truncate text-[13px] text-[#F3E2B8]">
+      <div className="flex items-center gap-1.5 sm:gap-2 lg:gap-2.5 shrink-0">
+        <span className="hidden xl:block max-w-52 truncate text-[13px] text-[#F3E2B8]" data-no-translate>
           {email}
         </span>
+        <LanguageSelector variant="header" />
         <button
           type="button"
           onClick={openManagePinModal}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-gold-light/50 bg-maroon-dark/50 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-[13px] lg:text-sm font-medium text-[#FFF9EC] hover:bg-maroon-dark transition whitespace-nowrap shrink-0"
-          aria-label="माझा सुरक्षा PIN"
+          data-no-translate
+          className="inline-flex items-center gap-1.5 rounded-lg border border-gold-light/50 bg-maroon-dark/50 px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-[13px] lg:text-sm font-medium text-[#FFF9EC] hover:bg-maroon-dark transition whitespace-nowrap shrink-0"
+          aria-label={strings.pinAria}
         >
-          <LockKeyhole className="h-4 w-4 text-gold-light" />
-          <span>माझा PIN</span>
+          <LockKeyhole className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-gold-light" />
+          <span className="hidden sm:inline">{strings.pinButton}</span>
+          <span className="sm:hidden">PIN</span>
         </button>
         <button
           onClick={signOut}
-          className="inline-flex items-center gap-1.5 sm:gap-2 rounded-lg border border-gold-light/50 bg-forest px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-[13px] lg:text-sm font-medium text-white hover:bg-saffron-deep transition whitespace-nowrap shrink-0"
-          aria-label="Sign out"
+          data-no-translate
+          className="inline-flex items-center gap-1.5 sm:gap-2 rounded-lg border border-gold-light/50 bg-forest px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-[13px] lg:text-sm font-medium text-white hover:bg-saffron-deep transition whitespace-nowrap shrink-0"
+          aria-label={strings.signOut}
         >
-          <LogOut className="h-4 w-4" />
-          <span className="hidden sm:inline">Sign out</span>
+          <LogOut className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+          <span className="hidden sm:inline">{strings.signOut}</span>
         </button>
       </div>
     </header>

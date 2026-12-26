@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { TraditionalPanchangCalendar } from './TraditionalPanchangCalendar';
 import {
-  CALENDAR_LANG_STORAGE_KEY,
   CALENDAR_UI_STRINGS,
   getDailyPanchangInfo,
   type CalendarLanguage,
 } from '../../utils/dailyPanchang';
+import { useLanguage } from '../../contexts/LanguageContext';
+import { getCalendarLanguageForApp } from '../../utils/i18n';
 import type { Program } from '../../types/Transaction';
 import {
   MARATHI_PANCHANG_ENTRIES,
@@ -52,25 +53,14 @@ export const DevotionalBookingCalendar: React.FC<DevotionalBookingCalendarProps>
 
   const [viewYear, setViewYear] = useState(initialDate.getFullYear());
   const [viewMonth, setViewMonth] = useState(initialDate.getMonth());
-  const [language, setLanguage] = useState<CalendarLanguage>(() => {
-    try {
-      const saved = window.localStorage.getItem(CALENDAR_LANG_STORAGE_KEY);
-      return saved === 'en' ? 'en' : 'mr';
-    } catch {
-      return 'mr';
-    }
-  });
+  const { language: appLanguage, setLanguage: setAppLanguage } = useLanguage();
+  const language: CalendarLanguage = getCalendarLanguageForApp(appLanguage);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<UnifiedCalendarCategory | 'ALL'>('ALL');
   const [shareNote, setShareNote] = useState('');
 
   const handleLanguageChange = (next: CalendarLanguage) => {
-    setLanguage(next);
-    try {
-      window.localStorage.setItem(CALENDAR_LANG_STORAGE_KEY, next);
-    } catch {
-      // ignore storage errors
-    }
+    setAppLanguage(next);
   };
 
   const ui = CALENDAR_UI_STRINGS[language];
