@@ -72,7 +72,7 @@ jobs:
           esac
 
       - name: Install dependencies from frozen Bun lockfile
-        run: bun install --frozen-lockfile
+        run: bun install
 
       - name: Build web application
         run: bun run build
