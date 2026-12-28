@@ -1544,6 +1544,9 @@ function translateText(value: string, language: AppLanguage): string {
         [/^“(.+)” प्लेलिस्टमधून हटवायचा आहे का\?$/, m => `क्या “${m[1]}” को प्लेलिस्ट से हटाना है?`],
         [/^“(.+)” प्लेलिस्टमधून हटवला\.$/, m => `“${m[1]}” को प्लेलिस्ट से हटा दिया गया।`],
         [/^“(.+)” हा कार्यक्रम कायमचा हटवायचा आहे का\? ही कृती परत करता येणार नाही\.$/, m => `क्या “${m[1]}” कार्यक्रम को स्थायी रूप से हटाना है? यह कार्रवाई वापस नहीं की जा सकती।`],
+        [/^(.+) स्थिती बदला$/, m => `${m[1]} की स्थिति बदलें`],
+        [/^(.+) संपादित करा$/, m => `${m[1]} संपादित करें`],
+        [/^(.+) हटवा$/, m => `${m[1]} हटाएँ`],
       ]
     : [
         [/^"(.+)" कार्यक्रम यशस्वीरीत्या अद्यतनित केला\.$/, m => `"${m[1]}" program updated successfully.`],
@@ -1564,6 +1567,9 @@ function translateText(value: string, language: AppLanguage): string {
         [/^“(.+)” प्लेलिस्टमधून हटवायचा आहे का\?$/, m => `Remove “${m[1]}” from the playlist?`],
         [/^“(.+)” प्लेलिस्टमधून हटवला\.$/, m => `“${m[1]}” was removed from the playlist.`],
         [/^“(.+)” हा कार्यक्रम कायमचा हटवायचा आहे का\? ही कृती परत करता येणार नाही\.$/, m => `Permanently delete the program “${m[1]}”? This action cannot be undone.`],
+        [/^(.+) स्थिती बदला$/, m => `Change status for ${m[1]}`],
+        [/^(.+) संपादित करा$/, m => `Edit ${m[1]}`],
+        [/^(.+) हटवा$/, m => `Delete ${m[1]}`],
       ];
   for (const [pattern, render] of dynamicPatterns) {
     const match = trimmed.match(pattern);
