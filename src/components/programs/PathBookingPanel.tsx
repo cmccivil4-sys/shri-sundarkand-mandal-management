@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { pathBookingService } from '../../services/pathBookingService';
+import { PathBookingSlotManager } from './PathBookingSlotManager';
 import { listCloudPrograms } from '../../services/cloudProgramService';
 import type { Program } from '../../types/Transaction';
 import {
@@ -232,14 +233,14 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
   const handleDeleteBooking = async (booking: PathBookingRequest) => {
     if (!canManage) return;
     const confirmed = window.confirm(
-      `"${booking.familyName}" यांची ${formatMarathiDisplayDate(booking.preferredDate)} ची पाठ बुकिंग कायमची हटवायची आहे का? हा बदल पूर्ववत करता येणार नाही.`
+      `"${booking.familyName}" यांची ${formatMarathiDisplayDate(booking.preferredDate)} ची पाठ बुकिंग रद्द करायची आहे का? नोंद audit साठी जतन राहील.`
     );
     if (!confirmed) return;
     setNotice(null);
     try {
       await pathBookingService.deleteBooking(booking.id);
       if (selectedBookedPath?.id === booking.id) setSelectedBookedPath(null);
-      setNotice({ type: 'ok', text: 'पाठ बुकिंग कायमची हटवली.' });
+      setNotice({ type: 'ok', text: 'पाठ बुकिंग रद्द केली.' });
       await loadAll();
     } catch (err) {
       setNotice({
@@ -351,9 +352,9 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
             type="button"
             onClick={() => void handleDeleteBooking(b)}
             className="inline-flex items-center gap-1 rounded-lg border border-red-300 bg-white px-2.5 py-1 font-semibold text-red-800 hover:bg-red-50"
-            aria-label={`${b.familyName} यांची बुकिंग हटवा`}
+            aria-label={`${b.familyName} यांची बुकिंग रद्द करा`}
           >
-            <Trash2 className="h-3.5 w-3.5" /> हटवा
+            <XCircle className="h-3.5 w-3.5" /> रद्द करा
           </button>
         </div>
       )}
@@ -471,6 +472,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
       </div>
 
       {noticesBlock}
+      {canManage && <PathBookingSlotManager />}
 
       {(() => {
         const renderBookedDateTabs = (list: PathBookingRequest[], type: PathBookingType) => {

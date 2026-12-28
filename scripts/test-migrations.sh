@@ -154,7 +154,14 @@ assert_migration_inventory() {
     20261228010000_security_hardening_followup_draft.sql
     20261228020000_mandal_notifications_draft.sql
     20261228070000_path_booking_production_persistence.sql
+    20261228130000_v2_path_booking_schema_reconciliation.sql
+    20261228131000_v2_path_booking_calendar_rules.sql
+    20261228132000_member_dashboard_financial_privacy.sql
+    20261228133000_path_booking_program_events.sql
+    20261228134000_path_booking_contract_guard.sql
+    20261228135000_user_mandal_access_context.sql
     20261228150000_fix_user_designation_approval_state.sql
+    20261228160000_align_user_designation_rls.sql
     20261228170000_restrict_dashboard_financial_visibility.sql
   )
 
