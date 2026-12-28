@@ -174,7 +174,7 @@ const Music: React.FC = () => {
                       <Play className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
-                      <p className="font-semibold text-gray-900 truncate">{track.title}</p>
+                      <p className="font-semibold text-gray-900 truncate"><span data-no-translate>{track.title}</span></p>
                       <p className="text-xs text-stone-600 truncate">{MUSIC_CATEGORY_LABELS[track.category]}</p>
                     </div>
                   </button>
