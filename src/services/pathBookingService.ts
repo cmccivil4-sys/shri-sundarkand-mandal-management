@@ -1,4 +1,4 @@
-import { v2PathBookingService, type V2BookingCalendarSlot, type V2BookingType, type V2PathBookingRequest } from './v2PathBookingService';
+import { v2PathBookingService, type V2BookingType, type V2PathBookingRequest } from './v2PathBookingService';
 import {
   MANDIR_FIXED_ADDRESS,
   getLocalTodayDateKey,
@@ -24,8 +24,8 @@ export interface PathBookingSlotOption {
   endTime: string;
 }
 
-const toV2Type = (type: PathBookingType): V2BookingType =>
-  type === 'SATURDAY_MANDIR' ? 'TEMPLE' : 'HOME';
+const toV2Type = (type: PathBookingType, venueType?: string): V2BookingType =>
+  type === 'SATURDAY_MANDIR' ? 'TEMPLE' : venueType === 'OTHER_LOCATION' ? 'OTHER' : 'HOME';
 
 const toLegacyType = (type: V2BookingType): PathBookingType =>
   type === 'TEMPLE' ? 'SATURDAY_MANDIR' : 'OTHER_DAY';
@@ -57,11 +57,11 @@ function datePlusDays(dateKey: string, days: number): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-async function findAvailableSlot(date: string, type: PathBookingType, startTime?: string, endTime?: string) {
+async function findAvailableSlot(date: string, type: PathBookingType, startTime?: string, endTime?: string, venueType?: string) {
   const slots = await v2PathBookingService.listCalendarSlots(date, date);
   return slots.find((slot) =>
     slot.availability === 'AVAILABLE'
-    && slot.bookingType === toV2Type(type)
+    && slot.bookingType === toV2Type(type, venueType)
     && (!startTime || slot.startTime === startTime)
     && (!endTime || slot.endTime === endTime)
   );
@@ -75,10 +75,10 @@ async function getRequest(id: string): Promise<PathBookingRequest> {
 }
 
 export const pathBookingService = {
-  async listAvailableSlots(date: string, type: PathBookingType): Promise<PathBookingSlotOption[]> {
+  async listAvailableSlots(date: string, type: PathBookingType, venueType?: string): Promise<PathBookingSlotOption[]> {
     const slots = await v2PathBookingService.listCalendarSlots(date, date);
     return slots
-      .filter((slot) => slot.availability === 'AVAILABLE' && slot.bookingType === toV2Type(type))
+      .filter((slot) => slot.availability === 'AVAILABLE' && slot.bookingType === toV2Type(type, venueType))
       .map((slot) => ({ id: slot.id, startTime: slot.startTime, endTime: slot.endTime }));
   },
 
@@ -108,7 +108,7 @@ export const pathBookingService = {
     const payload = { ...input, bookingType, address };
     const check = validatePathBookingForType(payload, bookingType, { todayKey: getLocalTodayDateKey() });
     if (!check.valid) throw new Error(check.errors.join(' '));
-    const slot = await findAvailableSlot(input.preferredDate, bookingType, input.startTime, input.endTime);
+    const slot = await findAvailableSlot(input.preferredDate, bookingType, input.startTime, input.endTime, input.venueType);
     if (!slot) throw new Error('या तारखेस आणि वेळेस उपलब्ध स्लॉट नाही. कृपया कॅलेंडरमधील उपलब्ध वेळ निवडा.');
     const id = await v2PathBookingService.createRequest({
       slotId: slot.id,
@@ -140,7 +140,7 @@ export const pathBookingService = {
     if (action === 'RESCHEDULE') {
       const current = await getRequest(id);
       const date = patch?.preferredDate ?? current.preferredDate;
-      const slot = await findAvailableSlot(date, current.bookingType, patch?.startTime, patch?.endTime);
+      const slot = await findAvailableSlot(date, current.bookingType, patch?.startTime, patch?.endTime, current.venueType);
       if (!slot) throw new Error('नवीन तारीख व वेळेस उपलब्ध स्लॉट नाही. कृपया उपलब्ध वेळ निवडा.');
       newSlotId = slot.id;
     }
