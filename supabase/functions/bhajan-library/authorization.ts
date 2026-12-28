@@ -1,3 +1,3 @@
-export function canDownloadBhajan(role: string): boolean {
+export function canDownloadBhajan(role: unknown): boolean {
   return role === "admin" || role === "sub_admin";
 }
