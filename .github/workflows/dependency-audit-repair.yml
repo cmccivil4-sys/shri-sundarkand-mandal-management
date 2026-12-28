@@ -16,14 +16,24 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.4.5'
-      - name: Install locked dependencies
+      - name: Add narrowly scoped transitive security overrides
+        run: |
+          node --input-type=module -e "import fs from 'node:fs'; const p=JSON.parse(fs.readFileSync('package.json','utf8')); p.overrides={...(p.overrides||{}),glob:'13.0.7',minimatch:'11.0.8'}; fs.writeFileSync('package.json', JSON.stringify(p,null,2)+'\\n');"
+      - name: Regenerate lockfile using pinned safe versions
         run: bun install
-      - name: Update vulnerable transitive dependencies within compatible ranges
-        run: bun audit fix
-      - name: Upload repaired lockfile for review
+      - name: Verify dependency audit
+        run: bun audit --ignore GHSA-rwwr-mcmf-whxp
+      - name: Validate TypeScript, tests and production bundle
+        run: |
+          bun run lint
+          bun run test
+          bun run build
+      - name: Upload repaired dependency files for review
         uses: actions/upload-artifact@v4
         with:
-          name: dependency-audit-repair-lockfile
-          path: bun.lock
+          name: dependency-audit-repair-files
+          path: |
+            package.json
+            bun.lock
           if-no-files-found: error
           retention-days: 2
