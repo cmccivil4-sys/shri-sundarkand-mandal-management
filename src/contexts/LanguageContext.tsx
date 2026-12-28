@@ -715,8 +715,6 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "स्थिती फिल्टर": "स्थिति फ़िल्टर",
     "वापरकर्ता": "उपयोगकर्ता",
 
-  },
-
     "Backup history लोड झाली नाही.": "Backup history लोड नहीं हो सकी।",
     "Backup डाउनलोड करता आला नाही.": "Backup डाउनलोड नहीं हो सका।",
     "Cloud backup तयार करता आला नाही.": "Cloud backup तैयार नहीं हो सका।",
@@ -969,6 +967,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "संपादित करा": "संपादित करें",
     "पावती": "रसीद",
     "संपादित": "संपादित करें",
+  },
   en: {
     "नोंदणीची विनंती स्वीकारली. ईमेलवर आलेला 6 अंकी OTP टाकून खाते पडताळा.":"Registration request accepted. Verify your account using the 6-digit OTP sent to your email.",
     "ईमेलवर पासवर्ड रीसेट OTP कोड पाठवला आहे. ईमेल तपासा आणि खाली OTP प्रविष्ट करा.":"A password reset OTP has been sent to your email. Check your email and enter the OTP below.",
@@ -1631,8 +1630,6 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "स्थिती फिल्टर": "Status Filter",
     "वापरकर्ता": "User",
 
-  }
-
     "Backup history लोड झाली नाही.": "Backup history could not be loaded.",
     "Backup डाउनलोड करता आला नाही.": "Could not download the backup.",
     "Cloud backup तयार करता आला नाही.": "Could not create the cloud backup.",
@@ -1880,6 +1877,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "संपादित करा": "Edit",
     "पावती": "Receipt",
     "संपादित": "Edit",
+  }
 };
 
 const reverseDictionaries: Record<'hi' | 'en', Record<string, string>> = {
