@@ -784,6 +784,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "Email verification": "ईमेल सत्यापन",
     "Forgot Password": "पासवर्ड भूल गए हैं?",
     "Password reset": "पासवर्ड रीसेट",
+    "हा कार्यक्रम कायमचा हटवायचा आहे का?": "क्या इस कार्यक्रम को स्थायी रूप से हटाना है?",
 
   },
   en: {
@@ -1517,6 +1518,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "Email verification": "Email verification",
     "Forgot Password": "Forgot Password",
     "Password reset": "Password reset",
+    "हा कार्यक्रम कायमचा हटवायचा आहे का?": "Permanently delete this program?",
 
   }
 };
