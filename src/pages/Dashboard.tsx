@@ -81,7 +81,7 @@ const UserDashboardView: React.FC<{data:UserDashboardOverview;onRefresh:()=>void
     <div className="flex items-center justify-between gap-3 border-b pb-4">
       <div>
         <h2 className="text-2xl font-bold text-gray-900">डॅशबोर्ड</h2>
-        <p className="mt-1 text-sm text-gray-500">{data.mandalName}</p>
+        <p className="mt-1 text-sm text-gray-500"><span data-no-translate>{data.mandalName}</span></p>
       </div>
       <button onClick={onRefresh} className="rounded-lg border bg-white px-3 py-2" title="Refresh"><RefreshCw className="h-4 w-4"/></button>
     </div>
