@@ -1898,7 +1898,7 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
       while (walker.nextNode()) nodes.push(walker.currentNode as Text);
       nodes.forEach(node => {
         const parent = node.parentElement;
-        if (!parent || parent.closest('script,style,textarea,input,[contenteditable="true"]')) return;
+        if (!parent || parent.closest('script,style,textarea,input,[contenteditable="true"],[data-no-translate]')) return;
         const next = translateText(node.nodeValue || '', language);
         if (next !== node.nodeValue) node.nodeValue = next;
       });
@@ -1908,6 +1908,7 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
           ...Array.from(root.querySelectorAll<HTMLElement>('[placeholder],[aria-label],[title]')),
         ];
         attributeTargets.forEach(el => {
+          if (el.closest('[data-no-translate]')) return;
           (['placeholder','aria-label','title'] as const).forEach(attr => {
             const current = el.getAttribute(attr);
             if (current) {
