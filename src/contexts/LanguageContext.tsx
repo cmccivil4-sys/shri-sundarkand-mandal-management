@@ -772,6 +772,9 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
   },
     "नवीन जमा नोंद —": "नई आय प्रविष्टि —",
     "नवीन खर्च नोंद —": "नई व्यय प्रविष्टि —",
+    "विनंतीकर्ता:": "अनुरोधकर्ता:",
+    "फक्त मंजूर व रद्द न केलेले व्यवहार वरील आर्थिक एकूण रकमेत धरले जातात. बंद झालेल्या कार्यक्रमांचा संपूर्ण इतिहास कायम सुरक्षित ठेवला जातो.": "केवल स्वीकृत और रद्द न किए गए लेन-देन को ऊपर की कुल राशि में शामिल किया जाता है। बंद कार्यक्रमों का पूरा इतिहास सुरक्षित रखा जाता है।",
+    "विभागात गेल्यानंतर त्याची तारीख बदलता येणार नाही आणि तो पुन्हा आगामी किंवा सुरू करता येणार नाही. त्याचे सर्व जुने व्यवहार आणि पावत्या इतिहासात सुरक्षित राहतील.": "इस अनुभाग में जाने के बाद इसकी तारीख नहीं बदली जा सकती और इसे फिर से आगामी या जारी नहीं किया जा सकता। इसके सभी पुराने लेन-देन और रसीदें इतिहास में सुरक्षित रहेंगी।",
   en: {
     "नोंदणीची विनंती स्वीकारली. ईमेलवर आलेला 6 अंकी OTP टाकून खाते पडताळा.":"Registration request accepted. Verify your account using the 6-digit OTP sent to your email.",
     "ईमेलवर पासवर्ड रीसेट OTP कोड पाठवला आहे. ईमेल तपासा आणि खाली OTP प्रविष्ट करा.":"A password reset OTP has been sent to your email. Check your email and enter the OTP below.",
@@ -1489,6 +1492,9 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "Cloud Backup इतिहास": "Cloud Backup History",
     "नवीन जमा नोंद —": "New Income Entry —",
     "नवीन खर्च नोंद —": "New Expense Entry —",
+    "विनंतीकर्ता:": "Requester:",
+    "फक्त मंजूर व रद्द न केलेले व्यवहार वरील आर्थिक एकूण रकमेत धरले जातात. बंद झालेल्या कार्यक्रमांचा संपूर्ण इतिहास कायम सुरक्षित ठेवला जातो.": "Only approved and non-cancelled transactions are included in the totals above. The complete history of closed programs remains محفوظ.",
+    "विभागात गेल्यानंतर त्याची तारीख बदलता येणार नाही आणि तो पुन्हा आगामी किंवा सुरू करता येणार नाही. त्याचे सर्व जुने व्यवहार आणि पावत्या इतिहासात सुरक्षित राहतील.": "After moving to this section, its date cannot be changed and it cannot be moved back to upcoming or ongoing. All previous transactions and receipts remain safely in its history.",
 
   }
 };
@@ -1531,6 +1537,7 @@ function translateText(value: string, language: AppLanguage): string {
         [/^“(.+)” प्लेलिस्टमध्ये जोडले गेले\.$/, m => `“${m[1]}” को प्लेलिस्ट में जोड़ दिया गया।`],
         [/^“(.+)” प्लेलिस्टमधून हटवायचा आहे का\?$/, m => `क्या “${m[1]}” को प्लेलिस्ट से हटाना है?`],
         [/^“(.+)” प्लेलिस्टमधून हटवला\.$/, m => `“${m[1]}” को प्लेलिस्ट से हटा दिया गया।`],
+        [/^“(.+)” हा कार्यक्रम कायमचा हटवायचा आहे का\? ही कृती परत करता येणार नाही\.$/, m => `क्या “${m[1]}” कार्यक्रम को स्थायी रूप से हटाना है? यह कार्रवाई वापस नहीं की जा सकती।`],
       ]
     : [
         [/^"(.+)" कार्यक्रम यशस्वीरीत्या अद्यतनित केला\.$/, m => `"${m[1]}" program updated successfully.`],
@@ -1550,6 +1557,7 @@ function translateText(value: string, language: AppLanguage): string {
         [/^“(.+)” प्लेलिस्टमध्ये जोडले गेले\.$/, m => `“${m[1]}” was added to the playlist.`],
         [/^“(.+)” प्लेलिस्टमधून हटवायचा आहे का\?$/, m => `Remove “${m[1]}” from the playlist?`],
         [/^“(.+)” प्लेलिस्टमधून हटवला\.$/, m => `“${m[1]}” was removed from the playlist.`],
+        [/^“(.+)” हा कार्यक्रम कायमचा हटवायचा आहे का\? ही कृती परत करता येणार नाही\.$/, m => `Permanently delete the program “${m[1]}”? This action cannot be undone.`],
       ];
   for (const [pattern, render] of dynamicPatterns) {
     const match = trimmed.match(pattern);
