@@ -593,4 +593,33 @@ export const EXTRA_PHRASE_TRANSLATIONS: Record<string, PhraseEntry> = {
   चतुर्दशी: { hi: 'चतुर्दशी', en: 'Chaturdashi' },
   'आजच्या': { hi: 'आज के', en: 'today’s' },
   'पुन्हा लोड करा': { hi: 'पुनः लोड करें', en: 'Reload' },
+  'बंद कार्यक्रम': { hi: 'बंद कार्यक्रम', en: 'Closed Programs' },
+  'कार्यक्रम (नवीन / सक्रिय)': {
+    hi: 'कार्यक्रम (नए / सक्रिय)',
+    en: 'Programs (New / Active)',
+  },
+  'नवीन / सक्रिय कार्यक्रम': {
+    hi: 'नए / सक्रिय कार्यक्रम',
+    en: 'New / Active Programs',
+  },
+  'नियमित मंडळ, नवीन / सक्रिय कार्यक्रम आणि बंद कार्यक्रमांची स्वतंत्र जमा, खर्च व शिल्लक.': {
+    hi: 'नियमित मंडल, नए / सक्रिय कार्यक्रम और बंद कार्यक्रमों की अलग आय, व्यय और शेष राशि।',
+    en: 'Separate income, expense, and balance for Regular Mandal, new/active programs, and closed programs.',
+  },
+  'सध्या सुरू किंवा नवीन कार्यक्रमांचा तपशील.': {
+    hi: 'वर्तमान में जारी या नए कार्यक्रमों का विवरण।',
+    en: 'Totals for currently ongoing or newly planned programs.',
+  },
+  'पूर्ण / बंद झालेल्या कार्यक्रमांचा ऐतिहासिक तपशील.': {
+    hi: 'पूर्ण / बंद किए गए कार्यक्रमों का ऐतिहासिक विवरण।',
+    en: 'Historical totals for completed / ended programs.',
+  },
+  'दोन्ही सारांशांमध्ये फक्त मंजूर आणि रद्द न केलेले व्यवहार समाविष्ट आहेत. येथे फक्त सक्रिय (बंद न केलेले) कार्यक्रमांचा हिशोब दिसतो; बंद कार्यक्रमांचा तपशील मासिक अहवालामध्ये उपलब्ध आहे. Dashboard वर वैयक्तिक व्यवहार, पावत्या किंवा देणगीदारांची माहिती दिसत नाही.': {
+    hi: 'दोनों सारांशों में केवल स्वीकृत और गैर-रद्द लेनदेन शामिल हैं। यहाँ केवल सक्रिय (बंद न किए गए) कार्यक्रमों का हिसाब दिखता है; बंद कार्यक्रमों का विवरण मासिक रिपोर्ट में उपलब्ध है। Dashboard पर व्यक्तिगत लेनदेन, रसीदें या दाताओं की जानकारी नहीं दिखती।',
+    en: 'Both summaries include only approved, non-cancelled transactions. Only active (open) program totals appear here; closed programs are listed under Monthly Reports. Individual transactions, receipts, and donor details are never shown on the Dashboard.',
+  },
+  'सारांशामध्ये फक्त मंजूर आणि रद्द न केलेले व्यवहार समाविष्ट आहेत. सध्या कोणताही सक्रिय कार्यक्रम नसल्याने कार्यक्रम आर्थिक सारांश लपवला आहे; बंद कार्यक्रमांचा तपशील मासिक अहवालामध्ये उपलब्ध आहे. Dashboard वर वैयक्तिक व्यवहार, पावत्या किंवा देणगीदारांची माहिती दिसत नाही.': {
+    hi: 'सारांश में केवल स्वीकृत और गैर-रद्द लेनदेन शामिल हैं। अभी कोई सक्रिय कार्यक्रम न होने के कारण कार्यक्रम आर्थिक सारांश छिपाया गया है; बंद कार्यक्रमों का विवरण मासिक रिपोर्ट में उपलब्ध है। Dashboard पर व्यक्तिगत लेनदेन, रसीदें या दाताओं की जानकारी नहीं दिखती।',
+    en: 'This summary includes only approved, non-cancelled transactions. The Program Financial Summary is hidden because there are no active programs; closed program totals remain available in Monthly Reports. Individual transactions, receipts, and donor details are never shown on the Dashboard.',
+  },
 };

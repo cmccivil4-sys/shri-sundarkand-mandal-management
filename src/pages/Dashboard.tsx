@@ -25,11 +25,16 @@ import { Modal } from '../components/common/Modal';
 import { AboutAppSection } from '../components/dashboard/AboutAppSection';
 import {
   calculateDashboardBalance,
+  computeActiveProgramDashboardTotals,
   getDashboardRoleLabel,
   normalizeDashboardOverview,
+  shouldShowDashboardProgramSummary,
   type DashboardEventItem,
   type DashboardOverview,
 } from '../utils/dashboard';
+import { listCloudPrograms } from '../services/cloudProgramService';
+import { listLedgerTransactions } from '../services/supabaseLedgerService';
+import { getMonthKey } from '../utils/date';
 import {
   MANDAL_EVENTS_CHANGED_EVENT,
   UNIFIED_CATEGORY_META_MAP,
@@ -107,7 +112,37 @@ const Dashboard: React.FC = () => {
           setError('डॅशबोर्ड माहितीची रचना अवैध आहे.');
           setOverview(null);
         } else {
-          setOverview(normalized);
+          let nextOverview = normalized;
+          if (getRolePermissions(normalized.role).canManageDashboard) {
+            try {
+              const [programs, ledgerRows] = await Promise.all([
+                listCloudPrograms(),
+                listLedgerTransactions(),
+              ]);
+              const activeTotals = computeActiveProgramDashboardTotals(
+                ledgerRows.map((row) => ({
+                  txType: row.tx_type,
+                  scope: row.scope,
+                  programId: row.program_id,
+                  amount: Number(row.amount),
+                  date: row.date,
+                  approvalStatus: row.approval_status,
+                  cancelled: row.cancelled,
+                })),
+                programs,
+                getMonthKey(new Date())
+              );
+              nextOverview = {
+                ...normalized,
+                activeProgramCount: activeTotals.activeProgramCount,
+                monthProgram: activeTotals.monthProgram,
+                lifetimeProgram: activeTotals.lifetimeProgram,
+              };
+            } catch {
+              // Keep RPC aggregate payload when direct manager sync is unavailable
+            }
+          }
+          setOverview(nextOverview);
           setBrokenImageIds({});
         }
       }
@@ -195,6 +230,7 @@ const Dashboard: React.FC = () => {
   if (!overview || !totals) return null;
 
   const canManageDashboard = getRolePermissions(overview.role).canManageDashboard;
+  const showProgramSummary = shouldShowDashboardProgramSummary(overview);
 
   const eventsSectionContent = (
     <div className="space-y-4">
@@ -523,8 +559,20 @@ const Dashboard: React.FC = () => {
         </div>
         <div className="space-y-4">
           {([
-            { key: 'regular', title: 'नियमित आर्थिक सारांश', totals: view === 'month' ? overview.monthRegular : overview.lifetimeRegular },
-            { key: 'program', title: 'कार्यक्रम आर्थिक सारांश', totals: view === 'month' ? overview.monthProgram : overview.lifetimeProgram },
+            {
+              key: 'regular',
+              title: 'नियमित आर्थिक सारांश',
+              totals: view === 'month' ? overview.monthRegular : overview.lifetimeRegular,
+            },
+            ...(showProgramSummary
+              ? [
+                  {
+                    key: 'program' as const,
+                    title: 'कार्यक्रम आर्थिक सारांश',
+                    totals: view === 'month' ? overview.monthProgram : overview.lifetimeProgram,
+                  },
+                ]
+              : []),
           ] as const).map((summary) => (
             <div key={summary.key} className="space-y-3 rounded-2xl border border-gold-light/80 bg-[#FFFCF5] p-3.5 sm:p-4">
               <h4 className="font-bold text-maroon">{summary.title}</h4>
@@ -536,7 +584,9 @@ const Dashboard: React.FC = () => {
             </div>
           ))}
           <p className="text-xs leading-relaxed text-gray-500">
-            दोन्ही सारांशांमध्ये फक्त मंजूर आणि रद्द न केलेले व्यवहार समाविष्ट आहेत. Dashboard वर वैयक्तिक व्यवहार, पावत्या किंवा देणगीदारांची माहिती दिसत नाही.
+            {showProgramSummary
+              ? 'दोन्ही सारांशांमध्ये फक्त मंजूर आणि रद्द न केलेले व्यवहार समाविष्ट आहेत. येथे फक्त सक्रिय (बंद न केलेले) कार्यक्रमांचा हिशोब दिसतो; बंद कार्यक्रमांचा तपशील मासिक अहवालामध्ये उपलब्ध आहे. Dashboard वर वैयक्तिक व्यवहार, पावत्या किंवा देणगीदारांची माहिती दिसत नाही.'
+              : 'सारांशामध्ये फक्त मंजूर आणि रद्द न केलेले व्यवहार समाविष्ट आहेत. सध्या कोणताही सक्रिय कार्यक्रम नसल्याने कार्यक्रम आर्थिक सारांश लपवला आहे; बंद कार्यक्रमांचा तपशील मासिक अहवालामध्ये उपलब्ध आहे. Dashboard वर वैयक्तिक व्यवहार, पावत्या किंवा देणगीदारांची माहिती दिसत नाही.'}
           </p>
         </div>
       </section>

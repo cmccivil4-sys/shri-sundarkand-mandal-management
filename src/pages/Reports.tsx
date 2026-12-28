@@ -76,12 +76,20 @@ async function exportMonth(
       summary.regular.rejectedCount,
     ],
     [
-      'कार्यक्रम',
+      'कार्यक्रम (नवीन / सक्रिय)',
       summary.program.totalIncome,
       summary.program.totalExpense,
       summary.program.balance,
       summary.program.pendingCount,
       summary.program.rejectedCount,
+    ],
+    [
+      'बंद कार्यक्रम',
+      summary.closedProgram.totalIncome,
+      summary.closedProgram.totalExpense,
+      summary.closedProgram.balance,
+      summary.closedProgram.pendingCount,
+      summary.closedProgram.rejectedCount,
     ],
     [
       'एकत्रित',
@@ -136,13 +144,20 @@ async function exportMonth(
     );
   // Programs sheet prepared below
 
-  const programRows: any[][] = [['कार्यक्रम', 'तारीख', 'जमा', 'खर्च', 'शिल्लक']];
+  const programRows: any[][] = [['कार्यक्रम', 'तारीख', 'स्थिती', 'जमा', 'खर्च', 'शिल्लक']];
   snapshot.programs.forEach((p) => {
     const s = buildCloudMonthSummary(
       rows.filter((tx) => !tx.cancelled && tx.scope === 'PROGRAM' && tx.programId === p.id),
       key
     ).program;
-    programRows.push([p.name, p.date, s.totalIncome, s.totalExpense, s.balance]);
+    programRows.push([
+      p.name,
+      p.date,
+      p.status === 'COMPLETED' ? 'बंद कार्यक्रम' : 'नवीन / सक्रिय कार्यक्रम',
+      s.totalIncome,
+      s.totalExpense,
+      s.balance,
+    ]);
   });
   const { downloadXlsxWorkbook } = await import('../utils/xlsxExport');
   await downloadXlsxWorkbook(
@@ -202,8 +217,17 @@ const Reports: React.FC = () => {
     void load();
   }, []);
 
+  const closedProgramIds = useMemo(
+    () =>
+      new Set(
+        (snapshot?.programs ?? []).filter((p) => p.status === 'COMPLETED').map((p) => p.id)
+      ),
+    [snapshot?.programs]
+  );
+
   const summary = useMemo(
-    () => (snapshot ? buildCloudMonthSummary(snapshot.transactions, monthKey) : null),
+    () =>
+      snapshot ? buildCloudMonthSummary(snapshot.transactions, monthKey, snapshot.programs) : null,
     [snapshot, monthKey]
   );
 
@@ -589,22 +613,30 @@ const Reports: React.FC = () => {
           <CollapsibleSection
             id="reports-scope-breakdown"
             title="नियमित मंडळ व कार्यक्रम विभागवार तपशील"
-            subtitle="नियमित मंडळ आणि कार्यक्रम खात्याची स्वतंत्र जमा, खर्च व शिल्लक."
+            subtitle="नियमित मंडळ, नवीन / सक्रिय कार्यक्रम आणि बंद कार्यक्रमांची स्वतंत्र जमा, खर्च व शिल्लक."
             isOpen={showScopeBreakdown}
             onToggle={() => setShowScopeBreakdown((prev) => !prev)}
           >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border bg-gray-50/70 p-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-4">
                 <h4 className="mb-2 font-semibold text-gray-900">नियमित मंडळ</h4>
                 <p>जमा: {money(summary.regular.totalIncome, sym)}</p>
                 <p>खर्च: {money(summary.regular.totalExpense, sym)}</p>
-                <p>शिल्लक: {money(summary.regular.balance, sym)}</p>
+                <p className="mt-1 font-semibold text-gray-900">शिल्लक: {money(summary.regular.balance, sym)}</p>
               </div>
-              <div className="rounded-xl border bg-gray-50/70 p-4">
-                <h4 className="mb-2 font-semibold text-gray-900">कार्यक्रम</h4>
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+                <h4 className="mb-1 font-semibold text-emerald-950">कार्यक्रम (नवीन / सक्रिय)</h4>
+                <p className="mb-2 text-xs text-emerald-800/80">सध्या सुरू किंवा नवीन कार्यक्रमांचा तपशील.</p>
                 <p>जमा: {money(summary.program.totalIncome, sym)}</p>
                 <p>खर्च: {money(summary.program.totalExpense, sym)}</p>
-                <p>शिल्लक: {money(summary.program.balance, sym)}</p>
+                <p className="mt-1 font-semibold text-emerald-950">शिल्लक: {money(summary.program.balance, sym)}</p>
+              </div>
+              <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+                <h4 className="mb-1 font-semibold text-amber-950">बंद कार्यक्रम</h4>
+                <p className="mb-2 text-xs text-amber-900/80">पूर्ण / बंद झालेल्या कार्यक्रमांचा ऐतिहासिक तपशील.</p>
+                <p>जमा: {money(summary.closedProgram.totalIncome, sym)}</p>
+                <p>खर्च: {money(summary.closedProgram.totalExpense, sym)}</p>
+                <p className="mt-1 font-semibold text-amber-950">शिल्लक: {money(summary.closedProgram.balance, sym)}</p>
               </div>
             </div>
           </CollapsibleSection>
@@ -668,7 +700,13 @@ const Reports: React.FC = () => {
                       <td className="p-3">{tx.description}</td>
                       <td className="p-3 text-right whitespace-nowrap">{money(tx.amount, sym)}</td>
                       <td className="p-3">{tx.paymentMode}</td>
-                      <td className="p-3">{tx.scope === 'REGULAR' ? 'नियमित' : 'कार्यक्रम'}</td>
+                      <td className="p-3">
+                        {tx.scope === 'REGULAR'
+                          ? 'नियमित'
+                          : tx.programId && closedProgramIds.has(tx.programId)
+                          ? 'बंद कार्यक्रम'
+                          : 'कार्यक्रम'}
+                      </td>
                       <td className="p-3 whitespace-nowrap">
                         {tx.approvalStatus === 'APPROVED'
                           ? 'मंजूर'

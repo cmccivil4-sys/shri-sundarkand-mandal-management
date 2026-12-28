@@ -35,6 +35,7 @@ export interface DashboardOverview {
   monthProgram: DashboardTotals;
   lifetimeRegular: DashboardTotals;
   lifetimeProgram: DashboardTotals;
+  activeProgramCount?: number;
   upcomingEvents: DashboardEventItem[];
 }
 
@@ -81,6 +82,66 @@ function toSafeNumber(value: unknown): number {
 
 export function calculateDashboardBalance(totals: DashboardTotals): number {
   return toSafeNumber(totals.income) - toSafeNumber(totals.expense);
+}
+
+export function shouldShowDashboardProgramSummary(overview: DashboardOverview): boolean {
+  if (typeof overview.activeProgramCount === 'number') {
+    return overview.activeProgramCount > 0;
+  }
+  return (
+    overview.upcomingEvents.length > 0 ||
+    overview.monthProgram.income !== 0 ||
+    overview.monthProgram.expense !== 0 ||
+    overview.lifetimeProgram.income !== 0 ||
+    overview.lifetimeProgram.expense !== 0
+  );
+}
+
+export function computeActiveProgramDashboardTotals(
+  transactions: ReadonlyArray<{
+    txType: 'INCOME' | 'EXPENSE';
+    scope?: string | null;
+    programId?: string | null;
+    amount: number;
+    date: string;
+    approvalStatus: string;
+    cancelled?: boolean | null;
+  }>,
+  programs: ReadonlyArray<{ id: string; status: string }>,
+  monthKey: string
+): {
+  activeProgramCount: number;
+  monthProgram: DashboardTotals;
+  lifetimeProgram: DashboardTotals;
+} {
+  const closedProgramIds = new Set(
+    programs.filter((p) => p.status === 'COMPLETED').map((p) => p.id)
+  );
+  const activeProgramCount = programs.filter((p) => p.status !== 'COMPLETED').length;
+  const monthProgram: DashboardTotals = { income: 0, expense: 0 };
+  const lifetimeProgram: DashboardTotals = { income: 0, expense: 0 };
+
+  for (const tx of transactions) {
+    if (tx.scope !== 'PROGRAM') continue;
+    if (tx.cancelled || tx.approvalStatus !== 'APPROVED') continue;
+    const amount = toSafeNumber(tx.amount);
+    if (amount <= 0) continue;
+    if (tx.programId && closedProgramIds.has(tx.programId)) continue;
+
+    if (tx.txType === 'INCOME') {
+      lifetimeProgram.income += amount;
+      if (tx.date?.slice(0, 7) === monthKey) {
+        monthProgram.income += amount;
+      }
+    } else {
+      lifetimeProgram.expense += amount;
+      if (tx.date?.slice(0, 7) === monthKey) {
+        monthProgram.expense += amount;
+      }
+    }
+  }
+
+  return { activeProgramCount, monthProgram, lifetimeProgram };
 }
 
 /**
@@ -167,6 +228,12 @@ export function normalizeDashboardOverview(raw: unknown): DashboardOverview | nu
     monthProgram: normalizeTotals(record.monthProgram),
     lifetimeRegular: normalizeTotals(record.lifetimeRegular),
     lifetimeProgram: normalizeTotals(record.lifetimeProgram),
+    ...(typeof record.activeProgramCount === 'number' ||
+    (typeof record.activeProgramCount === 'string' && record.activeProgramCount.trim() !== '')
+      ? {
+          activeProgramCount: Math.max(0, Math.floor(toSafeNumber(record.activeProgramCount))),
+        }
+      : {}),
     upcomingEvents,
   };
 }
