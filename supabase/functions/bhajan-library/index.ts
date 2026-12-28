@@ -242,6 +242,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "download") {
+      if (!ctx.isManager) throw new Error("Only Admin or Co-Admin can download Bhajan files.");
       const itemId = String(body.itemId ?? "");
       const { data: item, error } = await ctx.userClient.from("bhajan_library_items")
         .select("title,file_name,storage_path")
