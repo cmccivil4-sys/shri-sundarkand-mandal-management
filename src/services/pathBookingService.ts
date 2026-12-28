@@ -1,6 +1,12 @@
 import { supabase } from '../lib/supabase';
 import { getActiveMandalContext } from './supabaseLedgerService';
 import {
+  isLikelyNetworkError,
+  readOfflineCache,
+  writeOfflineCache,
+  type CachedMandalContext,
+} from '../utils/offlineCache';
+import {
   MANDIR_FIXED_ADDRESS,
   findClientSideSlotConflicts,
   getLocalTodayDateKey,
@@ -125,9 +131,24 @@ export const pathBookingService = {
                     status: 'APPROVED' as const,
                   }));
 
+          writeOfflineCache('path_bookings', { items, availability }, { mandalId: ctx.mandalId });
           return { items, availability, backendConnected: true };
         }
       } catch (err) {
+        if (isLikelyNetworkError(err)) {
+          const { data: sessionData } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+          const userId = sessionData.session?.user?.id;
+          const targetMandalId = userId
+            ? readOfflineCache<CachedMandalContext>('mandal_context', { userId })?.data.mandalId
+            : undefined;
+          const cached = readOfflineCache<{ items: PathBookingRequest[]; availability: BookingAvailabilitySlot[] }>(
+            'path_bookings',
+            targetMandalId ? { mandalId: targetMandalId } : undefined
+          );
+          if (cached) {
+            return { items: cached.data.items, availability: cached.data.availability, backendConnected: false };
+          }
+        }
         if (!isMissingBackendRelation(err)) {
           // If user lacks mandal context in preview mode, stay graceful.
         }

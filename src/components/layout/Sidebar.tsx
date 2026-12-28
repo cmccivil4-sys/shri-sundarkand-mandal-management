@@ -17,6 +17,7 @@ import { canAccessV2Tab, V2_MAIN_TABS, type V2TabKey } from '../../utils/rolePer
 import { useLanguage } from '../../contexts/LanguageContext';
 import { TAB_LABELS } from '../../utils/i18n';
 import { BRAND_TEXT, MandalLogo } from '../common/BrandAssets';
+import { PWAInstallButton } from '../common/PWAInstallButton';
 
 const TAB_ICONS: Record<V2TabKey, React.ReactNode> = {
   dashboard: <Home size={20} />,
@@ -111,6 +112,7 @@ export const Sidebar: React.FC = () => {
             {BRAND_TEXT.greeting}
           </p>
           <p className="text-xs text-[#7A5638] mt-0.5 leading-snug">{BRAND_TEXT.motto}</p>
+          <PWAInstallButton variant="sidebar" />
         </div>
       </aside>
     </>

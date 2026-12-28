@@ -19,6 +19,14 @@ import { extractEdgeFunctionErrorMessage } from '../../utils/edgeFunctionError';
 import { sha256 } from '../../utils/hash';
 import { formatInvitationError } from '../../utils/invitations';
 import {
+  clearOfflineCache,
+  isBrowserOffline,
+  isLikelyNetworkError,
+  readOfflineCache,
+  writeOfflineCache,
+  type CachedMandalContext,
+} from '../../utils/offlineCache';
+import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
@@ -157,6 +165,18 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         inviteProcessing.current = false;
       }
     }
+    if (isBrowserOffline()) {
+      const cached = readOfflineCache<CachedMandalContext>('mandal_context', { userId });
+      if (cached) {
+        setMandalInitialized(true);
+        setMembership({
+          mandal_id: cached.data.mandalId,
+          role: cached.data.role,
+          is_active: true,
+        });
+        return;
+      }
+    }
     const { data, error } = await supabase
       .from('mandal_members')
       .select('mandal_id, role, is_active')
@@ -164,6 +184,18 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       .eq('is_active', true)
       .maybeSingle();
     if (error) {
+      if (isLikelyNetworkError(error)) {
+        const cached = readOfflineCache<CachedMandalContext>('mandal_context', { userId });
+        if (cached) {
+          setMandalInitialized(true);
+          setMembership({
+            mandal_id: cached.data.mandalId,
+            role: cached.data.role,
+            is_active: true,
+          });
+          return;
+        }
+      }
       setNotice({ type: 'err', text: error.message });
       setMembership(null);
       setMandalInitialized(null);
@@ -171,6 +203,19 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     }
 
     if (data) {
+      const role =
+        data.role === 'admin'
+          ? 'admin'
+          : data.role === 'sub_admin'
+          ? 'sub_admin'
+          : data.role === 'member'
+          ? 'member'
+          : 'user';
+      writeOfflineCache<CachedMandalContext>(
+        'mandal_context',
+        { mandalId: data.mandal_id, role, userId },
+        { userId, mandalId: data.mandal_id }
+      );
       setMandalInitialized(true);
       setMembership(data);
       return;
@@ -247,6 +292,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       }
       setSession(nextSession);
       if (!nextSession || event === 'SIGNED_OUT') {
+        if (event === 'SIGNED_OUT') clearOfflineCache();
         clearRecoveryState();
         setMembership(null);
         setMandalInitialized(null);
@@ -513,6 +559,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         const { error } = await supabase.auth.signOut();
         if (error) throw error;
       }
+      clearOfflineCache();
       clearRecoveryState();
       setSession(null);
       setMembership(null);

@@ -703,4 +703,15 @@ export const EXTRA_PHRASE_TRANSLATIONS: Record<string, PhraseEntry> = {
     hi: 'योगदान PDF तैयार नहीं की जा सकी।',
     en: 'Could not generate the contribution PDF.',
   },
+  'ऑफलाइन मोड व ॲप इंस्टॉल': {
+    hi: 'ऑफ़लाइन मोड और ऐप इंस्टॉल',
+    en: 'Offline Mode & Install App',
+  },
+  ऑनलाइन: { hi: 'ऑनलाइन', en: 'Online' },
+  ऑफलाइन: { hi: 'ऑफ़लाइन', en: 'Offline' },
+  'ऑफलाइन मोड — जतन केलेली माहिती दाखवत आहे': {
+    hi: 'ऑफ़लाइन मोड — सहेजा गया डेटा दिख रहा है',
+    en: 'Offline mode — showing saved data',
+  },
+  'ऑनलाइन • ऑटो': { hi: 'ऑनलाइन • ऑटो', en: 'Online • Auto' },
 };

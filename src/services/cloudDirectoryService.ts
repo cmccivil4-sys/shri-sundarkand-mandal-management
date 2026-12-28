@@ -1,5 +1,11 @@
 import { supabase } from '../lib/supabase';
 import type { Member } from '../types/Transaction';
+import {
+  isLikelyNetworkError,
+  readOfflineCache,
+  writeOfflineCache,
+  type CachedMandalContext,
+} from '../utils/offlineCache';
 
 type DirectoryRow = {
   id: string; name: string; designation: string; phone: string | null;
@@ -22,10 +28,34 @@ async function context() {
   return {db:supabase,userId:u.user.id,mandalId:m.mandal_id};
 }
 export async function listCloudMembers():Promise<Member[]> {
-  const {db,mandalId}=await context();
-  const {data,error}=await db.from('mandal_directory_members').select('*').eq('mandal_id',mandalId).order('name');
-  if(error) throw error;
-  return (data ?? []).map((r:DirectoryRow)=>mapMember(r));
+  let mandalId: string | undefined;
+  try {
+    const ctx = await context();
+    mandalId = ctx.mandalId;
+    const { data, error } = await ctx.db
+      .from('mandal_directory_members')
+      .select('*')
+      .eq('mandal_id', mandalId)
+      .order('name');
+    if (error) throw error;
+    const members = (data ?? []).map((r: DirectoryRow) => mapMember(r));
+    writeOfflineCache('members', members, { mandalId });
+    return members;
+  } catch (err) {
+    if (isLikelyNetworkError(err)) {
+      let targetMandalId = mandalId;
+      if (!targetMandalId && supabase) {
+        const { data: sessionData } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+        const userId = sessionData.session?.user?.id;
+        if (userId) {
+          targetMandalId = readOfflineCache<CachedMandalContext>('mandal_context', { userId })?.data.mandalId;
+        }
+      }
+      const cached = readOfflineCache<Member[]>('members', targetMandalId ? { mandalId: targetMandalId } : undefined);
+      if (cached) return cached.data;
+    }
+    throw err;
+  }
 }
 export async function createCloudMember(input:Omit<Member,'id'|'createdAt'|'updatedAt'>):Promise<Member> {
   const {db,userId,mandalId}=await context();

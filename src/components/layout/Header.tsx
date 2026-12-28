@@ -7,6 +7,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { getRouteHeaderTitle } from '../../utils/i18n';
 import { LanguageSelector } from '../common/LanguageSelector';
 import { MandalLogo } from '../common/BrandAssets';
+import { clearOfflineCache } from '../../utils/offlineCache';
 
 export const Header: React.FC = () => {
   const location = useLocation();
@@ -31,6 +32,7 @@ export const Header: React.FC = () => {
 
   const title = getRouteHeaderTitle(location.pathname, language);
   const signOut = async () => {
+    clearOfflineCache();
     if (supabase) await supabase.auth.signOut();
   };
 

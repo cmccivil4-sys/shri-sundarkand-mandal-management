@@ -3,6 +3,12 @@ import type { Program } from '../types/Transaction';
 import { validateProgramPhotoFile } from '../utils/programPhotos';
 import { validateProgramUpdateGuard } from '../utils/programs';
 import { emitMandalEventsChanged } from '../utils/eventCalendarSync';
+import {
+  isLikelyNetworkError,
+  readOfflineCache,
+  writeOfflineCache,
+  type CachedMandalContext,
+} from '../utils/offlineCache';
 
 type ProgramRow = {
   id: string;
@@ -81,14 +87,34 @@ async function context() {
 }
 
 export async function listCloudPrograms(): Promise<Program[]> {
-  const { db, mandalId } = await context();
-  const { data, error } = await db
-    .from('programs')
-    .select('*')
-    .eq('mandal_id', mandalId)
-    .order('date', { ascending: false });
-  if (error) throw error;
-  return (data ?? []).map((r: ProgramRow) => map(r));
+  let mandalId: string | undefined;
+  try {
+    const ctx = await context();
+    mandalId = ctx.mandalId;
+    const { data, error } = await ctx.db
+      .from('programs')
+      .select('*')
+      .eq('mandal_id', mandalId)
+      .order('date', { ascending: false });
+    if (error) throw error;
+    const programs = (data ?? []).map((r: ProgramRow) => map(r));
+    writeOfflineCache('programs', programs, { mandalId });
+    return programs;
+  } catch (err) {
+    if (isLikelyNetworkError(err)) {
+      let targetMandalId = mandalId;
+      if (!targetMandalId && supabase) {
+        const { data: sessionData } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+        const userId = sessionData.session?.user?.id;
+        if (userId) {
+          targetMandalId = readOfflineCache<CachedMandalContext>('mandal_context', { userId })?.data.mandalId;
+        }
+      }
+      const cached = readOfflineCache<Program[]>('programs', targetMandalId ? { mandalId: targetMandalId } : undefined);
+      if (cached) return cached.data;
+    }
+    throw err;
+  }
 }
 
 export async function createCloudProgram(input: Omit<Program, 'id'>): Promise<Program> {

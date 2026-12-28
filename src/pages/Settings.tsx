@@ -16,6 +16,8 @@ import {
   Sparkles,
   Languages,
   KeyRound,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AccountingScope, MandalSettings, PaymentMode } from '../types/Transaction';
@@ -24,17 +26,25 @@ import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { clearAllAppData } from '../services/clearDataService';
 import { ProfileSettingsSection, type ProfileSubtabKey } from '../components/settings/ProfileSettingsSection';
 import { AppUpdateNoticeSection } from '../components/settings/AppUpdateNoticeSection';
+import { OfflineModeSettingsSection } from '../components/settings/OfflineModeSettingsSection';
 import { LanguageSelector } from '../components/common/LanguageSelector';
 import AdminPinPreflight from '../components/AdminPinPreflight';
 import { usePinVerification } from '../contexts/PinVerificationContext';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useOfflineAutoSavePreference, useOnlineStatus } from '../hooks/useOnlineStatus';
 import { APP_LANGUAGE_OPTIONS } from '../utils/i18n';
 import { getRolePermissions, type AppRole } from '../utils/rolePermissions';
 
-type SettingsSectionKey = 'language' | 'profile' | 'updates' | 'admin' | 'mandal' | 'reset';
+type SettingsSectionKey = 'language' | 'offline' | 'profile' | 'updates' | 'admin' | 'mandal' | 'reset';
 
 const isSettingsSectionKey = (v: string | null): v is SettingsSectionKey =>
-  v === 'language' || v === 'profile' || v === 'updates' || v === 'admin' || v === 'mandal' || v === 'reset';
+  v === 'language' ||
+  v === 'offline' ||
+  v === 'profile' ||
+  v === 'updates' ||
+  v === 'admin' ||
+  v === 'mandal' ||
+  v === 'reset';
 
 interface SettingsRowButtonProps {
   id?: string;
@@ -96,6 +106,8 @@ const Settings: React.FC = () => {
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const { requirePin } = usePinVerification();
   const { language, strings: langStrings } = useLanguage();
+  const isOnline = useOnlineStatus();
+  const [autoOfflineSave] = useOfflineAutoSavePreference();
   const currentLangLabel =
     APP_LANGUAGE_OPTIONS.find((opt) => opt.code === language)?.nativeLabel ?? 'मराठी';
 
@@ -239,6 +251,8 @@ const Settings: React.FC = () => {
   const pageTitle =
     resolvedSection === 'language'
       ? langStrings.sectionTitle
+      : resolvedSection === 'offline'
+      ? 'ऑफलाइन मोड व ॲप इंस्टॉल'
       : resolvedSection === 'profile'
       ? activeProfileSubtab === 'identity'
         ? 'वैयक्तिक माहिती (नाव व मोबाईल)'
@@ -313,6 +327,29 @@ const Settings: React.FC = () => {
                 onClick={() => openSection('language')}
               />
               <SettingsRowButton
+                id="offline-mode-settings"
+                icon={
+                  isOnline ? (
+                    <Wifi className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />
+                  ) : (
+                    <WifiOff className="h-6 w-6 stroke-[1.6] text-amber-700" aria-hidden="true" />
+                  )
+                }
+                label="ऑफलाइन मोड व ॲप इंस्टॉल"
+                meta={
+                  !isOnline
+                    ? 'ऑफलाइन'
+                    : autoOfflineSave
+                    ? language === 'en'
+                      ? 'Online • Auto'
+                      : language === 'hi'
+                      ? 'ऑनलाइन • ऑटो'
+                      : 'ऑनलाइन • ऑटो'
+                    : 'ऑनलाइन'
+                }
+                onClick={() => openSection('offline')}
+              />
+              <SettingsRowButton
                 id="app-update-notice"
                 icon={<Sparkles className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />}
                 label="ॲप आवृत्ती व अपडेट सूचना"
@@ -380,6 +417,10 @@ const Settings: React.FC = () => {
         <section id="language-settings-page" className="space-y-4 p-4 sm:p-6">
           <p className="text-sm text-[#6B4F39]">{langStrings.sectionSubtitle}</p>
           <LanguageSelector variant="settings" />
+        </section>
+      ) : resolvedSection === 'offline' ? (
+        <section id="offline-mode-settings-page">
+          <OfflineModeSettingsSection isManager={isManager} />
         </section>
       ) : resolvedSection === 'profile' ? (
         <section id="profile-settings-page">

@@ -1,6 +1,13 @@
 import { supabase } from '../lib/supabase';
 import type { AccountingDepartment, AccountingScope, PaymentMode, IncomeTransaction, ExpenseTransaction } from '../types/Transaction';
 import { isAccountingDepartment } from '../utils/departments';
+import {
+  isBrowserOffline,
+  isLikelyNetworkError,
+  readOfflineCache,
+  writeOfflineCache,
+  type CachedMandalContext,
+} from '../utils/offlineCache';
 
 export type LedgerRow = {
   id: string; mandal_id: string; tx_type: 'INCOME' | 'EXPENSE'; date: string;
@@ -19,22 +26,58 @@ function client() {
   return supabase;
 }
 
+async function fallbackMandalContext(): Promise<{ mandalId: string; role: 'admin' | 'sub_admin' | 'member' | 'user' } | null> {
+  const db = client();
+  const { data: sessionData } = await db.auth.getSession().catch(() => ({ data: { session: null } }));
+  const userId = sessionData.session?.user?.id;
+  if (!userId) return null;
+  const cached = readOfflineCache<CachedMandalContext>('mandal_context', { userId });
+  if (!cached) return null;
+  return { mandalId: cached.data.mandalId, role: cached.data.role };
+}
+
 export async function getActiveMandalContext(): Promise<{ mandalId: string; role: 'admin' | 'sub_admin' | 'member' | 'user' }> {
   const db = client();
-  const { data: userData, error: userError } = await db.auth.getUser();
-  if (userError || !userData.user) throw new Error('Please sign in.');
-  const { data, error } = await db.from('mandal_members').select('mandal_id, role')
-    .eq('user_id', userData.user.id).eq('is_active', true).single();
-  if (error) throw error;
-  const role =
-    data.role === 'admin'
-      ? 'admin'
-      : data.role === 'sub_admin'
-      ? 'sub_admin'
-      : data.role === 'member'
-      ? 'member'
-      : 'user';
-  return { mandalId: data.mandal_id, role };
+  if (isBrowserOffline()) {
+    const cached = await fallbackMandalContext();
+    if (cached) return cached;
+  }
+  try {
+    const { data: userData, error: userError } = await db.auth.getUser();
+    if (userError || !userData.user) {
+      if (isLikelyNetworkError(userError)) {
+        const cached = await fallbackMandalContext();
+        if (cached) return cached;
+      }
+      throw new Error('Please sign in.');
+    }
+    const { data, error } = await db.from('mandal_members').select('mandal_id, role')
+      .eq('user_id', userData.user.id).eq('is_active', true).single();
+    if (error) {
+      if (isLikelyNetworkError(error)) {
+        const cached = readOfflineCache<CachedMandalContext>('mandal_context', { userId: userData.user.id });
+        if (cached) return { mandalId: cached.data.mandalId, role: cached.data.role };
+      }
+      throw error;
+    }
+    const role =
+      data.role === 'admin'
+        ? 'admin'
+        : data.role === 'sub_admin'
+        ? 'sub_admin'
+        : data.role === 'member'
+        ? 'member'
+        : 'user';
+    const ctx: CachedMandalContext = { mandalId: data.mandal_id, role, userId: userData.user.id };
+    writeOfflineCache('mandal_context', ctx, { userId: userData.user.id, mandalId: data.mandal_id });
+    return { mandalId: ctx.mandalId, role: ctx.role };
+  } catch (err) {
+    if (isLikelyNetworkError(err)) {
+      const cached = await fallbackMandalContext();
+      if (cached) return cached;
+    }
+    throw err;
+  }
 }
 
 export async function getActiveMandalId(): Promise<string> {
@@ -44,10 +87,24 @@ export async function getActiveMandalId(): Promise<string> {
 export async function listLedgerTransactions(): Promise<LedgerRow[]> {
   const db = client();
   const { mandalId } = await getActiveMandalContext();
-  const { data, error } = await db.from('transactions').select('*')
-    .eq('mandal_id', mandalId).order('date', { ascending: false }).order('created_at', { ascending: false });
-  if (error) throw error;
-  return (data ?? []) as LedgerRow[];
+  if (isBrowserOffline()) {
+    const cached = readOfflineCache<LedgerRow[]>('transactions', { mandalId });
+    if (cached) return cached.data;
+  }
+  try {
+    const { data, error } = await db.from('transactions').select('*')
+      .eq('mandal_id', mandalId).order('date', { ascending: false }).order('created_at', { ascending: false });
+    if (error) throw error;
+    const rows = (data ?? []) as LedgerRow[];
+    writeOfflineCache('transactions', rows, { mandalId });
+    return rows;
+  } catch (err) {
+    if (isLikelyNetworkError(err)) {
+      const cached = readOfflineCache<LedgerRow[]>('transactions', { mandalId });
+      if (cached) return cached.data;
+    }
+    throw err;
+  }
 }
 
 export function toIncomeTransaction(row: LedgerRow): IncomeTransaction {
