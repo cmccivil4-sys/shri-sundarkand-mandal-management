@@ -775,6 +775,10 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "विनंतीकर्ता:": "अनुरोधकर्ता:",
     "फक्त मंजूर व रद्द न केलेले व्यवहार वरील आर्थिक एकूण रकमेत धरले जातात. बंद झालेल्या कार्यक्रमांचा संपूर्ण इतिहास कायम सुरक्षित ठेवला जातो.": "केवल स्वीकृत और रद्द न किए गए लेन-देन को ऊपर की कुल राशि में शामिल किया जाता है। बंद कार्यक्रमों का पूरा इतिहास सुरक्षित रखा जाता है।",
     "विभागात गेल्यानंतर त्याची तारीख बदलता येणार नाही आणि तो पुन्हा आगामी किंवा सुरू करता येणार नाही. त्याचे सर्व जुने व्यवहार आणि पावत्या इतिहासात सुरक्षित राहतील.": "इस अनुभाग में जाने के बाद इसकी तारीख नहीं बदली जा सकती और इसे फिर से आगामी या जारी नहीं किया जा सकता। इसके सभी पुराने लेन-देन और रसीदें इतिहास में सुरक्षित रहेंगी।",
+    "नवीन मंडळाचा पहिला Administrator नोंदवण्यासाठी आधी आपले खाते तयार करा व ईमेल OTP पडताळा. त्यानंतर Sign in केल्यावर मंडळाचे नाव व पत्ता नोंदवण्याचा फॉर्म दिसेल.": "नए मंडल का पहला Administrator पंजीकृत करने के लिए पहले अपना खाता बनाएँ और ईमेल OTP सत्यापित करें। इसके बाद Sign in करने पर मंडल का नाम और पता दर्ज करने का फ़ॉर्म दिखाई देगा।",
+    "Admin/Login Accounts, Profiles, Admin व सभासद Roles, सभासद Directory, Mandal Settings, Invitations, PIN आणि Security Audit.": "Admin/Login खाते, प्रोफ़ाइल, Admin और सदस्य भूमिकाएँ, सदस्य निर्देशिका, Mandal Settings, Invitations, PIN और Security Audit.",
+    "Transactions, Programs आणि Monthly Archives हटविण्यास प्रस्तावित. Receipt Counter आणि मंडळाची इतर मूलभूत माहिती सुरक्षित राहील.": "Transactions, Programs और Monthly Archives हटाने का प्रस्ताव है। Receipt Counter और मंडल की अन्य मूलभूत जानकारी सुरक्षित रहेगी।",
+    "कार्यक्रम —": "कार्यक्रम —",
   en: {
     "नोंदणीची विनंती स्वीकारली. ईमेलवर आलेला 6 अंकी OTP टाकून खाते पडताळा.":"Registration request accepted. Verify your account using the 6-digit OTP sent to your email.",
     "ईमेलवर पासवर्ड रीसेट OTP कोड पाठवला आहे. ईमेल तपासा आणि खाली OTP प्रविष्ट करा.":"A password reset OTP has been sent to your email. Check your email and enter the OTP below.",
@@ -1495,6 +1499,10 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "विनंतीकर्ता:": "Requester:",
     "फक्त मंजूर व रद्द न केलेले व्यवहार वरील आर्थिक एकूण रकमेत धरले जातात. बंद झालेल्या कार्यक्रमांचा संपूर्ण इतिहास कायम सुरक्षित ठेवला जातो.": "Only approved and non-cancelled transactions are included in the totals above. The complete history of closed programs remains secure.",
     "विभागात गेल्यानंतर त्याची तारीख बदलता येणार नाही आणि तो पुन्हा आगामी किंवा सुरू करता येणार नाही. त्याचे सर्व जुने व्यवहार आणि पावत्या इतिहासात सुरक्षित राहतील.": "After moving to this section, its date cannot be changed and it cannot be moved back to upcoming or ongoing. All previous transactions and receipts remain safely in its history.",
+    "नवीन मंडळाचा पहिला Administrator नोंदवण्यासाठी आधी आपले खाते तयार करा व ईमेल OTP पडताळा. त्यानंतर Sign in केल्यावर मंडळाचे नाव व पत्ता नोंदवण्याचा फॉर्म दिसेल.": "To register the first Administrator of a new mandal, create your account and verify the email OTP first. After signing in, the form to enter the mandal name and address will appear.",
+    "Admin/Login Accounts, Profiles, Admin व सभासद Roles, सभासद Directory, Mandal Settings, Invitations, PIN आणि Security Audit.": "Admin/Login accounts, profiles, Admin and member roles, member directory, Mandal settings, invitations, PIN, and security audit.",
+    "Transactions, Programs आणि Monthly Archives हटविण्यास प्रस्तावित. Receipt Counter आणि मंडळाची इतर मूलभूत माहिती सुरक्षित राहील.": "Transactions, Programs, and Monthly Archives are proposed for deletion. The Receipt Counter and other essential mandal information will remain safe.",
+    "कार्यक्रम —": "Program —",
 
   }
 };
