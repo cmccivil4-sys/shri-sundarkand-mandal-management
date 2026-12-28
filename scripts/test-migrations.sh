@@ -148,6 +148,10 @@ assert_migration_inventory() {
     20261223162000_phase1_consume_pin_proofs_once.sql
     20261223163000_phase1_restrict_internal_pin_helpers.sql
     20261223170000_phase2_profiles_policy_hardening.sql
+    20261224000000_path_bookings_and_important_events.sql
+    20261227000000_dashboard_exclude_completed_programs.sql
+    20261228000000_five_department_accounting_draft.sql
+    20261228010000_security_hardening_followup_draft.sql
   )
 
   mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)

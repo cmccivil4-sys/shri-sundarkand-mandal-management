@@ -1,10 +1,11 @@
 import { supabase } from '../lib/supabase';
-import type { AccountingScope, PaymentMode, IncomeTransaction, ExpenseTransaction } from '../types/Transaction';
+import type { AccountingDepartment, AccountingScope, PaymentMode, IncomeTransaction, ExpenseTransaction } from '../types/Transaction';
+import { isAccountingDepartment } from '../utils/departments';
 
 export type LedgerRow = {
   id: string; mandal_id: string; tx_type: 'INCOME' | 'EXPENSE'; date: string;
   category: string; description: string; amount: number | string; payment_mode: PaymentMode;
-  scope: AccountingScope; program_id: string | null; notes: string | null;
+  scope: AccountingScope; department?: AccountingDepartment | null; program_id: string | null; notes: string | null;
   created_by: string | null; created_at: string; updated_at: string;
   cancelled: boolean; cancel_reason: string | null; receipt_number: string | null;
   receipt_required: boolean; payer: string | null; reference_number: string | null;
@@ -53,6 +54,7 @@ export function toIncomeTransaction(row: LedgerRow): IncomeTransaction {
   return {
     id: row.id, date: row.date, category: row.category, description: row.description,
     amount: Number(row.amount), paymentMode: row.payment_mode, scope: row.scope,
+    department: isAccountingDepartment(row.department) ? row.department : undefined,
     programId: row.program_id ?? undefined, notes: row.notes ?? undefined,
     createdAt: row.created_at, updatedAt: row.updated_at, cancelled: row.cancelled,
     cancelReason: row.cancel_reason ?? undefined, payer: row.payer ?? undefined,
@@ -65,6 +67,7 @@ export function toExpenseTransaction(row: LedgerRow): ExpenseTransaction {
   return {
     id: row.id, date: row.date, category: row.category, description: row.description,
     amount: Number(row.amount), paymentMode: row.payment_mode, scope: row.scope,
+    department: isAccountingDepartment(row.department) ? row.department : undefined,
     programId: row.program_id ?? undefined, notes: row.notes ?? undefined,
     createdAt: row.created_at, updatedAt: row.updated_at, cancelled: row.cancelled,
     cancelReason: row.cancel_reason ?? undefined, vendor: row.vendor ?? undefined,
@@ -196,4 +199,39 @@ export async function deleteCancelledTransactions(options: {
     deleted_expense: Number(payload.deleted_expense ?? 0),
   };
 }
+
+export interface DepartmentAssignmentResult {
+  applied: boolean;
+  migrationPending: boolean;
+  row?: LedgerRow;
+}
+
+/**
+ * Assigns a transaction to one of the five accounting departments via the drafted
+ * assign_transaction_department RPC. Gracefully reports migrationPending when the
+ * database migration has not yet been authorized and applied, so existing live
+ * transaction creation/editing remains 100% uninterrupted.
+ */
+export async function assignTransactionDepartment(
+  transactionId: string,
+  department: AccountingDepartment,
+  reason?: string
+): Promise<DepartmentAssignmentResult> {
+  const { data, error } = await client().rpc('assign_transaction_department', {
+    p_transaction_id: transactionId,
+    p_department: department,
+    p_reason: reason?.trim() || null,
+  });
+
+  if (error) {
+    const code = (error as { code?: string }).code;
+    if (code === 'PGRST202' || /assign_transaction_department/i.test(error.message)) {
+      return { applied: false, migrationPending: true };
+    }
+    throw error;
+  }
+
+  return { applied: true, migrationPending: false, row: rowFromRpc(data) };
+}
+
 

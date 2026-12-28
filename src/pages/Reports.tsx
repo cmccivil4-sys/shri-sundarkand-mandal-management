@@ -20,6 +20,12 @@ import {
 import { deleteCancelledTransactions } from '../services/supabaseLedgerService';
 import { usePinVerification } from '../contexts/PinVerificationContext';
 import { getMonthKey, getPreviousMonthKey, getNextMonthKey } from '../utils/date';
+import {
+  ACCOUNTING_DEPARTMENTS,
+  getDepartmentDefinition,
+  getDepartmentLabel,
+  resolveTransactionDepartment,
+} from '../utils/departments';
 
 export const monthNamesMarathi = [
   'जानेवारी',
@@ -116,6 +122,7 @@ async function exportMonth(
     [
       'तारीख',
       'प्रकार',
+      'विभाग',
       'वर्ग',
       'वर्णन',
       'रक्कम',
@@ -132,6 +139,7 @@ async function exportMonth(
       txRows.push([
         tx.date,
         tx.txType === 'INCOME' ? 'जमा' : 'खर्च',
+        getDepartmentLabel(resolveTransactionDepartment(tx), 'mr'),
         tx.category,
         tx.description,
         tx.amount,
@@ -142,8 +150,25 @@ async function exportMonth(
         tx.txType === 'INCOME' ? (tx as any).receiptNumber || '' : (tx as any).voucherNumber || '',
       ])
     );
-  // Programs sheet prepared below
 
+  const deptRows: any[][] = [
+    ['विभाग', 'कोड', 'एकूण जमा', 'एकूण खर्च', 'शिल्लक', 'सक्रिय नोंदी', 'प्रलंबित खर्च', 'नामंजूर खर्च'],
+    ...ACCOUNTING_DEPARTMENTS.map((d) => {
+      const s = summary.byDepartment[d.code];
+      return [
+        d.labels.mr,
+        d.code,
+        s.totalIncome,
+        s.totalExpense,
+        s.balance,
+        s.activeCount,
+        s.pendingCount,
+        s.rejectedCount,
+      ];
+    }),
+  ];
+
+  // Programs sheet prepared below
   const programRows: any[][] = [['कार्यक्रम', 'तारीख', 'स्थिती', 'जमा', 'खर्च', 'शिल्लक']];
   snapshot.programs.forEach((p) => {
     const s = buildCloudMonthSummary(
@@ -163,6 +188,7 @@ async function exportMonth(
   await downloadXlsxWorkbook(
     [
       { name: 'Summary', rows: summaryRows },
+      { name: 'Departments', rows: deptRows },
       { name: 'Transactions', rows: txRows },
       { name: 'Programs', rows: programRows },
     ],
@@ -179,10 +205,12 @@ const Reports: React.FC = () => {
   const [exportMessage, setExportMessage] = useState('');
   const [monthKey, setMonthKey] = useState(getMonthKey(new Date()));
   const [kind, setKind] = useState<'ALL' | 'INCOME' | 'EXPENSE'>('ALL');
+  const [departmentFilter, setDepartmentFilter] = useState<string>('');
 
   // Top-level & nested sections (all collapsed by default)
   const [activeSection, setActiveSection] = useState<'summary' | 'active_list' | 'cancelled' | null>(null);
   const [showScopeBreakdown, setShowScopeBreakdown] = useState(false);
+  const [showDepartmentBreakdown, setShowDepartmentBreakdown] = useState(false);
   const [cancelledTab, setCancelledTab] = useState<CancelledTab | null>(null);
   const [cancelledScope, setCancelledScope] = useState<'ALL' | 'MONTH'>('ALL');
   const [selectedCancelledIds, setSelectedCancelledIds] = useState<string[]>([]);
@@ -236,10 +264,13 @@ const Reports: React.FC = () => {
     () =>
       summary
         ? summary.transactions.filter(
-            (tx) => !tx.cancelled && (kind === 'ALL' || tx.txType === kind)
+            (tx) =>
+              !tx.cancelled &&
+              (kind === 'ALL' || tx.txType === kind) &&
+              (!departmentFilter || resolveTransactionDepartment(tx) === departmentFilter)
           )
         : [],
-    [summary, kind]
+    [summary, kind, departmentFilter]
   );
 
   // Cancelled transactions (classified exclusively here)
@@ -640,6 +671,33 @@ const Reports: React.FC = () => {
               </div>
             </div>
           </CollapsibleSection>
+
+          <CollapsibleSection
+            id="reports-department-breakdown"
+            title="विभागवार आर्थिक सारांश (पाच विभाग)"
+            subtitle="पूजा, महाप्रसाद, कार्यक्रम व उत्सव, हरिपाठ आणि इतर विभागांची स्वतंत्र जमा, खर्च व शिल्लक."
+            isOpen={showDepartmentBreakdown}
+            onToggle={() => setShowDepartmentBreakdown((prev) => !prev)}
+          >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {ACCOUNTING_DEPARTMENTS.map((dept) => {
+                const ds = summary.byDepartment[dept.code];
+                return (
+                  <div key={dept.code} className={`rounded-xl border p-4 ${dept.cardClass}`}>
+                    <h4 className={`mb-2 font-semibold ${dept.headingClass}`}>{dept.labels.mr}</h4>
+                    <p className="text-sm">जमा: {money(ds.totalIncome, sym)}</p>
+                    <p className="text-sm">खर्च: {money(ds.totalExpense, sym)}</p>
+                    <p className={`mt-1 font-semibold ${dept.headingClass}`}>
+                      शिल्लक: {money(ds.balance, sym)}
+                    </p>
+                    <p className="mt-1 text-xs text-gray-600">
+                      नोंदी: {ds.activeCount} · प्रलंबित: {ds.pendingCount}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </CollapsibleSection>
         </div>
       </CollapsibleSection>
 
@@ -665,6 +723,21 @@ const Reports: React.FC = () => {
                 <option value="EXPENSE">खर्च</option>
               </select>
             </label>
+            <label className="text-sm">
+              विभाग
+              <select
+                value={departmentFilter}
+                onChange={(e) => setDepartmentFilter(e.target.value)}
+                className="ml-2 rounded border p-2 bg-white"
+              >
+                <option value="">सर्व विभाग</option>
+                {ACCOUNTING_DEPARTMENTS.map((d) => (
+                  <option key={d.code} value={d.code}>
+                    {d.labels.mr}
+                  </option>
+                ))}
+              </select>
+            </label>
             <span className="text-sm text-gray-500">
               सक्रिय नोंदी: {rows.length} · प्रलंबित खर्च: {summary.consolidated.pendingCount}
             </span>
@@ -675,7 +748,7 @@ const Reports: React.FC = () => {
             <table className="min-w-full text-sm">
               <thead className="bg-gray-50">
                 <tr>
-                  {['तारीख', 'प्रकार', 'वर्ग', 'वर्णन', 'रक्कम', 'पेमेंट', 'खाते', 'मंजुरी'].map(
+                  {['तारीख', 'प्रकार', 'विभाग', 'वर्ग', 'वर्णन', 'रक्कम', 'पेमेंट', 'खाते', 'मंजुरी'].map(
                     (h) => (
                       <th key={h} className="p-3 text-left">
                         {h}
@@ -687,15 +760,22 @@ const Reports: React.FC = () => {
               <tbody>
                 {rows.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="p-5 text-center text-gray-500">
+                    <td colSpan={9} className="p-5 text-center text-gray-500">
                       या महिन्यात सक्रिय नोंदी नाहीत.
                     </td>
                   </tr>
                 ) : (
-                  rows.map((tx) => (
+                  rows.map((tx) => {
+                    const deptDef = getDepartmentDefinition(resolveTransactionDepartment(tx));
+                    return (
                     <tr key={tx.id} className="border-t">
                       <td className="p-3 whitespace-nowrap">{tx.date}</td>
                       <td className="p-3 whitespace-nowrap">{tx.txType === 'INCOME' ? 'जमा' : 'खर्च'}</td>
+                      <td className="p-3 whitespace-nowrap">
+                        <span className={`inline-block rounded border px-1.5 py-0.5 text-xs font-medium ${deptDef.badgeClass}`}>
+                          {deptDef.shortLabels.mr}
+                        </span>
+                      </td>
                       <td className="p-3">{tx.category}</td>
                       <td className="p-3">{tx.description}</td>
                       <td className="p-3 text-right whitespace-nowrap">{money(tx.amount, sym)}</td>
@@ -715,7 +795,8 @@ const Reports: React.FC = () => {
                           : 'नामंजूर'}
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>

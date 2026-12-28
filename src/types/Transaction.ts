@@ -1,4 +1,7 @@
 // src/types/Transaction.ts
+import type { AccountingDepartment } from '../utils/departments';
+export type { AccountingDepartment };
+
 export type AccountingScope = 'REGULAR' | 'PROGRAM';
 export type PaymentMode = 'CASH' | 'BANK' | 'UPI';
 
@@ -10,6 +13,7 @@ export interface BaseTransaction {
   amount: number;
   paymentMode: PaymentMode;
   scope: AccountingScope;
+  department?: AccountingDepartment; // optional five-department classification (backward compatible)
   programId?: string; // required if scope === 'PROGRAM'
   notes?: string;
   createdAt: string; // timestamp

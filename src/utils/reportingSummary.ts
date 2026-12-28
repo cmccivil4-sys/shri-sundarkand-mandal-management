@@ -1,4 +1,9 @@
 import type { ExpenseTransaction, IncomeTransaction, PaymentMode, Program, Summary } from '../types/Transaction';
+import {
+  summarizeByDepartment,
+  type AccountingDepartment,
+  type DepartmentFinancialSummary,
+} from './departments';
 
 export type CloudTransaction = (IncomeTransaction | ExpenseTransaction) & {
   txType: 'INCOME' | 'EXPENSE';
@@ -23,6 +28,7 @@ export interface CloudMonthSummary {
   program: CloudScopedSummary;
   closedProgram: CloudScopedSummary;
   consolidated: CloudScopedSummary;
+  byDepartment: Record<AccountingDepartment, DepartmentFinancialSummary>;
   transactions: CloudTransaction[];
 }
 
@@ -89,6 +95,7 @@ export function buildCloudMonthSummary(
     program: summarize(activeProgram),
     closedProgram: summarize(closedProgram),
     consolidated: summarize(transactions),
+    byDepartment: summarizeByDepartment(transactions),
     transactions: [...transactions].sort(
       (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)
     ),
@@ -106,5 +113,6 @@ export function buildCloudLifetimeSummary(
     program: summarize(activeProgram),
     closedProgram: summarize(closedProgram),
     consolidated: summarize(rows),
+    byDepartment: summarizeByDepartment(rows),
   };
 }

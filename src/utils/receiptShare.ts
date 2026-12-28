@@ -1,5 +1,6 @@
 import type { LedgerRow } from '../services/supabaseLedgerService';
 import type { MandalSettings, Program } from '../types/Transaction';
+import { getDepartmentLabel, resolveTransactionDepartment } from './departments';
 
 export interface ReceiptFormatParams {
   row: LedgerRow;
@@ -151,11 +152,18 @@ export function formatReceiptMessage({ row, settings, programs, recipientName }:
     }
   }
 
+  const departmentCode = resolveTransactionDepartment({
+    department: row.department,
+    category: row.category,
+    scope: row.scope,
+  });
+
   lines.push(
     `तारीख: ${formatReceiptDate(row.date)}`,
     `रक्कम: *${formatCurrencyAmount(row.amount, currency)}*`,
     `पेमेंट मोड: ${PAYMENT_MODE_LABELS[row.payment_mode] ?? row.payment_mode}`,
     `खाते प्रकार: ${row.scope === 'PROGRAM' ? `कार्यक्रम (${programName})` : 'नियमित मंडळ'}`,
+    `विभाग: ${getDepartmentLabel(departmentCode, 'mr')}`,
     `वर्ग: ${row.category}`
   );
 

@@ -653,4 +653,34 @@ export const EXTRA_PHRASE_TRANSLATIONS: Record<string, PhraseEntry> = {
   'सेटिंग्ज सूची': { hi: 'सेटिंग्स सूची', en: 'Settings list' },
   'सेटिंग्जवर परत जा': { hi: 'सेटिंग्स पर वापस जाएं', en: 'Back to Settings' },
   'डॅशबोर्डवर परत जा': { hi: 'डैशबोर्ड पर वापस जाएं', en: 'Back to Dashboard' },
+  'पूजेचे पैसे विभाग': { hi: 'पूजा राशि विभाग', en: 'Puja Fund Department' },
+  'महाप्रसाद विभाग': { hi: 'महाप्रसाद विभाग', en: 'Mahaprasad Department' },
+  'कार्यक्रम व उत्सव विभाग': {
+    hi: 'कार्यक्रम एवं उत्सव विभाग',
+    en: 'Programs & Festivals Department',
+  },
+  'हरिपाठ विभाग': { hi: 'हरिपाठ विभाग', en: 'Haripath Department' },
+  'इतर विभाग': { hi: 'अन्य विभाग', en: 'Other Department' },
+  'विभाग': { hi: 'विभाग', en: 'Department' },
+  'सर्व विभाग': { hi: 'सभी विभाग', en: 'All Departments' },
+  'विभागवार आर्थिक सारांश (पाच विभाग)': {
+    hi: 'विभागवार वित्तीय सारांश (पाँच विभाग)',
+    en: 'Department-wise Financial Summary (5 Departments)',
+  },
+  'पूजा, महाप्रसाद, कार्यक्रम व उत्सव, हरिपाठ आणि इतर विभागांची स्वतंत्र जमा, खर्च व शिल्लक.': {
+    hi: 'पूजा, महाप्रसाद, कार्यक्रम एवं उत्सव, हरिपाठ और अन्य विभागों की अलग आय, व्यय और शेष राशि।',
+    en: 'Separate income, expense, and balance across Puja, Mahaprasad, Programs & Festivals, Haripath, and Other departments.',
+  },
+  'विभाग बदलाचे कारण (ऐच्छिक)': {
+    hi: 'विभाग बदलने का कारण (वैकल्पिक)',
+    en: 'Reason for department change (optional)',
+  },
+  'हरिपाठ साहित्य': { hi: 'हरिपाठ सामग्री', en: 'Haripath Materials' },
+  'हरिपाठ देणगी': { hi: 'हरिपाठ दान', en: 'Haripath Donation' },
+  'पूजा देणगी': { hi: 'पूजा दान', en: 'Puja Donation' },
+  'महाप्रसाद देणगी': { hi: 'महाप्रसाद दान', en: 'Mahaprasad Donation' },
+  'नोंद जतन झाली. कायमस्वरूपी विभाग असाइनमेंटसाठी five-department SQL migration मंजुरीनंतर लागू करा.': {
+    hi: 'प्रविष्टि सहेजी गई। स्थायी विभाग असाइनमेंट के लिए five-department SQL migration अनुमोदन के बाद लागू करें।',
+    en: 'Entry saved. Apply the five-department SQL migration after approval to persist explicit department assignment in the database.',
+  },
 };
