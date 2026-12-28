@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 
 export type AppLanguage = 'mr' | 'hi' | 'en';
@@ -1661,6 +1661,8 @@ function translateText(value: string, language: AppLanguage): string {
 
 export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children}) => {
   const [language,setLanguageState] = useState<AppLanguage>(() => readPreAuthLanguage() ?? 'mr');
+  const textTranslationCache = useRef(new WeakMap<Text, { source: string; translated: string }>());
+  const attributeTranslationCache = useRef(new WeakMap<HTMLElement, Map<string, { source: string; translated: string }>>());
 
   useEffect(() => {
     if (!supabase) {
@@ -1732,8 +1734,12 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
       nodes.forEach(node => {
         const parent = node.parentElement;
         if (!parent || parent.closest('script,style,textarea,input,[contenteditable="true"],[data-no-translate]')) return;
-        const next = translateText(node.nodeValue || '', language);
-        if (next !== node.nodeValue) node.nodeValue = next;
+        const current = node.nodeValue || '';
+        const cached = textTranslationCache.current.get(node);
+        const source = cached && current === cached.translated ? cached.source : current;
+        const translated = translateText(source, language);
+        textTranslationCache.current.set(node, { source, translated });
+        if (translated !== current) node.nodeValue = translated;
       });
       if (root instanceof Element) {
         const attributeTargets: HTMLElement[] = [
@@ -1742,11 +1748,19 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
         ];
         attributeTargets.forEach(el => {
           if (el.closest('[data-no-translate]')) return;
+          let cache = attributeTranslationCache.current.get(el);
+          if (!cache) {
+            cache = new Map();
+            attributeTranslationCache.current.set(el, cache);
+          }
           (['placeholder','aria-label','title'] as const).forEach(attr => {
             const current = el.getAttribute(attr);
             if (current) {
-              const next = translateText(current, language);
-              if (next !== current) el.setAttribute(attr,next);
+              const cached = cache.get(attr);
+              const source = cached && current === cached.translated ? cached.source : current;
+              const translated = translateText(source, language);
+              cache.set(attr, { source, translated });
+              if (translated !== current) el.setAttribute(attr, translated);
             }
           });
         });
