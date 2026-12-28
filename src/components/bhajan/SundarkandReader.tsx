@@ -141,7 +141,7 @@ export const SundarkandReader: React.FC<Props> = ({ canManageSource }) => {
         : <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{filtered.map((section) => <article key={section.id} className="rounded-xl border border-gold-light bg-white p-4 space-y-3">
           <div className="flex items-start justify-between gap-2"><div><h4 className="font-bold text-maroon">{section.title}</h4><p className="text-xs text-stone-500">{section.language} · {section.source_name || 'मंडळ संहिता'}</p></div>
             <span className={section.is_approved ? 'rounded bg-emerald-50 px-2 py-1 text-xs text-emerald-800' : 'rounded bg-amber-50 px-2 py-1 text-xs text-amber-800'}>{section.is_approved ? 'मंजूर' : 'मसुदा'}</span></div>
-          <p className="whitespace-pre-line text-sm leading-7 text-[#3B2111] line-clamp-4">{section.content}</p>
+          <p className="whitespace-pre-line text-sm leading-7 text-[#3B2111] line-clamp-4"><span data-no-translate>{section.content}</span></p>
           <div className="flex flex-wrap gap-2"><button type="button" onClick={() => setActive(section)} className="rounded-lg bg-maroon px-3 py-2 text-xs font-semibold text-white">वाचा</button>
             <button type="button" onClick={() => void toggleBookmark(section)} className="rounded-lg border px-3 py-2 text-xs">{bookmarks.includes(section.id) ? 'बुकमार्क काढा' : 'बुकमार्क'}</button>
             {canManageSource && <button type="button" onClick={() => void deleteSection(section)} className="rounded-lg border border-red-200 px-3 py-2 text-xs text-red-700">हटवा</button>}</div>
@@ -151,7 +151,7 @@ export const SundarkandReader: React.FC<Props> = ({ canManageSource }) => {
           <div className="flex items-start justify-between gap-3"><div><h3 className="text-xl font-bold text-maroon">{active.title}</h3>
             <p className="text-xs text-stone-500">{active.language} · {active.source_name || 'मंडळ संहिता'}{active.source_reference ? ' · ' + active.source_reference : ''}</p></div>
             <button type="button" onClick={() => setActive(null)} aria-label="बंद करा" className="rounded-lg border px-3 py-1">✕</button></div>
-          <div className="mt-4 whitespace-pre-wrap text-base leading-8 text-[#3B2111]">{active.content}</div>
+          <div className="mt-4 whitespace-pre-wrap text-base leading-8 text-[#3B2111]" data-no-translate>{active.content}</div>
           <div className="mt-4"><button type="button" onClick={() => void toggleBookmark(active)} className="rounded-lg border px-3 py-2 text-sm">{bookmarks.includes(active.id) ? 'बुकमार्क काढा' : 'बुकमार्क करा'}</button></div>
         </div>
       </div>}
