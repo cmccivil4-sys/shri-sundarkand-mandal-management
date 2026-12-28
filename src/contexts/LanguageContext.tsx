@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 
 export type AppLanguage = 'mr' | 'hi' | 'en';
@@ -1751,7 +1751,7 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
     return () => { active = false; subscription.unsubscribe(); };
   }, [updateUserLanguage]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.lang = language === 'mr' ? 'mr' : language === 'hi' ? 'hi' : 'en';
     const apply = (root: Node) => {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
