@@ -361,7 +361,7 @@ const PathBookingPanel: React.FC = () => {
         </div>
       </div>
 
-      {!manager && selectedSlot      {!manager && selectedSlot && (
+      {!manager && selectedSlot && (
         <form onSubmit={submitBooking} className="space-y-3 rounded-xl border border-amber-200 bg-[#fffaf0] p-3">
           <h4 className="font-semibold text-gray-800">{selectedSlot.bookingType === 'TEMPLE' ? 'शनिवार मंदिर बुकिंग' : selectedSlot.bookingType === 'HOME' ? 'घर येथे पाठ बुकिंग' : 'इतर ठिकाणी पाठ बुकिंग'}: {dateLabel(selectedSlot.serviceDate)} · {timeLabel(selectedSlot.startTime)}</h4>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
