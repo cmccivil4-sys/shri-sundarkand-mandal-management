@@ -4,12 +4,14 @@ import { Modal } from '../components/common/Modal';
 import { SundarkandReader } from '../components/bhajan/SundarkandReader';
 import { bhajanCollectionService } from '../services/bhajanCollectionService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
+import { useLanguage } from '../contexts/LanguageContext';
 import { filterBhajanDocuments, formatBhajanFileSize, validateBhajanFile, type BhajanDocument, type BhajanCategory, type BhajanLanguage } from '../utils/bhajan';
 
 const LANGUAGES: BhajanLanguage[] = ['मराठी', 'हिंदी', 'संस्कृत', 'इतर'];
 const CATEGORIES: BhajanCategory[] = ['भजन', 'आरती', 'स्तोत्र', 'चालिसा', 'कविता / अभंग', 'सुंदरकांड संदर्भ'];
 
 const BhajanCollection: React.FC = () => {
+  const { t } = useLanguage();
   const [canManage, setCanManage] = useState(false);
   const [documents, setDocuments] = useState<BhajanDocument[]>([]);
   const [loading, setLoading] = useState(true);
@@ -78,7 +80,7 @@ const BhajanCollection: React.FC = () => {
   };
 
   const remove = async (doc: BhajanDocument) => {
-    if (!canManage || !window.confirm('हा दस्तऐवज कायमचा हटवायचा आहे का?')) return;
+    if (!canManage || !window.confirm(t('हा दस्तऐवज कायमचा हटवायचा आहे का?'))) return;
     try {
       await bhajanCollectionService.deleteDocument(doc.id);
       setNotice({ type: 'ok', text: 'दस्तऐवज हटवला.' });
