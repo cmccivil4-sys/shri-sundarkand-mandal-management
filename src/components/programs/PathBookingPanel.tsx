@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { pathBookingService } from '../../services/pathBookingService';
+import { PathBookingSlotManager } from './PathBookingSlotManager';
 import { listCloudPrograms } from '../../services/cloudProgramService';
 import type { Program } from '../../types/Transaction';
 import {
@@ -471,6 +472,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
       </div>
 
       {noticesBlock}
+      {canManage && <PathBookingSlotManager />}
 
       {(() => {
         const renderBookedDateTabs = (list: PathBookingRequest[], type: PathBookingType) => {
