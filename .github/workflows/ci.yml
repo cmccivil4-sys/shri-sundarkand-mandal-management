@@ -48,6 +48,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-bun-
 
+      # bun.lock is kept in sync by the dedicated Sync Bun Lockfile workflow.
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
