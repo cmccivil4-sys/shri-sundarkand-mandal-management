@@ -770,6 +770,8 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "Cloud Backup इतिहास": "Cloud Backup इतिहास",
 
   },
+    "नवीन जमा नोंद —": "नई आय प्रविष्टि —",
+    "नवीन खर्च नोंद —": "नई व्यय प्रविष्टि —",
   en: {
     "नोंदणीची विनंती स्वीकारली. ईमेलवर आलेला 6 अंकी OTP टाकून खाते पडताळा.":"Registration request accepted. Verify your account using the 6-digit OTP sent to your email.",
     "ईमेलवर पासवर्ड रीसेट OTP कोड पाठवला आहे. ईमेल तपासा आणि खाली OTP प्रविष्ट करा.":"A password reset OTP has been sent to your email. Check your email and enter the OTP below.",
@@ -1485,6 +1487,8 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "ट्रॅक हटवा": "Remove Track",
     "संपूर्ण दस्तऐवज डाउनलोड करा": "Download Entire Document",
     "Cloud Backup इतिहास": "Cloud Backup History",
+    "नवीन जमा नोंद —": "New Income Entry —",
+    "नवीन खर्च नोंद —": "New Expense Entry —",
 
   }
 };
