@@ -608,7 +608,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         <label className="block text-sm">पत्ता (ऐच्छिक)<textarea value={address} onChange={e=>setAddress(e.target.value)} className="mt-1 w-full rounded-lg border p-3" rows={2}/></label>
         {notice && <p role="alert" className="text-sm text-rose-700 break-words">{notice.text}</p>}
         <button disabled={busy} className="w-full rounded-lg bg-amber-700 text-white py-3 font-semibold disabled:opacity-50">{busy ? 'नोंदणी सुरू आहे…' : 'मंडळ नोंदणी करा'}</button>
-        <button type="button" onClick={()=>supabase.auth.signOut()} className="w-full text-sm text-gray-600">Sign out</button>
+        <button type="button" onClick={()=>{ if (supabase) void supabase.auth.signOut(); }} className="w-full text-sm text-gray-600">Sign out</button>
       </form>
     </div>
   );

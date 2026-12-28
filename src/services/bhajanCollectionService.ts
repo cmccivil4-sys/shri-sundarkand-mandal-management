@@ -73,6 +73,13 @@ export const bhajanCollectionService = {
     });
     return toDocument(result.item);
   },
+  async getViewUrl(id: string): Promise<{ url: string; mimeType: string; fileName: string }> {
+    const result = await invoke<{ view_url: string; mime_type: string; file_name: string }>({
+      action: 'view', itemId: id,
+    });
+    if (!result.view_url) throw new Error('वाचन लिंक मिळाली नाही.');
+    return { url: result.view_url, mimeType: result.mime_type, fileName: result.file_name };
+  },
   async getDownloadUrl(id: string): Promise<string> {
     const result = await invoke<{ download_url: string }>({ action: 'download', itemId: id });
     if (!result.download_url) throw new Error('डाउनलोड लिंक मिळाली नाही.');
