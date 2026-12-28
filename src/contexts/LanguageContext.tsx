@@ -1679,10 +1679,10 @@ function translateText(value: string, language: AppLanguage): string {
 
 export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children}) => {
   const [language,setLanguageState] = useState<AppLanguage>(() => hasPendingPreAuthLanguage() ? readPreAuthLanguage() ?? 'mr' : 'mr');
-  const applyLanguageState = (next: AppLanguage) => {
+  const applyLanguageState = useCallback((next: AppLanguage) => {
     if (typeof document !== 'undefined') document.documentElement.lang = next;
     setLanguageState(next);
-  };
+  }, []);
   const textTranslationCache = useRef(new WeakMap<Text, { source: string; translated: string }>());
   const attributeTranslationCache = useRef(new WeakMap<HTMLElement, Map<string, { source: string; translated: string }>>());
   const languageWriteQueue = useRef<Promise<void>>(Promise.resolve());
@@ -1749,7 +1749,7 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
       }
     });
     return () => { active = false; subscription.unsubscribe(); };
-  }, [updateUserLanguage]);
+  }, [applyLanguageState, updateUserLanguage]);
 
   useLayoutEffect(() => {
     document.documentElement.lang = language === 'mr' ? 'mr' : language === 'hi' ? 'hi' : 'en';
@@ -1827,7 +1827,7 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
       }
       throw error;
     }
-  },[language, updateUserLanguage]);
+  },[language, applyLanguageState, updateUserLanguage]);
 
   const value = useMemo(()=>({language,setLanguage,t:(text:string)=>translateText(text,language)}),[language,setLanguage]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
