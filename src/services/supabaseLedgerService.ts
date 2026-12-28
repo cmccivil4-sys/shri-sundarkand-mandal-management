@@ -51,8 +51,10 @@ export async function getActiveMandalContext(): Promise<{ mandalId: string; role
       }
       throw new Error('Please sign in.');
     }
-    const { data, error } = await db.from('mandal_members').select('mandal_id, role')
-      .eq('user_id', userData.user.id).eq('is_active', true).single();
+    // Resolve both active members and approved User-designation accounts.
+    // User accounts intentionally have no mandal_members row; the SECURITY DEFINER
+    // RPC returns only this signed-in user's approved Mandal context.
+    const { data: contextRows, error } = await db.rpc('get_current_mandal_access_context');
     if (error) {
       if (isLikelyNetworkError(error)) {
         const cached = readOfflineCache<CachedMandalContext>('mandal_context', { userId: userData.user.id });
@@ -60,15 +62,12 @@ export async function getActiveMandalContext(): Promise<{ mandalId: string; role
       }
       throw error;
     }
-    const role =
-      data.role === 'admin'
-        ? 'admin'
-        : data.role === 'sub_admin'
-        ? 'sub_admin'
-        : data.role === 'member'
-        ? 'member'
-        : 'user';
-    const ctx: CachedMandalContext = { mandalId: data.mandal_id, role, userId: userData.user.id };
+    const context = Array.isArray(contextRows) ? contextRows[0] : contextRows;
+    if (!context?.mandal_id || !['admin', 'sub_admin', 'member', 'user'].includes(context.role)) {
+      throw new Error('Approved Mandal access is required for this account.');
+    }
+    const role = context.role as 'admin' | 'sub_admin' | 'member' | 'user';
+    const ctx: CachedMandalContext = { mandalId: context.mandal_id, role, userId: userData.user.id };
     writeOfflineCache('mandal_context', ctx, { userId: userData.user.id, mandalId: data.mandal_id });
     return { mandalId: ctx.mandalId, role: ctx.role };
   } catch (err) {
