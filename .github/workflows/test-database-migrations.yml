@@ -20,6 +20,9 @@ permissions:
 
 jobs:
   migrations:
+    # The five-department feature is under review only. Do not execute any SQL migrations
+    # in CI for this branch until the user explicitly authorizes a disposable-DB migration test.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'feat/five-department-finance'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
