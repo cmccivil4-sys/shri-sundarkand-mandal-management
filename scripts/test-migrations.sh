@@ -123,6 +123,7 @@ CREATE TABLE IF NOT EXISTS public.birthday_notification_logs (
   mandal_id uuid NOT NULL REFERENCES public.mandals(id)
 );
 SQL
+  run_migration "$db" "20261224090000_v2_manager_authorization_helper.sql"
   run_migration "$db" "20261224055051_v2_bhajan_upload_session_hardening.sql"
   run_migration "$db" "20261224055535_v2_birthday_sms_delivery_webhooks.sql"
   run_migration "$db" "20261224170000_v2_birthday_worker_service_grants.sql"
