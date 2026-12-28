@@ -841,6 +841,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "हा कार्यक्रम बंद करायचा आहे का?": "क्या इस कार्यक्रम को बंद करना है?",
     "मध्ये एकूण": "में कुल",
     "व्यवहार नोंदवलेले आहेत.": "लेन-देन दर्ज हैं।",
+    "शोध...": "खोजें...",
 
   },
   en: {
@@ -1583,6 +1584,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "हा कार्यक्रम बंद करायचा आहे का?": "Close this program?",
     "मध्ये एकूण": "has a total of",
     "व्यवहार नोंदवलेले आहेत.": "transactions recorded.",
+    "शोध...": "Search...",
 
   }
 };
