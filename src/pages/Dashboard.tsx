@@ -66,7 +66,7 @@ const StatCard: React.FC<{
   symbol: string;
   kind: 'income' | 'expense' | 'balance';
 }> = ({ label, value, symbol, kind }) => (
-  <div className="rounded-xl border border-gold-light/70 bg-white p-4 shadow-sm sm:p-5">
+  <div className="mandal-motion-card rounded-xl border border-gold-light/70 bg-white p-4 shadow-sm sm:p-5">
     <div className="flex items-center justify-between gap-2 text-sm font-medium text-gray-600">
       <span>{label}</span>
       {kind === 'income' ? (
@@ -245,7 +245,7 @@ const Dashboard: React.FC = () => {
 
   if (loading) {
     return (
-      <div role="status" aria-live="polite" className="p-6 text-sm text-gray-500">
+      <div role="status" aria-live="polite" className="mandal-loading-pulse p-6 text-sm text-gray-500">
         डॅशबोर्ड लोड होत आहे…
       </div>
     );
@@ -676,7 +676,7 @@ const Dashboard: React.FC = () => {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className="flex flex-col items-center justify-center gap-2 rounded-xl border border-gold-light/80 bg-[#FFFCF5] px-3 py-4 text-center text-sm font-semibold text-maroon transition hover:border-maroon/40 hover:bg-cream"
+                  className="mandal-motion-card mandal-enter flex flex-col items-center justify-center gap-2 rounded-xl border border-gold-light/80 bg-[#FFFCF5] px-3 py-4 text-center text-sm font-semibold text-maroon transition hover:border-maroon/40 hover:bg-cream"
                 >
                   <Icon className="h-5 w-5 shrink-0 text-forest" aria-hidden="true" />
                   <span>{item.label}</span>
@@ -690,7 +690,7 @@ const Dashboard: React.FC = () => {
       {/* 4. स्वतंत्र आर्थिक सारांश */}
       <section
         id="dashboard-finance"
-        className="space-y-4 rounded-2xl border border-gold-light bg-white p-4 shadow-sm sm:p-5"
+        className="mandal-motion-card space-y-4 rounded-2xl border border-gold-light bg-white p-4 shadow-sm sm:p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 text-base font-bold text-maroon sm:text-lg">
@@ -718,7 +718,7 @@ const Dashboard: React.FC = () => {
                 ]
               : []),
           ] as const).map((summary) => (
-            <div key={summary.key} className="space-y-3 rounded-2xl border border-gold-light/80 bg-[#FFFCF5] p-3.5 sm:p-4">
+            <div key={summary.key} className="mandal-motion-card space-y-3 rounded-2xl border border-gold-light/80 bg-[#FFFCF5] p-3.5 sm:p-4">
               <h4 className="font-bold text-maroon">{summary.title}</h4>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <StatCard label="एकूण जमा" value={summary.totals.income} symbol={overview.currencySymbol} kind="income" />
