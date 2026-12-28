@@ -1,0 +1,64 @@
+name: Bhajan Library Security CI
+
+on:
+  push:
+    branches:
+      - fix/bhajan-reader-download-restriction
+  pull_request:
+    branches:
+      - test/security-rpc-role-authorization
+    paths:
+      - "src/pages/BhajanCollection.tsx"
+      - "supabase/functions/bhajan-library/**"
+      - ".github/workflows/bhajan-library-security.yml"
+      - "pnpm-lock.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bhajan-security-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Frontend build and Edge Function typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Strict TypeScript check
+        run: pnpm exec tsc --noEmit --strict
+
+      - name: Unit tests
+        run: pnpm run test:programs
+
+      - name: Production frontend build
+        run: pnpm run build
+
+      - name: Test Bhajan download authorization policy
+        run: deno test --allow-read supabase/functions/bhajan-library/authorization_test.ts
+
+      - name: Typecheck Bhajan Library Edge Function
+        run: deno check supabase/functions/bhajan-library/index.ts
