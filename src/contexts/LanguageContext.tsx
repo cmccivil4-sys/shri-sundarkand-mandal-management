@@ -1637,7 +1637,7 @@ function translateText(value: string, language: AppLanguage): string {
 }
 
 export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children}) => {
-  const [language,setLanguageState] = useState<AppLanguage>('mr');
+  const [language,setLanguageState] = useState<AppLanguage>(() => readPreAuthLanguage() ?? 'mr');
 
   useEffect(() => {
     if (!supabase) {
