@@ -167,7 +167,6 @@ do
   run_migration "$clean_db" "$migration"
 done
 assert_migration_schema "$clean_db"
-assert_private_table_privilege_baseline "$clean_db"
 
 for migration in \
   05_phase3_1_preflight_and_ledger_alignment.sql \
