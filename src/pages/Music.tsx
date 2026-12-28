@@ -154,7 +154,7 @@ const Music: React.FC = () => {
                   <div className="flex flex-wrap items-center justify-between gap-2 p-4">
                     <div className="min-w-0">
                       <h3 className="font-bold text-maroon break-words"><span data-no-translate>{activeTrack.title}</span></h3>
-                      <p className="text-xs text-[#6B4E3B]">{MUSIC_CATEGORY_LABELS[activeTrack.category]}</p>
+                      <p className="text-xs text-[#6B4E3B]">{t(MUSIC_CATEGORY_LABELS[activeTrack.category])}</p>
                     </div>
                     {watchUrl && <a href={watchUrl} target="_blank" rel="noopener noreferrer"
                       className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-gold-light bg-cream px-3 py-1.5 text-xs font-medium text-maroon hover:bg-cream-deep transition">
@@ -175,7 +175,7 @@ const Music: React.FC = () => {
                     </span>
                     <div className="min-w-0">
                       <p className="font-semibold text-gray-900 truncate"><span data-no-translate>{track.title}</span></p>
-                      <p className="text-xs text-stone-600 truncate">{MUSIC_CATEGORY_LABELS[track.category]}</p>
+                      <p className="text-xs text-stone-600 truncate">{t(MUSIC_CATEGORY_LABELS[track.category])}</p>
                     </div>
                   </button>
                   {canManage && <button type="button" disabled={saving} onClick={() => void removeTrack(track)}
