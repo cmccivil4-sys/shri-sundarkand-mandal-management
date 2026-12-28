@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { getActiveMandalContext } from '../../services/supabaseLedgerService';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 type ReaderSection = {
   id: string; section_key: string; title: string; language: string; content: string;
@@ -10,6 +11,7 @@ type ReaderSection = {
 type Props = { canManageSource: boolean };
 
 export const SundarkandReader: React.FC<Props> = ({ canManageSource }) => {
+  const { t } = useLanguage();
   const [sections, setSections] = useState<ReaderSection[]>([]);
   const [bookmarks, setBookmarks] = useState<string[]>([]);
   const [query, setQuery] = useState('');
