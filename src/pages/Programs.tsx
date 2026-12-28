@@ -248,7 +248,7 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
 };
 
 const Programs: React.FC = () => {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   void language;
   const [programs, setPrograms] = useState<Program[]>([]);
   const [transactions, setTransactions] = useState<LedgerRow[]>([]);
@@ -1346,7 +1346,7 @@ const Programs: React.FC = () => {
         {pendingDeleteProgram && (
           <div className="space-y-4">
             <p className="text-sm text-stone-800">
-              &ldquo;<strong>{pendingDeleteProgram.name}</strong>&rdquo; हा कार्यक्रम कायमचा हटवायचा आहे का? ही कृती परत करता येणार नाही.
+              &ldquo;<strong data-no-translate>{pendingDeleteProgram.name}</strong>&rdquo; {t('हा कार्यक्रम कायमचा हटवायचा आहे का?')} {t('ही कृती परत करता येणार नाही.')}
             </p>
             <div className="flex justify-end gap-2">
               <button
