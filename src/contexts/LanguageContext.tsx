@@ -1493,7 +1493,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "नवीन जमा नोंद —": "New Income Entry —",
     "नवीन खर्च नोंद —": "New Expense Entry —",
     "विनंतीकर्ता:": "Requester:",
-    "फक्त मंजूर व रद्द न केलेले व्यवहार वरील आर्थिक एकूण रकमेत धरले जातात. बंद झालेल्या कार्यक्रमांचा संपूर्ण इतिहास कायम सुरक्षित ठेवला जातो.": "Only approved and non-cancelled transactions are included in the totals above. The complete history of closed programs remains محفوظ.",
+    "फक्त मंजूर व रद्द न केलेले व्यवहार वरील आर्थिक एकूण रकमेत धरले जातात. बंद झालेल्या कार्यक्रमांचा संपूर्ण इतिहास कायम सुरक्षित ठेवला जातो.": "Only approved and non-cancelled transactions are included in the totals above. The complete history of closed programs remains secure.",
     "विभागात गेल्यानंतर त्याची तारीख बदलता येणार नाही आणि तो पुन्हा आगामी किंवा सुरू करता येणार नाही. त्याचे सर्व जुने व्यवहार आणि पावत्या इतिहासात सुरक्षित राहतील.": "After moving to this section, its date cannot be changed and it cannot be moved back to upcoming or ongoing. All previous transactions and receipts remain safely in its history.",
 
   }
