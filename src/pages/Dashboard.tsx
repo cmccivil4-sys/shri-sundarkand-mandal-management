@@ -93,10 +93,10 @@ const UserDashboardView: React.FC<{data:UserDashboardOverview;onRefresh:()=>void
             <article key={event.id} className="overflow-hidden rounded-xl border bg-white">
               {event.imageUrl && <img src={event.imageUrl} alt="" className="h-40 w-full object-cover"/>}
               <div className="space-y-2 p-4">
-                <h4 className="font-semibold text-gray-900">{event.name}</h4>
+                <h4 className="font-semibold text-gray-900"><span data-no-translate>{event.name}</span></h4>
                 <p className="text-sm text-gray-500">{new Date(event.date).toLocaleDateString(appLocale(),{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'})}</p>
-                {event.description && <p className="text-sm text-gray-700">{event.description}</p>}
-                {event.abstract && <p className="text-sm text-gray-700">{event.abstract}</p>}
+                {event.description && <p className="text-sm text-gray-700"><span data-no-translate>{event.description}</span></p>}
+                {event.abstract && <p className="text-sm text-gray-700"><span data-no-translate>{event.abstract}</span></p>}
               </div>
             </article>
           ))}
