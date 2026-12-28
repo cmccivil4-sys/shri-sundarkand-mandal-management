@@ -89,11 +89,14 @@ const PathBookingPanel: React.FC = () => {
 
   useEffect(() => { void load(); }, [load]);
 
-  const groupedSlots = useMemo(() => {
-    const groups = new Map<string, V2BookingCalendarSlot[]>();
-    slots.forEach((slot) => groups.set(slot.serviceDate, [...(groups.get(slot.serviceDate) ?? []), slot]));
-    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [slots]);
+  const calendarDays = useMemo(() => {
+    const dates = new Set([...slots.map((slot) => slot.serviceDate), ...programEvents.map((event) => event.date)]);
+    return [...dates].sort((a, b) => a.localeCompare(b)).map((date) => [
+      date,
+      slots.filter((slot) => slot.serviceDate === date),
+      programEvents.filter((event) => event.date === date),
+    ] as const);
+  }, [slots, programEvents]);
 
   const manager = role !== null && isManager(role);
 
@@ -209,8 +212,8 @@ const PathBookingPanel: React.FC = () => {
         <div className="flex flex-wrap gap-3 text-xs">
           <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-red-500" /> बुक झालेली वेळ</span>
         </div>
-        {groupedSlots.length === 0 && !loading && <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-600">पुढील ९० दिवसांसाठी वेळा उपलब्ध नाहीत.</p>}
-        {groupedSlots.map(([date, daySlots]) => (
+        {calendarDays.length === 0 && !loading && <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-600">पुढील ९० दिवसांसाठी बुकिंग वेळा किंवा मंडळाचे कार्यक्रम उपलब्ध नाहीत.</p>}
+        {calendarDays.map(([date, daySlots, dayEvents]) => (
           <div key={date} className="rounded-xl border border-gray-200 p-3">
             <h4 className="mb-2 font-semibold text-gray-800">{dateLabel(date)}</h4>
             <div className="flex flex-wrap gap-2">
@@ -231,26 +234,24 @@ const PathBookingPanel: React.FC = () => {
                 );
               })}
             </div>
+            {dayEvents.length > 0 && (
+              <div className="mt-3 space-y-2 border-t border-amber-100 pt-3">
+                {dayEvents.map((event) => (
+                  <article key={event.id} className="rounded-lg border border-amber-200 bg-[#fffaf0] p-3">
+                    <p className="font-semibold text-amber-950">{event.name}</p>
+                    <p className="text-sm text-stone-600">{event.status === 'ONGOING' ? 'सुरू' : 'नियोजित'} · मंडळाचा कार्यक्रम</p>
+                    {event.abstract && <p className="mt-1 text-sm text-stone-700">{event.abstract}</p>}
+                    {!event.abstract && event.description && <p className="mt-1 text-sm text-stone-700">{event.description}</p>}
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
         ))}
       </div>
 
-      {programEvents.length > 0 && (
-        <section className="space-y-2 rounded-xl border border-amber-200 bg-[#fffaf0] p-3">
-          <h4 className="font-semibold text-gray-800">मंडळाचे आगामी कार्यक्रम</h4>
-          {programEvents.map((event) => (
-            <article key={event.id} className="rounded-lg border border-amber-100 bg-white p-3">
-              <p className="font-medium text-gray-900">{event.name}</p>
-              <p className="text-sm text-gray-600">{dateLabel(event.date)} · {event.status === 'ONGOING' ? 'सुरू' : 'नियोजित'}</p>
-              {event.abstract && <p className="mt-1 text-sm text-gray-700">{event.abstract}</p>}
-              {!event.abstract && event.description && <p className="mt-1 text-sm text-gray-700">{event.description}</p>}
-            </article>
-          ))}
-        </section>
-      )}
-
       {!manager && selectedSlot && (
-        <form onSubmit={submitBooking} className="space-y-3 rounded-xl border border-green-200 bg-green-50 p-3">
+        <form onSubmit={submitBooking} className="space-y-3 rounded-xl border border-amber-200 bg-[#fffaf0] p-3">
           <h4 className="font-semibold text-gray-800">{selectedSlot.bookingType === 'TEMPLE' ? 'शनिवार मंदिर बुकिंग' : selectedSlot.bookingType === 'HOME' ? 'घर येथे पाठ बुकिंग' : 'इतर ठिकाणी पाठ बुकिंग'}: {dateLabel(selectedSlot.serviceDate)} · {timeLabel(selectedSlot.startTime)}</h4>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="text-sm text-gray-700">कुटुंबाचे नाव
