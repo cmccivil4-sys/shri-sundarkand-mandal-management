@@ -36,7 +36,7 @@
 - Edge Function: `bhajan-library` (JWT verification enabled).
 - Admin/Co-Admin create a short-lived upload session. Upload the binary using TUS against the returned resumable endpoint with the returned upload token/signature and 6 MiB chunks.
 - Finalization verifies session ownership, expiry, actual object size and MIME type before inserting metadata.
-- Readers receive only published/approved metadata. Downloads, where permitted, use private signed URLs valid for five minutes; never create public URLs.
+- Members and approved Users receive published/approved metadata only and cannot use the download action. Admin/Co-Admin can obtain short-lived private signed URLs for administrative review. Do not show download controls to ordinary users; never create public URLs.
 - Expired unconsumed upload sessions are cleaned by the server-side maintenance function. Never query `storage.objects` directly from the frontend.
 
 ## Sundarkand Reader
