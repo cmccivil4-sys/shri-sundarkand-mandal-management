@@ -87,7 +87,15 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "भजन":"भजन",
     "सुंदरकांड":"सुंदरकांड",
     "कीर्तन":"कीर्तन",
-    "ही विनंती आपण केली आहे. दुसऱ्या सक्रिय Admin ची मंजुरी आवश्यक आहे.":"ही विनंती आपणच केली आहे. यासाठी दुसऱ्या सक्रिय Admin ची मंजुरी आवश्यक आहे.",
+    "ही विनंती आपण केली आहे. दुसऱ्या सक्रिय Admin ची मंजुरी आवश्यक आहे.":"ही विनंती आपणच केली आहे. यासाठी दुसऱ्या सक्रिय Admin ची मंजुरी आवश्यक आहे.",    "Sign in": "लॉग इन",
+    "Confirm Password": "पासवर्डची पुष्टी करा",
+    "Mandal setup completed.": "मंडळाची मांडणी पूर्ण झाली.",
+    "Sign up": "नोंदणी करा",
+    "Reset email": "रीसेट ईमेल",
+    "Email verification": "ईमेल पडताळणी",
+    "Forgot Password": "पासवर्ड विसरलात?",
+    "Password reset": "पासवर्ड रीसेट",
+
   },
   hi: {
     "नोंदणीची विनंती स्वीकारली. ईमेलवर आलेला 6 अंकी OTP टाकून खाते पडताळा.":"पंजीकरण अनुरोध स्वीकार किया गया। ईमेल पर प्राप्त 6 अंकों का OTP दर्ज करके खाते का सत्यापन करें।",
@@ -1577,7 +1585,7 @@ function translateText(value: string, language: AppLanguage): string {
   let sourceKey = trimmed;
   const originalKey = reverseDictionaries.hi[trimmed] || reverseDictionaries.en[trimmed];
   if (originalKey) sourceKey = originalKey;
-  if (language === 'mr' && originalKey) return value.replace(trimmed, originalKey);
+  if (language === 'mr' && originalKey) return value.replace(trimmed, dictionaries.mr[originalKey] || originalKey);
   const translated = dictionaries[language][sourceKey];
   if (translated) return value.replace(trimmed, translated);
   if (language === 'mr') return value;
