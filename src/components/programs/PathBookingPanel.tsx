@@ -4,6 +4,8 @@ import {
   v2PathBookingService,
   type V2BookingCalendarSlot,
   type V2PathBookingRequest,
+  type V2MandalCalendarEvent,
+  type V2BookingType,
 } from '../../services/v2PathBookingService';
 
 type Role = 'admin' | 'sub_admin' | 'member' | 'user';
@@ -48,12 +50,14 @@ const PathBookingPanel: React.FC = () => {
   const [role, setRole] = useState<Role | null>(null);
   const [slots, setSlots] = useState<V2BookingCalendarSlot[]>([]);
   const [requests, setRequests] = useState<V2PathBookingRequest[]>([]);
+  const [programEvents, setProgramEvents] = useState<V2MandalCalendarEvent[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<V2BookingCalendarSlot | null>(null);
   const [familyName, setFamilyName] = useState('');
   const [mobile, setMobile] = useState('');
   const [address, setAddress] = useState('');
   const [instructions, setInstructions] = useState('');
   const [slotDate, setSlotDate] = useState('');
+  const [slotType, setSlotType] = useState<V2BookingType>('TEMPLE');
   const [slotStart, setSlotStart] = useState('09:00');
   const [slotEnd, setSlotEnd] = useState('10:00');
   const [loading, setLoading] = useState(true);
@@ -65,12 +69,14 @@ const PathBookingPanel: React.FC = () => {
     try {
       const context = await getActiveMandalContext();
       setRole(context.role);
-      const [calendar, ownRequests] = await Promise.all([
+      const [calendar, ownRequests, events] = await Promise.all([
         v2PathBookingService.listCalendarSlots(today, endDate),
         v2PathBookingService.listRequests(),
+        v2PathBookingService.listCalendarPrograms(today, endDate),
       ]);
       setSlots(calendar);
       setRequests(ownRequests);
+      setProgramEvents(events);
       setSelectedSlot((current) => current
         ? calendar.find((slot) => slot.availability === 'AVAILABLE' && slot.serviceDate === current.serviceDate && slot.startTime === current.startTime) ?? null
         : null);
@@ -122,7 +128,7 @@ const PathBookingPanel: React.FC = () => {
     event.preventDefault();
     setSaving(true); setNotice(null);
     try {
-      await v2PathBookingService.createSlot({ serviceDate: slotDate, startTime: slotStart, endTime: slotEnd });
+      await v2PathBookingService.createSlot({ serviceDate: slotDate, startTime: slotStart, endTime: slotEnd, bookingType: slotType });
       setNotice({ kind: 'ok', message: 'नवीन वेळ उपलब्ध केली आहे.' });
       await load();
     } catch (error) {
@@ -157,7 +163,7 @@ const PathBookingPanel: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-lg font-bold text-forest">पाठ बुकिंग</h3>
-          <p className="text-sm text-gray-600">शनिवारच्या उपलब्ध वेळा आणि बुकिंग विनंत्या</p>
+          <p className="text-sm text-gray-600">शनिवार मंदिर बुकिंग · इतर दिवशी घर/इतर ठिकाणी पाठ · आगामी मंडळ कार्यक्रम</p>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading || saving}
           className="rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50 disabled:opacity-50">
@@ -171,8 +177,15 @@ const PathBookingPanel: React.FC = () => {
       {manager && (
         <form onSubmit={addSlot} className="grid grid-cols-1 gap-3 rounded-xl bg-amber-50 p-3 sm:grid-cols-4">
           <div className="sm:col-span-4">
-            <h4 className="font-semibold text-gray-800">शनिवारची नवीन वेळ उपलब्ध करा</h4>
+            <h4 className="font-semibold text-gray-800">नवीन पाठ बुकिंग वेळ उपलब्ध करा</h4>
           </div>
+          <label className="text-sm text-gray-700">बुकिंग प्रकार
+            <select value={slotType} onChange={(e) => setSlotType(e.target.value as V2BookingType)} className="mt-1 w-full rounded-lg border bg-white p-2">
+              <option value="TEMPLE">शनिवार मंदिर बुकिंग</option>
+              <option value="HOME">घर येथे पाठ (इतर दिवस)</option>
+              <option value="OTHER">इतर ठिकाणी पाठ (इतर दिवस)</option>
+            </select>
+          </label>
           <label className="text-sm text-gray-700">तारीख
             <input type="date" required min={today} max={endDate} value={slotDate} onChange={(e) => setSlotDate(e.target.value)}
               className="mt-1 w-full rounded-lg border bg-white p-2" />
@@ -194,8 +207,7 @@ const PathBookingPanel: React.FC = () => {
 
       <div className="space-y-3">
         <div className="flex flex-wrap gap-3 text-xs">
-          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-green-500" /> उपलब्ध</span>
-          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-red-500" /> बुक्ड</span>
+          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-red-500" /> बुक झालेली वेळ</span>
         </div>
         {groupedSlots.length === 0 && !loading && <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-600">पुढील ९० दिवसांसाठी वेळा उपलब्ध नाहीत.</p>}
         {groupedSlots.map(([date, daySlots]) => (
@@ -208,8 +220,8 @@ const PathBookingPanel: React.FC = () => {
                   <div key={`${slot.serviceDate}-${slot.startTime}`} className="flex items-center gap-1">
                     <button type="button" disabled={slot.availability === 'BOOKED' || manager}
                       onClick={() => setSelectedSlot(slot)}
-                      className={`rounded-lg border px-3 py-2 text-sm ${slot.availability === 'BOOKED' ? 'border-red-200 bg-red-50 text-red-700' : active ? 'border-forest bg-green-100 text-forest' : 'border-green-200 bg-green-50 text-green-800'} ${manager ? 'cursor-default' : 'hover:border-forest'}`}>
-                      {timeLabel(slot.startTime)} – {timeLabel(slot.endTime)} · {slot.availability === 'BOOKED' ? 'BOOKED' : 'AVAILABLE'}
+                      className={`rounded-lg border px-3 py-2 text-sm ${slot.availability === 'BOOKED' ? 'border-red-300 bg-red-50 text-red-800' : active ? 'border-amber-500 bg-amber-50 text-amber-950' : 'border-stone-300 bg-white text-stone-800'} ${manager ? 'cursor-default' : 'hover:border-amber-500'}`}>
+                      {slot.bookingType === 'TEMPLE' ? 'मंदिर' : slot.bookingType === 'HOME' ? 'घर' : 'इतर ठिकाण'} · {timeLabel(slot.startTime)} – {timeLabel(slot.endTime)}{slot.availability === 'BOOKED' ? ' · बुक' : ''}
                     </button>
                     {manager && <button type="button" onClick={() => {
                       const slotId = slot.id;
@@ -223,9 +235,23 @@ const PathBookingPanel: React.FC = () => {
         ))}
       </div>
 
+      {programEvents.length > 0 && (
+        <section className="space-y-2 rounded-xl border border-amber-200 bg-[#fffaf0] p-3">
+          <h4 className="font-semibold text-gray-800">मंडळाचे आगामी कार्यक्रम</h4>
+          {programEvents.map((event) => (
+            <article key={event.id} className="rounded-lg border border-amber-100 bg-white p-3">
+              <p className="font-medium text-gray-900">{event.name}</p>
+              <p className="text-sm text-gray-600">{dateLabel(event.date)} · {event.status === 'ONGOING' ? 'सुरू' : 'नियोजित'}</p>
+              {event.abstract && <p className="mt-1 text-sm text-gray-700">{event.abstract}</p>}
+              {!event.abstract && event.description && <p className="mt-1 text-sm text-gray-700">{event.description}</p>}
+            </article>
+          ))}
+        </section>
+      )}
+
       {!manager && selectedSlot && (
         <form onSubmit={submitBooking} className="space-y-3 rounded-xl border border-green-200 bg-green-50 p-3">
-          <h4 className="font-semibold text-gray-800">निवडलेली वेळ: {dateLabel(selectedSlot.serviceDate)} · {timeLabel(selectedSlot.startTime)}</h4>
+          <h4 className="font-semibold text-gray-800">{selectedSlot.bookingType === 'TEMPLE' ? 'शनिवार मंदिर बुकिंग' : selectedSlot.bookingType === 'HOME' ? 'घर येथे पाठ बुकिंग' : 'इतर ठिकाणी पाठ बुकिंग'}: {dateLabel(selectedSlot.serviceDate)} · {timeLabel(selectedSlot.startTime)}</h4>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="text-sm text-gray-700">कुटुंबाचे नाव
               <input required minLength={2} maxLength={160} value={familyName} onChange={(e) => setFamilyName(e.target.value)}
@@ -257,7 +283,7 @@ const PathBookingPanel: React.FC = () => {
           <article key={request.id} className="rounded-xl border border-gray-200 p-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="font-medium text-gray-800">{dateLabel(request.serviceDate)} · {timeLabel(request.startTime)} – {timeLabel(request.endTime)}</p>
+                <p className="font-medium text-gray-800">{request.bookingType === 'TEMPLE' ? 'मंदिर' : request.bookingType === 'HOME' ? 'घर' : 'इतर ठिकाण'} · {dateLabel(request.serviceDate)} · {timeLabel(request.startTime)} – {timeLabel(request.endTime)}</p>
                 {manager && <div className="mt-1 text-sm text-gray-600">
                   <p>{request.familyName} · {request.mobile}</p>
                   <p>{request.address}</p>
