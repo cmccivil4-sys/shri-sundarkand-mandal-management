@@ -8,6 +8,7 @@ on:
       - "src/pages/BhajanCollection.tsx"
       - "supabase/functions/bhajan-library/**"
       - ".github/workflows/bhajan-library-security.yml"
+      - "pnpm-lock.yaml"
   workflow_dispatch:
 
 permissions:
@@ -26,10 +27,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
         with:
-          bun-version: 1.4.5
+          version: 9.15.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
       - name: Setup Deno
         uses: denoland/setup-deno@v2
@@ -37,16 +43,16 @@ jobs:
           deno-version: v2.x
 
       - name: Install frontend dependencies
-        run: bun install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Strict TypeScript check
-        run: npx --yes tsc --noEmit --strict
+        run: pnpm exec tsc --noEmit --strict
 
       - name: Unit tests
-        run: npm test
+        run: pnpm run test:programs
 
       - name: Production frontend build
-        run: npm run build
+        run: pnpm run build
 
       - name: Test Bhajan download authorization policy
         run: deno test --allow-read supabase/functions/bhajan-library/authorization_test.ts
