@@ -1594,6 +1594,7 @@ function translateText(value: string, language: AppLanguage): string {
   }
   const translated = dictionaries[language][sourceKey];
   if (translated) return value.replace(matchedText, translated);
+  if (originalKey) return value.replace(matchedText, sourceKey);
   if (language === 'mr') return value;
 
   const dynamicPatterns: Array<[RegExp, (match: RegExpMatchArray) => string]> = language === 'hi'
