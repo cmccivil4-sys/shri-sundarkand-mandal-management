@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Download, FileText, Plus, Search, Trash2 } from 'lucide-react';
 import { Modal } from '../components/common/Modal';
 import { SundarkandReader } from '../components/bhajan/SundarkandReader';
+import { BhajanDocumentViewer } from '../components/bhajan/BhajanDocumentViewer';
 import { bhajanCollectionService } from '../services/bhajanCollectionService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { filterBhajanDocuments, formatBhajanFileSize, validateBhajanFile, type BhajanDocument, type BhajanCategory, type BhajanLanguage } from '../utils/bhajan';
@@ -120,7 +121,7 @@ const BhajanCollection: React.FC = () => {
       </section>
 
       <Modal isOpen={Boolean(activeDoc)} onClose={() => setActiveDoc(null)} title={activeDoc?.title ?? 'भजन माहिती'}>
-        {activeDoc && <div className="space-y-3"><p className="text-sm text-stone-600">{activeDoc.language} · {activeDoc.category} · {activeDoc.fileName}</p><p className="whitespace-pre-line rounded-lg bg-cream p-4 text-sm leading-7">पहिली ओळ: {activeDoc.firstLine || 'माहिती उपलब्ध नाही.'}</p>{canManage && <button type="button" onClick={() => void download(activeDoc)} className="rounded-lg bg-maroon px-4 py-2 text-sm text-white">पूर्ण दस्तऐवज डाउनलोड करा</button>}</div>}
+        {activeDoc && <div className="space-y-3"><p className="text-sm text-stone-600">{activeDoc.language} · {activeDoc.category} · {activeDoc.fileName}</p><p className="whitespace-pre-line rounded-lg bg-cream p-4 text-sm leading-7">पहिली ओळ: {activeDoc.firstLine || 'माहिती उपलब्ध नाही.'}</p><BhajanDocumentViewer document={activeDoc} />{canManage && <button type="button" onClick={() => void download(activeDoc)} className="rounded-lg bg-maroon px-4 py-2 text-sm text-white">पूर्ण दस्तऐवज डाउनलोड करा</button>}</div>}
       </Modal>
 
       {canManage && <Modal isOpen={uploadOpen} onClose={() => !uploading && setUploadOpen(false)} title="नवीन भजन / दस्तऐवज अपलोड">
