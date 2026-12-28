@@ -861,7 +861,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "मंजूर / सक्रिय": "स्वीकृत / सक्रिय",
     "कार्यक्रम उपलब्ध नाहीत.": "कोई कार्यक्रम उपलब्ध नहीं है।",
     "पूर्ण": "पूर्ण",
-    "चालू": "जारी",
+    "चालू": "चल रहा",
     "नियोजित": "निर्धारित",
     "अलीकडील व्यवहार": "हाल के लेन-देन",
     "सर्व पहा": "सभी देखें",
@@ -914,7 +914,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "नवीन सभासद जोडा": "नया सदस्य जोड़ें",
     "उदा. श्री राजेश कुलकर्णी": "उदा. श्री राजेश कुलकर्णी",
     "उदा. 9876543210": "उदा. 9876543210",
-    "अद्यतनित करा": "अपडेट करें",
+    "अद्यतनित करा": "बदलाव करें",
     "जतन करा": "सहेजें",
     "मंडळ सेटिंग्ज Supabase मध्ये जतन केल्या गेल्या.": "मंडल सेटिंग्स Supabase में सहेजी गईं।",
     "डीफॉल्ट प्राधान्ये Supabase मध्ये जतन केली.": "डिफ़ॉल्ट प्राथमिकताएँ Supabase में सहेजी गईं।",
@@ -966,7 +966,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "सेटिंग्ज जतन करा": "सेटिंग्स सहेजें",
     "संपादित करा": "संपादित करें",
     "पावती": "रसीद",
-    "संपादित": "संपादित करें",
+    "संपादित": "संपादन",
   },
   en: {
     "नोंदणीची विनंती स्वीकारली. ईमेलवर आलेला 6 अंकी OTP टाकून खाते पडताळा.":"Registration request accepted. Verify your account using the 6-digit OTP sent to your email.",
@@ -1775,7 +1775,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "नियमित मंडळ हिशोब (सर्वकालीन)": "Regular Mandal Accounts (All Time)",
     "कार्यक्रम विभाग (सर्वकालीन)": "Programs (All Time)",
     "पूर्ण": "Completed",
-    "चालू": "Ongoing",
+    "चालू": "In Progress",
     "नियोजित": "Scheduled",
     "तारीख": "Date",
     "वर्णन": "Description",
@@ -1876,7 +1876,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "डीफॉल्ट प्राधान्ये": "Default Preferences",
     "संपादित करा": "Edit",
     "पावती": "Receipt",
-    "संपादित": "Edit",
+    "संपादित": "Edit Entry",
   }
 };
 
