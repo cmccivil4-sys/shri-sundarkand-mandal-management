@@ -25,14 +25,14 @@ const Notifications = lazyWithRetry(() => import('./pages/Notifications'));
 const UpdatePassword = lazyWithRetry(() => import('./pages/UpdatePassword'));
 
 const FullPageLoadingFallback: React.FC<{ label?: string }> = ({ label = 'लोड होत आहे…' }) => (
-  <div role="status" aria-live="polite" className="min-h-screen devotional-hero-bg flex flex-col items-center justify-center gap-3 text-maroon">
+  <div role="status" aria-live="polite" className="mandal-loading-pulse min-h-screen devotional-hero-bg flex flex-col items-center justify-center gap-3 text-maroon">
     <MandalLogo size="lg" /><p className="text-sm font-medium">{label}</p>
   </div>
 );
 
 const RouteLoadingFallback: React.FC = () => (
   <div role="status" aria-live="polite" className="flex min-h-[240px] flex-col items-center justify-center gap-3 rounded-xl border border-gold-light/70 bg-cream/60 p-8 text-maroon">
-    <div className="h-7 w-7 rounded-full border-2 border-gold-light border-t-maroon animate-spin" /><p className="text-sm font-medium">पृष्ठ लोड होत आहे…</p>
+    <div className="mandal-spinner h-7 w-7 rounded-full border-2 border-gold-light border-t-maroon animate-spin" /><p className="text-sm font-medium">पृष्ठ लोड होत आहे…</p>
   </div>
 );
 
