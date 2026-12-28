@@ -842,6 +842,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "मध्ये एकूण": "में कुल",
     "व्यवहार नोंदवलेले आहेत.": "लेन-देन दर्ज हैं।",
     "शोध...": "खोजें...",
+    "प्रलंबित खर्च": "लंबित खर्च",
 
   },
   en: {
@@ -1585,6 +1586,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "मध्ये एकूण": "has a total of",
     "व्यवहार नोंदवलेले आहेत.": "transactions recorded.",
     "शोध...": "Search...",
+    "प्रलंबित खर्च": "Pending Expenses",
 
   }
 };
