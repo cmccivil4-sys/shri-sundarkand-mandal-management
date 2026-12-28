@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Edit2, Plus, Trash2, Phone, Mail, Search, RefreshCw } from 'lucide-react';
+import { Edit2, Plus, Trash2, Phone, Mail, Search, RefreshCw, FileText } from 'lucide-react';
 import type { Member } from '../../types/Transaction';
 import {
   createCloudMember,
@@ -42,6 +42,7 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
   const [editing, setEditing] = useState<Member | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [busy, setBusy] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Member | null>(null);
   const { requirePin } = usePinVerification();
@@ -124,6 +125,40 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
     }
   };
 
+  const handleContributionPdfExport = async () => {
+    if (!canManage) return;
+    setPdfBusy(true);
+    setNotice(null);
+    try {
+      const [{ loadCloudFinancialSnapshot }, { buildMemberContributionReport }, { exportMemberContributionPdf }] =
+        await Promise.all([
+          import('../../services/cloudReportingService'),
+          import('../../utils/memberContributions'),
+          import('../../services/exportService'),
+        ]);
+      const snapshot = await loadCloudFinancialSnapshot();
+      const report = buildMemberContributionReport(snapshot.transactions, members, {
+        periodLabel: 'संपूर्ण कालावधी (All-Time)',
+      });
+      const result = await exportMemberContributionPdf(report, {
+        ...snapshot.settings,
+        showCancelledInReports: false,
+      });
+      setNotice(
+        result.success
+          ? { type: 'ok', text: `योगदान PDF तयार झाला: ${result.fileName}` }
+          : { type: 'err', text: result.error || 'योगदान PDF तयार करता आला नाही.' }
+      );
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'योगदान PDF तयार करता आला नाही.',
+      });
+    } finally {
+      setPdfBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -149,6 +184,17 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>रीफ्रेश</span>
           </button>
+          {canManage && (
+            <button
+              type="button"
+              onClick={() => void handleContributionPdfExport()}
+              disabled={pdfBusy}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-gold-light bg-cream px-3 py-2 text-xs font-medium text-maroon hover:bg-[#f2e8d4] transition disabled:opacity-50"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>{pdfBusy ? 'PDF तयार होत आहे…' : 'योगदान PDF'}</span>
+            </button>
+          )}
           {canManage && (
             <button
               type="button"

@@ -17,6 +17,14 @@ import { getMembers } from './memberService';
 import { getSettings } from './settingsService';
 import { getItem } from './storage';
 import { ExpenseTransaction, IncomeTransaction, MandalSettings, Program, Summary } from '../types/Transaction';
+import {
+  ACCOUNTING_DEPARTMENTS,
+  getDepartmentLabel,
+  getDepartmentShortLabel,
+  resolveTransactionDepartment,
+  summarizeByDepartment,
+} from '../utils/departments';
+import type { MemberContributionReport } from '../utils/memberContributions';
 
 export interface PdfExportResult {
   success: boolean;
@@ -506,28 +514,26 @@ function ensureSpace(doc: jsPDF, cursorY: number, neededMm: number): number {
   return cursorY;
 }
 
-/**
- * Build Monthly Report PDF (Income, Expenses, Program-wise, Consolidated & Transaction Details).
- */
-export async function buildMonthlyReportPdfDoc(
-  selectedMonthKey: string,
-  monthData: MonthScopedSummary,
-  programs: Program[],
-  options?: { fontBase64Override?: string; settingsOverride?: MandalSettings }
-): Promise<jsPDF> {
-  const settings = options?.settingsOverride ?? getSettings();
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  await ensurePdfFontsLoaded(doc, options?.fontBase64Override);
-
+function drawExecutiveHeader(
+  doc: jsPDF,
+  settings: MandalSettings,
+  reportTitle: string,
+  periodSubtitle: string
+): number {
   const pageWidth = doc.internal.pageSize.getWidth();
   const marginX = 12;
-  let y = 14;
 
-  // Report Header
-  y = drawPdfText(doc, settings.mandalName, marginX, y, {
-    fontSize: 16,
+  // Top devotional maroon accent band + subtle gold line
+  doc.setFillColor(107, 29, 29);
+  doc.rect(0, 0, pageWidth, 4, 'F');
+  doc.setFillColor(212, 175, 55);
+  doc.rect(0, 4, pageWidth, 1.2, 'F');
+
+  let y = 12;
+  y = drawPdfText(doc, settings.mandalName || 'श्री सुंदरकांड मंडळ', marginX, y, {
+    fontSize: 16.5,
     bold: true,
-    color: '#0B6623',
+    color: '#6B1D1D',
     maxWidthMm: pageWidth - marginX * 2,
   });
 
@@ -542,54 +548,157 @@ export async function buildMonthlyReportPdfDoc(
     });
   }
 
-  y = drawPdfText(
-    doc,
-    `मासिक आर्थिक अहवाल — ${formatMonthName(selectedMonthKey)} (${selectedMonthKey})`,
-    marginX,
-    y + 1,
-    { fontSize: 12, bold: true, color: '#1F2937' }
-  );
-  y = drawPdfText(doc, `निर्मिती दिनांक: ${formatDateMarathi(new Date())}`, marginX, y, {
-    fontSize: 9,
-    color: '#6B7280',
+  y = drawPdfText(doc, reportTitle, marginX, y + 1.5, {
+    fontSize: 12.5,
+    bold: true,
+    color: '#0B6623',
+    maxWidthMm: pageWidth - marginX * 2,
   });
 
-  doc.setDrawColor(11, 102, 35);
-  doc.setLineWidth(0.5);
-  doc.line(marginX, y, pageWidth - marginX, y);
-  y += 6;
+  y = drawPdfText(
+    doc,
+    `${periodSubtitle}   |   निर्मिती दिनांक: ${formatDateMarathi(new Date())}`,
+    marginX,
+    y,
+    { fontSize: 8.5, color: '#6B7280', maxWidthMm: pageWidth - marginX * 2 }
+  );
 
-  // Section 1: Monthly Summary Table (Regular + Programs + Consolidated)
+  doc.setDrawColor(212, 175, 55);
+  doc.setLineWidth(0.6);
+  doc.line(marginX, y + 1.5, pageWidth - marginX, y + 1.5);
+  return y + 7;
+}
+
+function drawKpiCards(
+  doc: jsPDF,
+  startY: number,
+  cards: ReadonlyArray<{ label: string; value: string; accentRgb: [number, number, number]; valueColor: string }>
+): number {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const marginX = 12;
+  const gap = 3.5;
+  const totalWidth = pageWidth - marginX * 2;
+  const cardWidth = (totalWidth - gap * (cards.length - 1)) / cards.length;
+  const cardHeight = 16;
+
+  cards.forEach((card, idx) => {
+    const x = marginX + idx * (cardWidth + gap);
+    doc.setFillColor(253, 250, 243);
+    doc.setDrawColor(229, 217, 189);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(x, startY, cardWidth, cardHeight, 1.5, 1.5, 'FD');
+
+    doc.setFillColor(card.accentRgb[0], card.accentRgb[1], card.accentRgb[2]);
+    doc.rect(x, startY + 1.5, 1.6, cardHeight - 3, 'F');
+
+    drawPdfText(doc, card.label, x + 3.5, startY + 5.2, {
+      fontSize: 7.5,
+      color: '#57534E',
+      maxWidthMm: cardWidth - 5,
+    });
+    drawPdfText(doc, card.value, x + 3.5, startY + 11.8, {
+      fontSize: 10.5,
+      bold: true,
+      color: card.valueColor,
+      maxWidthMm: cardWidth - 5,
+    });
+  });
+
+  return startY + cardHeight + 6;
+}
+
+/**
+ * Build Monthly Report PDF (KPI Cards, Scope Split incl. Closed Programs,
+ * Five-Department Summary, Payment Modes, Program-wise & Transaction Details).
+ */
+export async function buildMonthlyReportPdfDoc(
+  selectedMonthKey: string,
+  monthData: MonthScopedSummary,
+  programs: Program[],
+  options?: { fontBase64Override?: string; settingsOverride?: MandalSettings }
+): Promise<jsPDF> {
+  const settings = options?.settingsOverride ?? getSettings();
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  await ensurePdfFontsLoaded(doc, options?.fontBase64Override);
+
+  const marginX = 12;
+  const sym = settings.currencySymbol;
+  let y = drawExecutiveHeader(
+    doc,
+    settings,
+    `मासिक आर्थिक सारांश अहवाल`,
+    `कालावधी: ${formatMonthName(selectedMonthKey)} (${selectedMonthKey})`
+  );
+
+  y = drawKpiCards(doc, y, [
+    {
+      label: 'एकूण जमा (Approved Income)',
+      value: formatCurrencyINR(monthData.consolidated.totalIncome, sym),
+      accentRgb: [11, 102, 35],
+      valueColor: '#0B6623',
+    },
+    {
+      label: 'एकूण खर्च (Approved Expense)',
+      value: formatCurrencyINR(monthData.consolidated.totalExpense, sym),
+      accentRgb: [185, 28, 28],
+      valueColor: '#B91C1C',
+    },
+    {
+      label: 'निव्वळ शिल्लक (Net Balance)',
+      value: formatCurrencyINR(monthData.consolidated.balance, sym),
+      accentRgb: [30, 64, 175],
+      valueColor: '#1E40AF',
+    },
+  ]);
+
+  // Section 1: Monthly Summary Table (Regular + Active Programs + Closed Programs + Consolidated)
   y = drawPdfText(doc, '१. मासिक जमा-खर्च व एकत्रित सारांश', marginX, y, {
     fontSize: 11,
     bold: true,
     color: '#111827',
   });
 
-  const sym = settings.currencySymbol;
+  const closedProgram = (monthData as any).closedProgram as
+    | { totalIncome: number; totalExpense: number; balance: number; activeCount: number; pendingCount?: number; rejectedCount?: number; cancelledCount: number }
+    | undefined;
+
+  const fmtCounts = (s: { activeCount: number; pendingCount?: number; rejectedCount?: number; cancelledCount: number }) =>
+    `${s.activeCount.toLocaleString('mr-IN')} मंजूर / ${Number(s.pendingCount ?? 0).toLocaleString('mr-IN')} प्रलंबित / ${Number(s.rejectedCount ?? 0).toLocaleString('mr-IN')} नामंजूर / ${s.cancelledCount.toLocaleString('mr-IN')} रद्द`;
+
   const summaryRows: string[][] = [
     [
       'नियमित मंडळ हिशोब',
       formatCurrencyINR(monthData.regular.totalIncome, sym),
       formatCurrencyINR(monthData.regular.totalExpense, sym),
       formatCurrencyINR(monthData.regular.balance, sym),
-      `${monthData.regular.activeCount.toLocaleString('mr-IN')} मंजूर / ${Number((monthData.regular as any).pendingCount ?? 0).toLocaleString('mr-IN')} प्रलंबित / ${Number((monthData.regular as any).rejectedCount ?? 0).toLocaleString('mr-IN')} नामंजूर / ${monthData.regular.cancelledCount.toLocaleString('mr-IN')} रद्द`,
+      fmtCounts(monthData.regular as any),
     ],
     [
-      'कार्यक्रम / सण विभाग',
+      closedProgram ? 'कार्यक्रम (नवीन / सक्रिय)' : 'कार्यक्रम / सण विभाग',
       formatCurrencyINR(monthData.program.totalIncome, sym),
       formatCurrencyINR(monthData.program.totalExpense, sym),
       formatCurrencyINR(monthData.program.balance, sym),
-      `${monthData.program.activeCount.toLocaleString('mr-IN')} मंजूर / ${Number((monthData.program as any).pendingCount ?? 0).toLocaleString('mr-IN')} प्रलंबित / ${Number((monthData.program as any).rejectedCount ?? 0).toLocaleString('mr-IN')} नामंजूर / ${monthData.program.cancelledCount.toLocaleString('mr-IN')} रद्द`,
-    ],
-    [
-      'एकूण एकत्रित सारांश (संघटित)',
-      formatCurrencyINR(monthData.consolidated.totalIncome, sym),
-      formatCurrencyINR(monthData.consolidated.totalExpense, sym),
-      formatCurrencyINR(monthData.consolidated.balance, sym),
-      `${monthData.consolidated.activeCount.toLocaleString('mr-IN')} मंजूर / ${Number((monthData.consolidated as any).pendingCount ?? 0).toLocaleString('mr-IN')} प्रलंबित / ${Number((monthData.consolidated as any).rejectedCount ?? 0).toLocaleString('mr-IN')} नामंजूर / ${monthData.consolidated.cancelledCount.toLocaleString('mr-IN')} रद्द`,
+      fmtCounts(monthData.program as any),
     ],
   ];
+
+  if (closedProgram) {
+    summaryRows.push([
+      'बंद कार्यक्रम (ऐतिहासिक)',
+      formatCurrencyINR(closedProgram.totalIncome, sym),
+      formatCurrencyINR(closedProgram.totalExpense, sym),
+      formatCurrencyINR(closedProgram.balance, sym),
+      fmtCounts(closedProgram),
+    ]);
+  }
+
+  summaryRows.push([
+    'एकूण एकत्रित सारांश (संघटित)',
+    formatCurrencyINR(monthData.consolidated.totalIncome, sym),
+    formatCurrencyINR(monthData.consolidated.totalExpense, sym),
+    formatCurrencyINR(monthData.consolidated.balance, sym),
+    fmtCounts(monthData.consolidated as any),
+  ]);
 
   y = addAutoTableWithMarathi(doc, {
     startY: y,
@@ -597,6 +706,51 @@ export async function buildMonthlyReportPdfDoc(
     body: summaryRows,
     columnWidths: { 0: 54, 1: 32, 2: 32, 3: 32, 4: 36 },
     columnAligns: { 0: 'left', 1: 'right', 2: 'right', 3: 'right', 4: 'center' },
+    headFillColor: [107, 29, 29],
+  });
+  y += 6;
+
+  // Section 2: Five-Department Breakdown
+  const deptSummary =
+    (monthData as any).byDepartment ??
+    summarizeByDepartment(
+      monthData.transactions.map((tx) => ({
+        txType: (tx as any).txType ?? ((tx as IncomeTransaction).receiptRequired !== undefined ? 'INCOME' : 'EXPENSE'),
+        amount: tx.amount,
+        paymentMode: tx.paymentMode,
+        scope: tx.scope,
+        category: tx.category,
+        department: tx.department,
+        cancelled: tx.cancelled,
+        approvalStatus: ((tx as any).approvalStatus ?? 'APPROVED') as 'PENDING' | 'APPROVED' | 'REJECTED',
+      }))
+    );
+
+  y = ensureSpace(doc, y, 42);
+  y = drawPdfText(doc, '२. विभागवार आर्थिक सारांश (पाच विभाग)', marginX, y, {
+    fontSize: 11,
+    bold: true,
+    color: '#111827',
+  });
+
+  const deptTableRows: string[][] = ACCOUNTING_DEPARTMENTS.map((dept) => {
+    const ds = deptSummary[dept.code];
+    return [
+      dept.labels.mr,
+      formatCurrencyINR(ds.totalIncome, sym),
+      formatCurrencyINR(ds.totalExpense, sym),
+      formatCurrencyINR(ds.balance, sym),
+      `${ds.activeCount.toLocaleString('mr-IN')} / ${ds.pendingCount.toLocaleString('mr-IN')} प्रलंबित`,
+    ];
+  });
+
+  y = addAutoTableWithMarathi(doc, {
+    startY: y,
+    head: [['विभाग', 'जमा', 'खर्च', 'शिल्लक', 'सक्रिय / प्रलंबित']],
+    body: deptTableRows,
+    columnWidths: { 0: 58, 1: 32, 2: 32, 3: 32, 4: 32 },
+    columnAligns: { 0: 'left', 1: 'right', 2: 'right', 3: 'right', 4: 'center' },
+    headFillColor: [11, 102, 35],
   });
   y += 6;
 
@@ -647,7 +801,7 @@ export async function buildMonthlyReportPdfDoc(
 
   if (programMap.size > 0) {
     y = ensureSpace(doc, y, 40);
-    y = drawPdfText(doc, '२. कार्यक्रमनिहाय जमा-खर्च तपशील', marginX, y, {
+    y = drawPdfText(doc, '३. कार्यक्रमनिहाय जमा-खर्च तपशील', marginX, y, {
       fontSize: 11,
       bold: true,
       color: '#111827',
@@ -665,10 +819,10 @@ export async function buildMonthlyReportPdfDoc(
     });
     progRows.push([
       'एकूण कार्यक्रम बेरीज',
-      formatCurrencyINR(monthData.program.totalIncome, sym),
-      formatCurrencyINR(monthData.program.totalExpense, sym),
-      formatCurrencyINR(monthData.program.balance, sym),
-      monthData.program.activeCount.toLocaleString('mr-IN'),
+      formatCurrencyINR(monthData.program.totalIncome + (closedProgram?.totalIncome ?? 0), sym),
+      formatCurrencyINR(monthData.program.totalExpense + (closedProgram?.totalExpense ?? 0), sym),
+      formatCurrencyINR(monthData.program.balance + (closedProgram?.balance ?? 0), sym),
+      (monthData.program.activeCount + (closedProgram?.activeCount ?? 0)).toLocaleString('mr-IN'),
     ]);
 
     y = addAutoTableWithMarathi(doc, {
@@ -682,9 +836,9 @@ export async function buildMonthlyReportPdfDoc(
     y += 6;
   }
 
-  // Section 3: Detailed Transactions Table
+  // Section 4: Detailed Transactions Table
   y = ensureSpace(doc, y, 36);
-  y = drawPdfText(doc, '३. व्यवहार तपशील सूची', marginX, y, {
+  y = drawPdfText(doc, '४. व्यवहार तपशील सूची', marginX, y, {
     fontSize: 11,
     bold: true,
     color: '#111827',
@@ -701,16 +855,24 @@ export async function buildMonthlyReportPdfDoc(
     });
   } else {
     const txRows: string[][] = visibleTxs.map((tx) => {
-      const isIncome = (tx as IncomeTransaction).receiptRequired !== undefined;
+      const isIncome = (tx as any).txType
+        ? (tx as any).txType === 'INCOME'
+        : (tx as IncomeTransaction).receiptRequired !== undefined;
+      const deptCode = resolveTransactionDepartment({
+        department: tx.department,
+        category: tx.category,
+        scope: tx.scope,
+      });
+      const deptShort = getDepartmentShortLabel(deptCode, 'mr');
       const programName =
         tx.scope === 'PROGRAM'
           ? programs.find((p) => p.id === tx.programId)?.name ?? 'कार्यक्रम'
-          : 'नियमित';
+          : deptShort;
       const descWithNotes = tx.cancelled && tx.cancelReason
         ? `${tx.description} (रद्द कारण: ${tx.cancelReason})`
         : tx.description;
       const approvalStatus = (tx as any).approvalStatus ?? 'APPROVED';
-      const statusLabel = tx.cancelled ? 'रद्द' : approvalStatus === 'PENDING' ? 'मंजुरी प्रलंबित' : approvalStatus === 'REJECTED' ? 'नामंजूर' : 'मंजूर';
+      const statusLabel = tx.cancelled ? 'रद्द' : approvalStatus === 'PENDING' ? 'प्रलंबित' : approvalStatus === 'REJECTED' ? 'नामंजूर' : 'मंजूर';
       const refCode = isIncome
         ? (tx as IncomeTransaction).receiptNumber || '-'
         : (tx as ExpenseTransaction).voucherNumber || '-';
@@ -731,9 +893,10 @@ export async function buildMonthlyReportPdfDoc(
       startY: y,
       head: [['तारीख', 'प्रकार', 'विभाग / कार्यक्रम', 'वर्ग', 'मोड', 'वर्णन', 'रक्कम', 'स्थिती']],
       body: txRows,
-      fontSize: 8,
-      columnWidths: { 0: 21, 1: 14, 2: 26, 3: 22, 4: 20, 5: 37, 6: 24, 7: 22 },
+      fontSize: 7.8,
+      columnWidths: { 0: 21, 1: 13, 2: 28, 3: 22, 4: 19, 5: 37, 6: 24, 7: 22 },
       columnAligns: { 0: 'left', 1: 'center', 2: 'left', 3: 'left', 4: 'left', 5: 'left', 6: 'right', 7: 'center' },
+      headFillColor: [107, 29, 29],
     });
   }
 
@@ -1282,4 +1445,173 @@ export async function exportMembersExcel(): Promise<void> {
   const sheets = buildMembersExcelWorkbook();
   const dateStr = new Date().toISOString().slice(0, 10);
   await downloadXlsxWorkbook(sheets, `Members_${dateStr}.xlsx`);
+}
+
+/**
+ * Build Member Contribution Report PDF (Executive Header, KPI Cards,
+ * Five-Department Contribution Summary, Contributor Ranking Table & Receipt Log).
+ */
+export async function buildMemberContributionPdfDoc(
+  report: MemberContributionReport,
+  options?: { fontBase64Override?: string; settingsOverride?: MandalSettings }
+): Promise<jsPDF> {
+  const settings = options?.settingsOverride ?? getSettings();
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  await ensurePdfFontsLoaded(doc, options?.fontBase64Override);
+
+  const marginX = 12;
+  const sym = settings.currencySymbol;
+  let y = drawExecutiveHeader(
+    doc,
+    settings,
+    'सभासद व देणगीदार योगदान अहवाल',
+    `कालावधी: ${report.periodLabel}`
+  );
+
+  y = drawKpiCards(doc, y, [
+    {
+      label: 'एकूण योगदान रक्कम',
+      value: formatCurrencyINR(report.grandTotal, sym),
+      accentRgb: [11, 102, 35],
+      valueColor: '#0B6623',
+    },
+    {
+      label: 'एकूण पावत्या / नोंदी',
+      value: report.totalContributions.toLocaleString('mr-IN'),
+      accentRgb: [107, 29, 29],
+      valueColor: '#6B1D1D',
+    },
+    {
+      label: 'नोंदणीकृत सभासद दाते',
+      value: report.matchedMemberCount.toLocaleString('mr-IN'),
+      accentRgb: [30, 64, 175],
+      valueColor: '#1E40AF',
+    },
+    {
+      label: 'इतर / अनिर्दिष्ट दाते',
+      value: (report.unmatchedDonorCount + (report.unspecifiedAmount > 0 ? 1 : 0)).toLocaleString('mr-IN'),
+      accentRgb: [180, 83, 9],
+      valueColor: '#B45309',
+    },
+  ]);
+
+  // Section 1: Department-wise Contributions
+  y = drawPdfText(doc, '१. विभागवार योगदान सारांश (पाच विभाग)', marginX, y, {
+    fontSize: 11,
+    bold: true,
+    color: '#111827',
+  });
+
+  const deptRows: string[][] = ACCOUNTING_DEPARTMENTS.map((dept) => [
+    dept.labels.mr,
+    formatCurrencyINR(report.byDepartment[dept.code], sym),
+    report.grandTotal > 0
+      ? `${((report.byDepartment[dept.code] / report.grandTotal) * 100).toFixed(1)}%`
+      : '0.0%',
+  ]);
+  deptRows.push(['एकूण योगदान', formatCurrencyINR(report.grandTotal, sym), '100.0%']);
+
+  y = addAutoTableWithMarathi(doc, {
+    startY: y,
+    head: [['विभाग', 'एकूण योगदान', 'वाटा (%)']],
+    body: deptRows,
+    columnWidths: { 0: 100, 1: 50, 2: 36 },
+    columnAligns: { 0: 'left', 1: 'right', 2: 'center' },
+    headFillColor: [11, 102, 35],
+  });
+  y += 6;
+
+  // Section 2: Contributor-wise Summary Table
+  y = ensureSpace(doc, y, 42);
+  y = drawPdfText(doc, '२. सभासद व दातेनिहाय योगदान सारांश', marginX, y, {
+    fontSize: 11,
+    bold: true,
+    color: '#111827',
+  });
+
+  if (report.contributors.length === 0) {
+    drawPdfText(doc, 'या कालावधीत मंजूर जमा / योगदान नोंदी उपलब्ध नाहीत.', marginX, y + 2, {
+      fontSize: 9.5,
+      color: '#6B7280',
+    });
+  } else {
+    const contributorRows: string[][] = report.contributors.map((c, idx) => [
+      (idx + 1).toLocaleString('mr-IN'),
+      c.designation ? `${c.displayName} (${c.designation})` : c.displayName,
+      c.isUnspecified ? 'अनिर्दिष्ट' : c.isDirectoryMember ? 'सभासद' : 'इतर दाते',
+      c.contributionCount.toLocaleString('mr-IN'),
+      formatCurrencyINR(c.byPaymentMode.CASH, sym),
+      formatCurrencyINR(c.byPaymentMode.BANK + c.byPaymentMode.UPI, sym),
+      formatCurrencyINR(c.totalAmount, sym),
+      c.lastDate,
+    ]);
+    contributorRows.push([
+      '-',
+      'एकूण बेरीज',
+      `${report.contributorCount.toLocaleString('mr-IN')} दाते`,
+      report.totalContributions.toLocaleString('mr-IN'),
+      formatCurrencyINR(report.byPaymentMode.CASH, sym),
+      formatCurrencyINR(report.byPaymentMode.BANK + report.byPaymentMode.UPI, sym),
+      formatCurrencyINR(report.grandTotal, sym),
+      '-',
+    ]);
+
+    y = addAutoTableWithMarathi(doc, {
+      startY: y,
+      head: [['क्र.', 'नाव व पदनाम', 'स्थिती', 'नोंदी', 'रोख', 'बँक/UPI', 'एकूण योगदान', 'अंतिम दिनांक']],
+      body: contributorRows,
+      fontSize: 8,
+      columnWidths: { 0: 10, 1: 48, 2: 20, 3: 13, 4: 23, 5: 25, 6: 26, 7: 21 },
+      columnAligns: { 0: 'center', 1: 'left', 2: 'center', 3: 'center', 4: 'right', 5: 'right', 6: 'right', 7: 'center' },
+      headFillColor: [107, 29, 29],
+    });
+    y += 6;
+
+    // Section 3: Detailed Contribution Entries
+    y = ensureSpace(doc, y, 40);
+    y = drawPdfText(doc, '३. तपशीलवार योगदान व पावती यादी', marginX, y, {
+      fontSize: 11,
+      bold: true,
+      color: '#111827',
+    });
+
+    const entryRows: string[][] = report.entries.map((entry) => [
+      entry.date,
+      entry.contributorName,
+      getDepartmentLabel(entry.department, 'mr'),
+      entry.category,
+      entry.paymentMode,
+      entry.receiptNumber || '-',
+      formatCurrencyINR(entry.amount, sym),
+    ]);
+
+    addAutoTableWithMarathi(doc, {
+      startY: y,
+      head: [['दिनांक', 'सभासद / दाते', 'विभाग', 'वर्ग', 'मोड', 'पावती क्र.', 'रक्कम']],
+      body: entryRows,
+      fontSize: 7.8,
+      columnWidths: { 0: 21, 1: 38, 2: 33, 3: 24, 4: 18, 5: 26, 6: 26 },
+      columnAligns: { 0: 'left', 1: 'left', 2: 'left', 3: 'left', 4: 'center', 5: 'center', 6: 'right' },
+      headFillColor: [55, 65, 81],
+    });
+  }
+
+  addPageFooters(doc, settings.mandalName);
+  return doc;
+}
+
+export async function exportMemberContributionPdf(
+  report: MemberContributionReport,
+  settingsOverride?: MandalSettings
+): Promise<PdfExportResult> {
+  try {
+    const doc = await buildMemberContributionPdfDoc(report, { settingsOverride });
+    const suffix = report.monthKey || 'All_Time';
+    const fileName = `Member_Contributions_${suffix}.pdf`;
+    await downloadBlobFile(doc.output('blob'), fileName);
+    return { success: true, fileName, pageCount: doc.getNumberOfPages() };
+  } catch (err: any) {
+    console.error('Member contribution PDF export failed:', err);
+    return { success: false, error: err?.message || 'योगदान PDF अहवाल तयार करताना त्रुटी आली.' };
+  }
 }

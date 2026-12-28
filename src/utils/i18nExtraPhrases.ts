@@ -683,4 +683,24 @@ export const EXTRA_PHRASE_TRANSLATIONS: Record<string, PhraseEntry> = {
     hi: 'प्रविष्टि सहेजी गई। स्थायी विभाग असाइनमेंट के लिए five-department SQL migration अनुमोदन के बाद लागू करें।',
     en: 'Entry saved. Apply the five-department SQL migration after approval to persist explicit department assignment in the database.',
   },
+  'आर्थिक PDF': { hi: 'वित्तीय PDF', en: 'Financial PDF' },
+  'योगदान PDF': { hi: 'योगदान PDF', en: 'Contribution PDF' },
+  'योगदान PDF तयार होत आहे…': { hi: 'योगदान PDF बन रही है…', en: 'Generating Contribution PDF…' },
+  'मासिक आर्थिक अहवाल PDF': { hi: 'मासिक वित्तीय रिपोर्ट PDF', en: 'Monthly Accounting PDF' },
+  'मासिक सभासद योगदान PDF': {
+    hi: 'मासिक सदस्य योगदान PDF',
+    en: 'Monthly Member Contributions PDF',
+  },
+  'संपूर्ण कालावधी योगदान PDF': {
+    hi: 'संपूर्ण अवधि योगदान PDF',
+    en: 'All-Time Contributions PDF',
+  },
+  'सभासद व देणगीदार योगदान अहवाल': {
+    hi: 'सदस्य एवं दानदाता योगदान रिपोर्ट',
+    en: 'Member & Donor Contribution Report',
+  },
+  'योगदान PDF तयार करता आला नाही.': {
+    hi: 'योगदान PDF तैयार नहीं की जा सकी।',
+    en: 'Could not generate the contribution PDF.',
+  },
 };

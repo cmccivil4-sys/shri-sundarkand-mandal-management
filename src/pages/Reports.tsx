@@ -9,6 +9,8 @@ import {
   CheckSquare,
   Calendar,
   List,
+  FileText,
+  Users,
 } from 'lucide-react';
 import { CollapsibleSection } from '../components/common/CollapsibleSection';
 import {
@@ -202,15 +204,16 @@ const Reports: React.FC = () => {
   const [error, setError] = useState('');
   const [excelBusy, setExcelBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [contribPdfBusy, setContribPdfBusy] = useState(false);
   const [exportMessage, setExportMessage] = useState('');
   const [monthKey, setMonthKey] = useState(getMonthKey(new Date()));
   const [kind, setKind] = useState<'ALL' | 'INCOME' | 'EXPENSE'>('ALL');
   const [departmentFilter, setDepartmentFilter] = useState<string>('');
 
-  // Top-level & nested sections (all collapsed by default)
+  // Top-level sections collapsed by default; both summary breakdown sections expanded by default
   const [activeSection, setActiveSection] = useState<'summary' | 'active_list' | 'cancelled' | null>(null);
-  const [showScopeBreakdown, setShowScopeBreakdown] = useState(false);
-  const [showDepartmentBreakdown, setShowDepartmentBreakdown] = useState(false);
+  const [showScopeBreakdown, setShowScopeBreakdown] = useState(true);
+  const [showDepartmentBreakdown, setShowDepartmentBreakdown] = useState(true);
   const [cancelledTab, setCancelledTab] = useState<CancelledTab | null>(null);
   const [cancelledScope, setCancelledScope] = useState<'ALL' | 'MONTH'>('ALL');
   const [selectedCancelledIds, setSelectedCancelledIds] = useState<string[]>([]);
@@ -221,7 +224,6 @@ const Reports: React.FC = () => {
   const toggleSection = (section: 'summary' | 'active_list' | 'cancelled') => {
     setActiveSection((prev) => {
       const next = prev === section ? null : section;
-      if (next !== 'summary') setShowScopeBreakdown(false);
       if (next !== 'cancelled') setCancelledTab(null);
       return next;
     });
@@ -427,6 +429,41 @@ const Reports: React.FC = () => {
     }
   };
 
+  const handleMemberContributionPdfExport = async (mode: 'month' | 'lifetime') => {
+    if (!snapshot) return;
+    setContribPdfBusy(true);
+    setExportMessage('');
+    try {
+      const [{ listCloudMembers }, { buildMemberContributionReport }, { exportMemberContributionPdf }] =
+        await Promise.all([
+          import('../services/cloudDirectoryService'),
+          import('../utils/memberContributions'),
+          import('../services/exportService'),
+        ]);
+      const members = await listCloudMembers().catch(() => []);
+      const report = buildMemberContributionReport(snapshot.transactions, members, {
+        monthKey: mode === 'month' ? monthKey : undefined,
+        periodLabel:
+          mode === 'month'
+            ? `${title(monthKey)} (${monthKey})`
+            : 'संपूर्ण कालावधी (All-Time)',
+      });
+      const result = await exportMemberContributionPdf(report, {
+        ...snapshot.settings,
+        showCancelledInReports: false,
+      });
+      setExportMessage(
+        result.success
+          ? `योगदान PDF तयार झाला: ${result.fileName}`
+          : result.error || 'योगदान PDF तयार करता आला नाही.'
+      );
+    } catch (err) {
+      setExportMessage(err instanceof Error ? err.message : 'योगदान PDF तयार करता आला नाही.');
+    } finally {
+      setContribPdfBusy(false);
+    }
+  };
+
   const years = useMemo(() => {
     const y = new Set([
       Number(getMonthKey(new Date()).slice(0, 4)),
@@ -552,9 +589,18 @@ const Reports: React.FC = () => {
           <button
             disabled={pdfBusy}
             onClick={handlePdfExport}
-            className="rounded border bg-white px-3 py-2 text-sm hover:bg-gray-50 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded border border-maroon/30 bg-white px-3 py-2 text-sm font-medium text-maroon hover:bg-cream transition disabled:opacity-50"
           >
-            {pdfBusy ? 'PDF तयार होत आहे…' : 'PDF डाउनलोड'}
+            <FileText className="h-4 w-4" />
+            <span>{pdfBusy ? 'PDF तयार होत आहे…' : 'आर्थिक PDF'}</span>
+          </button>
+          <button
+            disabled={contribPdfBusy}
+            onClick={() => void handleMemberContributionPdfExport('month')}
+            className="inline-flex items-center gap-1.5 rounded border border-gold-light bg-cream px-3 py-2 text-sm font-medium text-maroon hover:bg-[#f2e8d4] transition disabled:opacity-50"
+          >
+            <Users className="h-4 w-4" />
+            <span>{contribPdfBusy ? 'योगदान PDF तयार होत आहे…' : 'योगदान PDF'}</span>
           </button>
         </div>
       </div>
@@ -626,6 +672,35 @@ const Reports: React.FC = () => {
               <ChevronRight className="h-4 w-4" />
             </button>
             <span className="pb-2 font-semibold">{title(monthKey)}</span>
+            <div className="flex flex-wrap gap-2 sm:ml-auto">
+              <button
+                type="button"
+                disabled={pdfBusy}
+                onClick={handlePdfExport}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-maroon/30 bg-white px-3 py-2 text-xs font-medium text-maroon hover:bg-cream disabled:opacity-50"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                <span>मासिक आर्थिक अहवाल PDF</span>
+              </button>
+              <button
+                type="button"
+                disabled={contribPdfBusy}
+                onClick={() => void handleMemberContributionPdfExport('month')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-gold-light bg-white px-3 py-2 text-xs font-medium text-maroon hover:bg-cream disabled:opacity-50"
+              >
+                <Users className="h-3.5 w-3.5" />
+                <span>मासिक सभासद योगदान PDF</span>
+              </button>
+              <button
+                type="button"
+                disabled={contribPdfBusy}
+                onClick={() => void handleMemberContributionPdfExport('lifetime')}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-maroon px-3 py-2 text-xs font-medium text-[#FFF9EC] hover:bg-[#5c1618] disabled:opacity-50"
+              >
+                <Users className="h-3.5 w-3.5" />
+                <span>संपूर्ण कालावधी योगदान PDF</span>
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
