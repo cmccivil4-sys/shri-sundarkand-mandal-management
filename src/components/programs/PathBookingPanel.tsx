@@ -46,7 +46,7 @@ const statusLabel: Record<string, string> = {
   CANCELLED: 'रद्द',
 };
 
-const PathBookingPanel: React.FC = () => {
+const PathBookingPanel: React.FC<{ canManage?: boolean }> = ({ canManage = true }) => {
   const today = useMemo(() => localDate(new Date()), []);
   const endDate = useMemo(() => {
     const date = new Date();
@@ -142,7 +142,7 @@ const PathBookingPanel: React.FC = () => {
     setSelectedSlot(null);
   };
 
-  const manager = role !== null && isManager(role);
+  const manager = role !== null && isManager(role) && canManage;
   const slotDateValid = isValidBookingDate(slotDate, slotType);
 
   const submitBooking = async (event: React.FormEvent) => {
