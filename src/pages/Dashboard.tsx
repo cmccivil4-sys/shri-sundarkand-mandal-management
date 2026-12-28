@@ -687,53 +687,55 @@ const Dashboard: React.FC = () => {
         </section>
       )}
 
-      {/* 4. स्वतंत्र आर्थिक सारांश */}
-      <section
-        id="dashboard-finance"
-        className="mandal-motion-card space-y-4 rounded-2xl border border-gold-light bg-white p-4 shadow-sm sm:p-5"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex items-center gap-2 text-base font-bold text-maroon sm:text-lg">
-            <Wallet className="h-5 w-5 shrink-0 text-maroon" aria-hidden="true" />
-            <span>स्वतंत्र आर्थिक सारांश</span>
-          </h3>
-          <span className="text-xs font-medium text-[#6B4E3B]">
-            {view === 'month' ? monthTitle(today) : 'सर्वकालीन'}
-          </span>
-        </div>
-        <div className="space-y-4">
-          {([
-            {
-              key: 'regular',
-              title: 'नियमित आर्थिक सारांश',
-              totals: view === 'month' ? overview.monthRegular : overview.lifetimeRegular,
-            },
-            ...(showProgramSummary
-              ? [
-                  {
-                    key: 'program' as const,
-                    title: 'कार्यक्रम आर्थिक सारांश',
-                    totals: view === 'month' ? overview.monthProgram : overview.lifetimeProgram,
-                  },
-                ]
-              : []),
-          ] as const).map((summary) => (
-            <div key={summary.key} className="mandal-motion-card space-y-3 rounded-2xl border border-gold-light/80 bg-[#FFFCF5] p-3.5 sm:p-4">
-              <h4 className="font-bold text-maroon">{summary.title}</h4>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <StatCard label="एकूण जमा" value={summary.totals.income} symbol={overview.currencySymbol} kind="income" />
-                <StatCard label="एकूण खर्च" value={summary.totals.expense} symbol={overview.currencySymbol} kind="expense" />
-                <StatCard label="निव्वळ शिल्लक" value={calculateDashboardBalance(summary.totals)} symbol={overview.currencySymbol} kind="balance" />
+      {/* 4. स्वतंत्र आर्थिक सारांश (Admin / Co-Admin only) */}
+      {canManageDashboard && (
+        <section
+          id="dashboard-finance"
+          className="mandal-motion-card space-y-4 rounded-2xl border border-gold-light bg-white p-4 shadow-sm sm:p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-base font-bold text-maroon sm:text-lg">
+              <Wallet className="h-5 w-5 shrink-0 text-maroon" aria-hidden="true" />
+              <span>स्वतंत्र आर्थिक सारांश</span>
+            </h3>
+            <span className="text-xs font-medium text-[#6B4E3B]">
+              {view === 'month' ? monthTitle(today) : 'सर्वकालीन'}
+            </span>
+          </div>
+          <div className="space-y-4">
+            {([
+              {
+                key: 'regular',
+                title: 'नियमित आर्थिक सारांश',
+                totals: view === 'month' ? overview.monthRegular : overview.lifetimeRegular,
+              },
+              ...(showProgramSummary
+                ? [
+                    {
+                      key: 'program' as const,
+                      title: 'कार्यक्रम आर्थिक सारांश',
+                      totals: view === 'month' ? overview.monthProgram : overview.lifetimeProgram,
+                    },
+                  ]
+                : []),
+            ] as const).map((summary) => (
+              <div key={summary.key} className="mandal-motion-card space-y-3 rounded-2xl border border-gold-light/80 bg-[#FFFCF5] p-3.5 sm:p-4">
+                <h4 className="font-bold text-maroon">{summary.title}</h4>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <StatCard label="एकूण जमा" value={summary.totals.income} symbol={overview.currencySymbol} kind="income" />
+                  <StatCard label="एकूण खर्च" value={summary.totals.expense} symbol={overview.currencySymbol} kind="expense" />
+                  <StatCard label="निव्वळ शिल्लक" value={calculateDashboardBalance(summary.totals)} symbol={overview.currencySymbol} kind="balance" />
+                </div>
               </div>
-            </div>
-          ))}
-          <p className="text-xs leading-relaxed text-gray-500">
-            {showProgramSummary
-              ? 'दोन्ही सारांशांमध्ये फक्त मंजूर आणि रद्द न केलेले व्यवहार समाविष्ट आहेत. येथे फक्त सक्रिय (बंद न केलेले) कार्यक्रमांचा हिशोब दिसतो; बंद कार्यक्रमांचा तपशील मासिक अहवालामध्ये उपलब्ध आहे. Dashboard वर वैयक्तिक व्यवहार, पावत्या किंवा देणगीदारांची माहिती दिसत नाही.'
-              : 'सारांशामध्ये फक्त मंजूर आणि रद्द न केलेले व्यवहार समाविष्ट आहेत. सध्या कोणताही सक्रिय कार्यक्रम नसल्याने कार्यक्रम आर्थिक सारांश लपवला आहे; बंद कार्यक्रमांचा तपशील मासिक अहवालामध्ये उपलब्ध आहे. Dashboard वर वैयक्तिक व्यवहार, पावत्या किंवा देणगीदारांची माहिती दिसत नाही.'}
-          </p>
-        </div>
-      </section>
+            ))}
+            <p className="text-xs leading-relaxed text-gray-500">
+              {showProgramSummary
+                ? 'दोन्ही सारांशांमध्ये फक्त मंजूर आणि रद्द न केलेले व्यवहार समाविष्ट आहेत. येथे फक्त सक्रिय (बंद न केलेले) कार्यक्रमांचा हिशोब दिसतो; बंद कार्यक्रमांचा तपशील मासिक अहवालामध्ये उपलब्ध आहे. Dashboard वर वैयक्तिक व्यवहार, पावत्या किंवा देणगीदारांची माहिती दिसत नाही.'
+                : 'सारांशामध्ये फक्त मंजूर आणि रद्द न केलेले व्यवहार समाविष्ट आहेत. सध्या कोणताही सक्रिय कार्यक्रम नसल्याने कार्यक्रम आर्थिक सारांश लपवला आहे; बंद कार्यक्रमांचा तपशील मासिक अहवालामध्ये उपलब्ध आहे. Dashboard वर वैयक्तिक व्यवहार, पावत्या किंवा देणगीदारांची माहिती दिसत नाही.'}
+            </p>
+          </div>
+        </section>
+      )}
 
       {/* 5. ॲपबद्दल माहिती */}
       <div id="dashboard-about">

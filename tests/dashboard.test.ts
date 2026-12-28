@@ -41,12 +41,13 @@ describe('Dashboard overview and role-based access', () => {
       });
       assert.ok(normalized);
       assert.equal(normalized.role, role);
-      assert.equal(calculateDashboardBalance(normalized.month), 7500);
-      assert.equal(calculateDashboardBalance(normalized.lifetime), 32000);
-      assert.equal(calculateDashboardBalance(normalized.monthRegular), 6000);
-      assert.equal(calculateDashboardBalance(normalized.monthProgram), 1500);
-      assert.equal(calculateDashboardBalance(normalized.lifetimeRegular), 20000);
-      assert.equal(calculateDashboardBalance(normalized.lifetimeProgram), 12000);
+      const canViewFinance = role === 'admin' || role === 'sub_admin';
+      assert.equal(calculateDashboardBalance(normalized.month), canViewFinance ? 7500 : 0);
+      assert.equal(calculateDashboardBalance(normalized.lifetime), canViewFinance ? 32000 : 0);
+      assert.equal(calculateDashboardBalance(normalized.monthRegular), canViewFinance ? 6000 : 0);
+      assert.equal(calculateDashboardBalance(normalized.monthProgram), canViewFinance ? 1500 : 0);
+      assert.equal(calculateDashboardBalance(normalized.lifetimeRegular), canViewFinance ? 20000 : 0);
+      assert.equal(calculateDashboardBalance(normalized.lifetimeProgram), canViewFinance ? 12000 : 0);
     }
 
     assert.equal(getDashboardRoleLabel('admin'), 'Admin');
@@ -64,7 +65,7 @@ describe('Dashboard overview and role-based access', () => {
   it('strips unexpected transaction detail fields so Dashboard stays aggregate-only', () => {
     const normalized = normalizeDashboardOverview({
       mandalId: 'm-1',
-      role: 'user',
+      role: 'admin',
       mandalName: 'श्री सुंदरकांड मंडळ',
       currencySymbol: '₹',
       month: { income: '1000', expense: '250.5' },

@@ -167,6 +167,9 @@ export function normalizeDashboardOverview(raw: unknown): DashboardOverview | nu
       ? (record.lifetime as Record<string, unknown>)
       : {};
 
+  const canViewFinancialSummary = canAccessManagementModules(role);
+  const hiddenTotals: DashboardTotals = { income: 0, expense: 0 };
+
   const rawEvents = Array.isArray(record.upcomingEvents) ? record.upcomingEvents : [];
   const upcomingEvents: DashboardEventItem[] = rawEvents
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object' && !Array.isArray(item)))
@@ -216,18 +219,18 @@ export function normalizeDashboardOverview(raw: unknown): DashboardOverview | nu
       typeof record.currencySymbol === 'string' && record.currencySymbol.trim()
         ? record.currencySymbol.trim()
         : '₹',
-    month: {
+    month: canViewFinancialSummary ? {
       income: toSafeNumber(monthObj.income),
       expense: toSafeNumber(monthObj.expense),
-    },
-    lifetime: {
+    } : hiddenTotals,
+    lifetime: canViewFinancialSummary ? {
       income: toSafeNumber(lifetimeObj.income),
       expense: toSafeNumber(lifetimeObj.expense),
-    },
-    monthRegular: normalizeTotals(record.monthRegular),
-    monthProgram: normalizeTotals(record.monthProgram),
-    lifetimeRegular: normalizeTotals(record.lifetimeRegular),
-    lifetimeProgram: normalizeTotals(record.lifetimeProgram),
+    } : hiddenTotals,
+    monthRegular: canViewFinancialSummary ? normalizeTotals(record.monthRegular) : hiddenTotals,
+    monthProgram: canViewFinancialSummary ? normalizeTotals(record.monthProgram) : hiddenTotals,
+    lifetimeRegular: canViewFinancialSummary ? normalizeTotals(record.lifetimeRegular) : hiddenTotals,
+    lifetimeProgram: canViewFinancialSummary ? normalizeTotals(record.lifetimeProgram) : hiddenTotals,
     ...(typeof record.activeProgramCount === 'number' ||
     (typeof record.activeProgramCount === 'string' && record.activeProgramCount.trim() !== '')
       ? {
