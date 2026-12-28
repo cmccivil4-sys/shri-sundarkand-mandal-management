@@ -31,6 +31,7 @@ create_test_database() {
   created_databases+=("$db")
   psql --set=ON_ERROR_STOP=1 --dbname="$db" <<'SQL'
 CREATE SCHEMA auth;
+CREATE SCHEMA extensions;
 CREATE TABLE auth.users (id uuid PRIMARY KEY, email text);
 CREATE FUNCTION auth.uid() RETURNS uuid
 LANGUAGE sql STABLE
@@ -102,13 +103,34 @@ SQL
 }
 
 
+assert_security_rpc_role_authorization() {
+  local db="$1"
+  psql --set=ON_ERROR_STOP=1 --dbname="$db" --file="$repo_root/scripts/test-security-rpc-role-authorization.sql"
+}
+
 assert_private_table_privilege_baseline() {
   local db="$1"
+
+  # Minimal fixture for worker tables and the actual production grant migrations.
+  psql --set=ON_ERROR_STOP=1 --dbname="$db" <<'SQL'
+CREATE TABLE IF NOT EXISTS public.birthday_notification_settings (mandal_id uuid PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS public.mandal_directory_members (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  mandal_id uuid NOT NULL REFERENCES public.mandals(id)
+);
+CREATE TABLE IF NOT EXISTS public.birthday_notification_logs (
+  id uuid PRIMARY KEY,
+  mandal_id uuid NOT NULL REFERENCES public.mandals(id)
+);
+SQL
+  run_migration "$db" "20261224090000_v2_manager_authorization_helper.sql"
+  run_migration "$db" "20261224055051_v2_bhajan_upload_session_hardening.sql"
+  run_migration "$db" "20261224055535_v2_birthday_sms_delivery_webhooks.sql"
+  run_migration "$db" "20261224170000_v2_birthday_worker_service_grants.sql"
+
   psql --set=ON_ERROR_STOP=1 --dbname="$db" <<'SQL'
 CREATE TABLE IF NOT EXISTS public.admin_security_pin_events (id uuid PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS public.admin_security_pins (id uuid PRIMARY KEY);
-CREATE TABLE IF NOT EXISTS public.bhajan_library_upload_sessions (id uuid PRIMARY KEY);
-CREATE TABLE IF NOT EXISTS public.birthday_notification_sms_webhook_tokens (id uuid PRIMARY KEY);
 ALTER TABLE public.admin_security_pin_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admin_security_pins ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bhajan_library_upload_sessions ENABLE ROW LEVEL SECURITY;
@@ -162,7 +184,6 @@ do
   run_migration "$clean_db" "$migration"
 done
 assert_migration_schema "$clean_db"
-assert_private_table_privilege_baseline "$clean_db"
 
 for migration in \
   05_phase3_1_preflight_and_ledger_alignment.sql \
@@ -172,6 +193,11 @@ do
   run_migration "$clean_db" "$migration"
 done
 assert_migration_schema "$clean_db"
+run_migration "$clean_db" "11_admin_security_pin_preflight.sql"
+run_migration "$clean_db" "15_role_based_dashboard_access.sql"
+run_migration "$clean_db" "16_dashboard_rpc_minimal_payload.sql"
+assert_private_table_privilege_baseline "$clean_db"
+assert_security_rpc_role_authorization "$clean_db"
 
 create_test_database "$upgrade_db"
 for migration in \
@@ -186,6 +212,10 @@ do
   run_migration "$upgrade_db" "$migration"
 done
 assert_migration_schema "$upgrade_db"
+run_migration "$upgrade_db" "11_admin_security_pin_preflight.sql"
+run_migration "$upgrade_db" "15_role_based_dashboard_access.sql"
+run_migration "$upgrade_db" "16_dashboard_rpc_minimal_payload.sql"
 assert_private_table_privilege_baseline "$upgrade_db"
+assert_security_rpc_role_authorization "$upgrade_db"
 
-echo "Migration clean-install, rerun, legacy-upgrade, and private-table privilege checks passed."
+echo "Migration clean-install, rerun, legacy-upgrade, private-table privilege, and Admin/Co-Admin/Member/User authorization checks passed."
