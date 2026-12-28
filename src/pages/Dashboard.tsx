@@ -687,8 +687,8 @@ const Dashboard: React.FC = () => {
         </section>
       )}
 
+      {/* 4. स्वतंत्र आर्थिक सारांश (Admin / Co-Admin only) */}
       {canManageDashboard && (
-        {/* 4. स्वतंत्र आर्थिक सारांश */}
         <section
           id="dashboard-finance"
           className="mandal-motion-card space-y-4 rounded-2xl border border-gold-light bg-white p-4 shadow-sm sm:p-5"
@@ -735,8 +735,6 @@ const Dashboard: React.FC = () => {
             </p>
           </div>
         </section>
-  
-  
       )}
 
       {/* 5. ॲपबद्दल माहिती */}
