@@ -31,6 +31,7 @@ create_test_database() {
   created_databases+=("$db")
   psql --set=ON_ERROR_STOP=1 --dbname="$db" <<'SQL'
 CREATE SCHEMA auth;
+CREATE SCHEMA extensions;
 CREATE TABLE auth.users (id uuid PRIMARY KEY, email text);
 CREATE FUNCTION auth.uid() RETURNS uuid
 LANGUAGE sql STABLE
