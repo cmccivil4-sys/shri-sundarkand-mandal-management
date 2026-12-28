@@ -242,6 +242,25 @@ Deno.serve(async (req: Request) => {
       return json({ item }, 201, headers);
     }
 
+    if (action === "view") {
+      const itemId = String(body.itemId ?? "");
+      const { data: item, error } = await ctx.userClient.from("bhajan_library_items")
+        .select("title,file_name,storage_path,mime_type,is_published")
+        .eq("id", itemId).eq("mandal_id", ctx.mandalId).maybeSingle();
+      if (error || !item || (!ctx.isManager && item.is_published !== true)) {
+        throw new Error("Bhajan file is not available for in-app viewing on this account.");
+      }
+      const { data: signed, error: signedError } = await ctx.admin.storage.from(BUCKET)
+        .createSignedUrl(item.storage_path, 300);
+      if (signedError || !signed?.signedUrl) throw new Error("A secure viewing link could not be created.");
+      return json({
+        view_url: signed.signedUrl,
+        mime_type: item.mime_type,
+        file_name: item.file_name || item.title,
+        expires_in: 300,
+      }, 200, headers);
+    }
+
     if (action === "download") {
       // Members and regular Users may read the published library in-app, but
       // document downloads are restricted to Admin and Co-Admin accounts.
