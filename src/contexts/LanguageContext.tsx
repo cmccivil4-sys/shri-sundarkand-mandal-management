@@ -833,6 +833,10 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "Forgot Password": "पासवर्ड भूल गए हैं?",
     "Password reset": "पासवर्ड रीसेट",
     "हा कार्यक्रम कायमचा हटवायचा आहे का?": "क्या इस कार्यक्रम को स्थायी रूप से हटाना है?",
+    "संस्कृत": "संस्कृत",
+    "इतर": "अन्य",
+    "भजन माहिती": "भजन की जानकारी",
+    "उदा. doha-01": "उदाहरण: doha-01",
 
   },
   en: {
@@ -1567,6 +1571,10 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "Forgot Password": "Forgot Password",
     "Password reset": "Password reset",
     "हा कार्यक्रम कायमचा हटवायचा आहे का?": "Permanently delete this program?",
+    "संस्कृत": "Sanskrit",
+    "इतर": "Other",
+    "भजन माहिती": "Bhajan details",
+    "उदा. doha-01": "e.g. doha-01",
 
   }
 };
