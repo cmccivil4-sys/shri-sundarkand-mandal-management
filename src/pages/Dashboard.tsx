@@ -146,7 +146,7 @@ const Dashboard: React.FC = () => {
   const recent = [...snapshot.transactions].filter(tx=>!tx.cancelled).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt)).slice(0,8);
   return <div className="mx-auto max-w-7xl space-y-6">
     <div className="flex flex-col justify-between gap-3 border-b pb-4 sm:flex-row sm:items-center">
-      <div><h2 className="text-2xl font-bold text-gray-900">डॅशबोर्ड</h2><p className="mt-1 text-sm text-gray-500">{snapshot.settings.mandalName} · Supabase Cloud</p></div>
+      <div><h2 className="text-2xl font-bold text-gray-900">डॅशबोर्ड</h2><p className="mt-1 text-sm text-gray-500"><span data-no-translate>{snapshot.settings.mandalName}</span> · Supabase Cloud</p></div>
       <div className="flex gap-2"><button onClick={()=>setView('month')} className={`rounded-lg px-3 py-2 text-sm ${view==='month'?'bg-forest text-white':'border bg-white'}`}><CalendarDays className="mr-1 inline h-4 w-4"/>चालू महिना</button><button onClick={()=>setView('all')} className={`rounded-lg px-3 py-2 text-sm ${view==='all'?'bg-forest text-white':'border bg-white'}`}>सर्वकालीन</button><button onClick={load} className="rounded-lg border bg-white px-3 py-2" title="Refresh"><RefreshCw className="h-4 w-4"/></button></div>
     </div>
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3"><StatCard label={view==='month'?monthTitle(currentMonth):'सर्वकालीन जमा'} value={shown.totalIncome} symbol={snapshot.settings.currencySymbol} kind="income"/><StatCard label="एकूण खर्च" value={shown.totalExpense} symbol={snapshot.settings.currencySymbol} kind="expense"/><StatCard label="निव्वळ शिल्लक" value={shown.balance} symbol={snapshot.settings.currencySymbol} kind="balance"/></div>
