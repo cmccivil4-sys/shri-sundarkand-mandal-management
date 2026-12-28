@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowDownUp,
   ChevronDown,
@@ -478,13 +479,13 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
       </div>
 
       {/* Floating Action Menu */}
-      {menuAnchor && menuAccount && menuGuard && (
+      {menuAnchor && menuAccount && menuGuard && createPortal((
         <div
           ref={menuRef}
           role="menu"
           aria-label={`Actions menu for ${menuAccount.full_name || menuAccount.email}`}
           style={{ top: menuAnchor.top, left: menuAnchor.left }}
-          className="fixed z-50 w-56 rounded-xl border bg-white py-1.5 shadow-lg"
+          className="fixed z-[1000] max-h-[calc(100dvh-24px)] w-56 overflow-y-auto overscroll-contain rounded-xl border bg-white py-1.5 shadow-lg"
         >
           <div className="px-3 py-1.5 border-b text-[11px] font-semibold uppercase tracking-wide text-gray-500 flex items-center gap-1.5">
             <UserCog className="h-3.5 w-3.5 text-forest" />
@@ -514,7 +515,9 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
             <span>Remove Account</span>
           </button>
         </div>
-      )}
+      ), document.body)}
+
+
 
       {/* Designation / Account Removal Confirmation Modal */}
       <Modal
