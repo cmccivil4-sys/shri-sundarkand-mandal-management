@@ -206,6 +206,33 @@ const PathBookingPanel: React.FC<{ canManage?: boolean }> = ({ canManage = true 
     } finally { setSaving(false); }
   };
 
+  const buildReceiptText = (request: V2PathBookingRequest) => [
+    'श्री सुंदरकांड मंडळ उर्जानगर',
+    'पाठ बुकिंग पावती',
+    `कुटुंबाचे नाव: ${request.familyName ?? ''}`,
+    `मोबाईल: ${request.mobile ?? ''}`,
+    `बुकिंग प्रकार: ${request.bookingType === 'TEMPLE' ? 'शनिवार मंदिर' : request.bookingType === 'HOME' ? 'घर येथे पाठ' : 'इतर ठिकाणी पाठ'}`,
+    `तारीख: ${dateLabel(request.serviceDate)}`,
+    `वेळ: ${timeLabel(request.startTime)} ते ${timeLabel(request.endTime)}`,
+    `स्थिती: ${statusLabel[request.status] ?? request.status}`,
+    request.address ? `पत्ता: ${request.address}` : '',
+    request.specialInstructions ? `विशेष सूचना: ${request.specialInstructions}` : '',
+  ].filter(Boolean).join('\\n');
+
+  const shareReceiptOnWhatsApp = (request: V2PathBookingRequest) => {
+    const text = buildReceiptText(request);
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const copyReceipt = async (request: V2PathBookingRequest) => {
+    try {
+      await navigator.clipboard.writeText(buildReceiptText(request));
+      setNotice({ kind: 'ok', message: 'बुकिंग पावती कॉपी केली आहे.' });
+    } catch {
+      setNotice({ kind: 'error', message: 'पावती कॉपी करता आली नाही. कृपया WhatsApp पर्याय वापरा.' });
+    }
+  };
+
   return (
     <section className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -416,6 +443,18 @@ const PathBookingPanel: React.FC<{ canManage?: boolean }> = ({ canManage = true 
             {manager && ['APPROVED', 'RESCHEDULED', 'PENDING'].includes(request.status) && (
               <button type="button" disabled={saving} onClick={() => void review(request.id, 'CANCEL')}
                 className="mt-2 rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-700 disabled:opacity-50">बुकिंग रद्द करा</button>
+            )}
+            {request.familyName && request.mobile && (
+              <div className="mt-3 flex flex-wrap gap-2 border-t border-amber-100 pt-3">
+                <button type="button" onClick={() => shareReceiptOnWhatsApp(request)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-green-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-800">
+                  WhatsApp पावती
+                </button>
+                <button type="button" onClick={() => void copyReceipt(request)}
+                  className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-sm font-semibold text-maroon hover:bg-amber-50">
+                  शेअर / कॉपी
+                </button>
+              </div>
             )}
           </article>
         ))}
