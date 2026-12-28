@@ -977,7 +977,7 @@ const Programs: React.FC = () => {
                   </span>
                 </div>
                 {selectedProgram.description && (
-                  <p className="text-sm text-stone-700 leading-relaxed">{selectedProgram.description}</p>
+                  <p className="text-sm text-stone-700 leading-relaxed" data-no-translate>{selectedProgram.description}</p>
                 )}
               </div>
 
@@ -1130,7 +1130,7 @@ const Programs: React.FC = () => {
             {entryMode === 'INCOME' && isAdmin && selectedProgram.status !== 'COMPLETED' && (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3">
                 <h4 className="mb-2 text-sm font-semibold text-emerald-900">
-                  नवीन जमा नोंद — {selectedProgram.name}
+                  <span>नवीन जमा नोंद — </span><span data-no-translate>{selectedProgram.name}</span>
                 </h4>
                 <IncomeForm
                   fixedProgramId={selectedProgram.id}
@@ -1146,7 +1146,7 @@ const Programs: React.FC = () => {
             {entryMode === 'EXPENSE' && selectedProgram.status !== 'COMPLETED' && (
               <div className="rounded-xl border border-red-200 bg-red-50/40 p-3">
                 <h4 className="mb-2 text-sm font-semibold text-red-900">
-                  नवीन खर्च नोंद — {selectedProgram.name}
+                  <span>नवीन खर्च नोंद — </span><span data-no-translate>{selectedProgram.name}</span>
                 </h4>
                 <ExpenseForm
                   fixedProgramId={selectedProgram.id}
