@@ -1687,12 +1687,16 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
     }
     let active = true;
     const persistPreAuthChoice = (preferred: AppLanguage) => {
-      setPendingPreAuthLanguage(false);
       Promise.resolve().then(async () => {
         const { error } = await supabase.auth.updateUser({ data: { preferred_language: preferred } });
-        if (!error) writePreAuthLanguage(preferred);
+        if (!error) {
+          writePreAuthLanguage(preferred);
+          setPendingPreAuthLanguage(false);
+        } else {
+          setPendingPreAuthLanguage(true);
+        }
       }).catch(() => {
-        // The stored device preference will be retried when the user signs in again.
+        setPendingPreAuthLanguage(true);
       });
     };
     const load = async () => {
@@ -1707,9 +1711,6 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
       } else if (isAppLanguage(saved)) {
         setLanguageState(saved);
         writePreAuthLanguage(saved);
-      } else if (preAuthLanguage) {
-        setLanguageState(preAuthLanguage);
-        if (data.user) persistPreAuthChoice(preAuthLanguage);
       } else {
         setLanguageState('mr');
       }
@@ -1730,9 +1731,6 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
         } else if (isAppLanguage(saved)) {
           setLanguageState(saved);
           writePreAuthLanguage(saved);
-        } else if (preAuthLanguage) {
-          setLanguageState(preAuthLanguage);
-          if (event === 'SIGNED_IN') persistPreAuthChoice(preAuthLanguage);
         } else {
           setLanguageState('mr');
         }
