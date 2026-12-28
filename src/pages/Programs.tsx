@@ -56,8 +56,18 @@ import {
   type ProgramStatus,
 } from '../utils/programs';
 
+const appLocale = (): string =>
+  document.documentElement.lang === 'hi' ? 'hi-IN' : document.documentElement.lang === 'en' ? 'en-IN' : 'mr-IN';
+
 const formatMoney = (value: number, symbol = '₹'): string =>
-  `${symbol}${value.toLocaleString(document.documentElement.lang === 'hi' ? 'hi-IN' : document.documentElement.lang === 'en' ? 'en-IN' : 'mr-IN', { maximumFractionDigits: 2 })}`;
+  `${symbol}${value.toLocaleString(appLocale(), { maximumFractionDigits: 2 })}`;
+
+const formatProgramDate = (value: string): string => {
+  const date = new Date(`${value}T12:00:00`);
+  return Number.isNaN(date.getTime())
+    ? formatProgramDateMarathi(value)
+    : date.toLocaleDateString(appLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
+};
 
 const STATUS_LABEL_BY_TX: Record<LedgerRow['approval_status'], string> = {
   APPROVED: 'मंजूर',
@@ -114,7 +124,7 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
             </h4>
             <p className="mt-1 flex items-center gap-1.5 text-xs text-stone-600">
               <Calendar className="h-3.5 w-3.5 shrink-0 text-amber-700" />
-              <span>{formatProgramDateMarathi(program.date)}</span>
+              <span>{formatProgramDate(program.date)}</span>
             </p>
           </div>
           <span
@@ -974,7 +984,7 @@ const Programs: React.FC = () => {
                     <span>{PROGRAM_STATUS_META[selectedProgram.status].sectionTitle}</span>
                   </span>
                   <span className="text-xs text-stone-600">
-                    {formatProgramDateMarathi(selectedProgram.date)}
+                    {formatProgramDate(selectedProgram.date)}
                   </span>
                 </div>
                 {selectedProgram.description && (
