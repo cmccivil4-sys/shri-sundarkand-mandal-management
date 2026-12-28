@@ -144,4 +144,42 @@ BEGIN
 END;
 $test$;
 
+-- Service-role workers retain the minimum table privileges needed for uploads and SMS delivery.
+DO $service_role$
+DECLARE
+  v_table text;
+BEGIN
+  FOREACH v_table IN ARRAY ARRAY[
+    'bhajan_library_upload_sessions',
+    'birthday_notification_sms_webhook_tokens',
+    'birthday_notification_sms_events'
+  ] LOOP
+    IF NOT has_table_privilege('service_role', format('public.%I', v_table), 'SELECT')
+       OR NOT has_table_privilege('service_role', format('public.%I', v_table), 'INSERT')
+       OR NOT has_table_privilege('service_role', format('public.%I', v_table), 'UPDATE')
+       OR NOT has_table_privilege('service_role', format('public.%I', v_table), 'DELETE') THEN
+      RAISE EXCEPTION 'service_role is missing required worker CRUD access on %', v_table;
+    END IF;
+  END LOOP;
+
+  FOREACH v_table IN ARRAY ARRAY[
+    'birthday_notification_settings',
+    'mandal_directory_members',
+    'mandal_members',
+    'mandals'
+  ] LOOP
+    IF NOT has_table_privilege('service_role', format('public.%I', v_table), 'SELECT') THEN
+      RAISE EXCEPTION 'service_role is missing required birthday worker read access on %', v_table;
+    END IF;
+  END LOOP;
+
+  IF NOT has_table_privilege('authenticated', 'public.birthday_notification_sms_events', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.birthday_notification_sms_events', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.birthday_notification_sms_events', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.birthday_notification_sms_events', 'DELETE') THEN
+    RAISE EXCEPTION 'SMS event history must be read-only for authenticated users.';
+  END IF;
+END;
+$service_role$;
+
 ROLLBACK;
