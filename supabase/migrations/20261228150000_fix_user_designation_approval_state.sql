@@ -1,3 +1,5 @@
+BEGIN;
+
 -- Keep account designation changes and registration approval state consistent.
 -- A User designation intentionally has no mandal_members row. Old approved
 -- requests must be withdrawn too, otherwise stale approval state remains.
@@ -90,3 +92,5 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.set_mandal_user_account_role(uuid, uuid, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.set_mandal_user_account_role(uuid, uuid, text) TO authenticated;
+
+COMMIT;
