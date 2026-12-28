@@ -782,7 +782,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "Sign up": "साइन अप",
     "Reset email": "रीसेट ईमेल",
     "Email verification": "ईमेल सत्यापन",
-    "Forgot Password": "पासवर्ड भूल गए?",
+    "Forgot Password": "पासवर्ड भूल गए हैं?",
     "Password reset": "पासवर्ड रीसेट",
 
   },
