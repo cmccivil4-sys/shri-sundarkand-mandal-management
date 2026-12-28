@@ -266,10 +266,10 @@ const PathBookingPanel: React.FC = () => {
               <div>
                 <p className="font-medium text-gray-800">{dateLabel(request.serviceDate)} · {timeLabel(request.startTime)} – {timeLabel(request.endTime)}</p>
                 {manager && <div className="mt-1 text-sm text-gray-600">
-                  <p>{request.familyName} · {request.mobile}</p>
-                  <p>{request.address}</p>
-                  {request.specialInstructions && <p>सूचना: {request.specialInstructions}</p>}
-                  {request.adminNotes && <p>Admin नोंद: {request.adminNotes}</p>}
+                  <p><span data-no-translate>{request.familyName}</span> · <span data-no-translate>{request.mobile}</span></p>
+                  <p data-no-translate>{request.address}</p>
+                  {request.specialInstructions && <p>सूचना: <span data-no-translate>{request.specialInstructions}</span></p>}
+                  {request.adminNotes && <p>Admin नोंद: <span data-no-translate>{request.adminNotes}</span></p>}
                 </div>}
               </div>
               <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700">{statusLabel[request.status] ?? request.status}</span>
