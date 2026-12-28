@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays, Wallet, RefreshCw, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
-import { loadCloudFinancialSnapshot, loadMemberDashboardSummary, loadUserDashboardOverview, buildCloudMonthSummary, buildCloudLifetimeSummary, type CloudFinancialSnapshot, type CloudScopedSummary, type MemberDashboardSummary, type UserDashboardOverview } from '../services/cloudReportingService';
+import { loadCloudFinancialSnapshot, loadUserDashboardOverview, buildCloudMonthSummary, buildCloudLifetimeSummary, type CloudFinancialSnapshot, type CloudScopedSummary, type UserDashboardOverview } from '../services/cloudReportingService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { getMonthKey } from '../utils/date';
 
@@ -107,20 +107,17 @@ const UserDashboardView: React.FC<{data:UserDashboardOverview;onRefresh:()=>void
 
 const Dashboard: React.FC = () => {
   const [snapshot,setSnapshot] = useState<CloudFinancialSnapshot|null>(null);
-  const [memberSummary,setMemberSummary] = useState<MemberDashboardSummary|null>(null);
   const [userOverview,setUserOverview] = useState<UserDashboardOverview|null>(null);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState('');
   const [view,setView] = useState<'month'|'all'>('month');
   const currentMonth = useMemo(()=>getMonthKey(new Date()),[]);
   const load = async () => {
-    setLoading(true); setError(''); setSnapshot(null); setMemberSummary(null); setUserOverview(null);
+    setLoading(true); setError(''); setSnapshot(null); setUserOverview(null);
     try {
       const context = await getActiveMandalContext();
-      if (context.role === 'user') {
+      if (context.role === 'user' || context.role === 'member') {
         setUserOverview(await loadUserDashboardOverview());
-      } else if (context.role === 'member') {
-        setMemberSummary(await loadMemberDashboardSummary());
       } else if (context.role === 'admin' || context.role === 'sub_admin') {
         setSnapshot(await loadCloudFinancialSnapshot());
       } else {
@@ -134,7 +131,6 @@ const Dashboard: React.FC = () => {
   if(loading) return <div className="p-6 text-gray-500">डॅशबोर्ड लोड होत आहे…</div>;
   if(error) return <div className="space-y-3 rounded-lg border border-red-200 bg-red-50 p-4 text-red-800"><p>{error}</p><button onClick={load} className="rounded bg-red-700 px-3 py-2 text-white">पुन्हा प्रयत्न करा</button></div>;
   if(userOverview) return <UserDashboardView data={userOverview} onRefresh={load}/>;
-  if(memberSummary) return <MemberDashboardView data={memberSummary} view={view} onView={setView} onRefresh={load}/>;
   if(!snapshot) return null;
   const monthly = buildCloudMonthSummary(snapshot.transactions,currentMonth);
   const lifetime = buildCloudLifetimeSummary(snapshot.transactions);
