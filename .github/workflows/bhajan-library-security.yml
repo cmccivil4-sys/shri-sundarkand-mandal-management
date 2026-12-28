@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/bhajan-reader-download-restriction
+      - fix/bhajan-reader-download-restriction-v2
   pull_request:
     branches:
       - test/security-rpc-role-authorization
@@ -61,4 +62,4 @@ jobs:
         run: deno test --allow-read supabase/functions/bhajan-library/authorization_test.ts
 
       - name: Typecheck Bhajan Library Edge Function
-        run: deno check supabase/functions/bhajan-library/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/bhajan-library/index.ts
