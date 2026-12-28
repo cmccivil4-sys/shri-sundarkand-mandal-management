@@ -1681,6 +1681,18 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
   const [language,setLanguageState] = useState<AppLanguage>(() => readPreAuthLanguage() ?? 'mr');
   const textTranslationCache = useRef(new WeakMap<Text, { source: string; translated: string }>());
   const attributeTranslationCache = useRef(new WeakMap<HTMLElement, Map<string, { source: string; translated: string }>>());
+  const languageWriteQueue = useRef<Promise<void>>(Promise.resolve());
+  const languageRequestId = useRef(0);
+
+  const updateUserLanguage = useCallback((preferred: AppLanguage) => {
+    const operation = languageWriteQueue.current.then(async () => {
+      if (!supabase) return;
+      const { error } = await supabase.auth.updateUser({ data: { preferred_language: preferred } });
+      if (error) throw error;
+    });
+    languageWriteQueue.current = operation.catch(() => undefined);
+    return operation;
+  }, []);
 
   useEffect(() => {
     if (!supabase) {
@@ -1689,14 +1701,8 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
     }
     let active = true;
     const persistPreAuthChoice = (preferred: AppLanguage) => {
-      Promise.resolve().then(async () => {
-        const { error } = await supabase.auth.updateUser({ data: { preferred_language: preferred } });
-        if (!error) {
-          writePreAuthLanguage(preferred);
-          setPendingPreAuthLanguage(false);
-        } else {
-          setPendingPreAuthLanguage(true);
-        }
+      void updateUserLanguage(preferred).then(() => {
+        setPendingPreAuthLanguage(readPreAuthLanguage() !== preferred);
       }).catch(() => {
         setPendingPreAuthLanguage(true);
       });
@@ -1739,7 +1745,7 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
       }
     });
     return () => { active = false; subscription.unsubscribe(); };
-  }, []);
+  }, [updateUserLanguage]);
 
   useEffect(() => {
     document.documentElement.lang = language === 'mr' ? 'mr' : language === 'hi' ? 'hi' : 'en';
@@ -1794,6 +1800,7 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
 
   const setLanguage = useCallback(async (next:AppLanguage) => {
     const previous = language;
+    const requestId = ++languageRequestId.current;
     setLanguageState(next);
     writePreAuthLanguage(next);
     if (!supabase) {
@@ -1805,16 +1812,18 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
       setPendingPreAuthLanguage(true);
       return;
     }
-    const {error} = await supabase.auth.updateUser({data:{preferred_language:next}});
-    if (error) {
-      setLanguageState(previous);
-      writePreAuthLanguage(previous);
-      setPendingPreAuthLanguage(false);
+    try {
+      await updateUserLanguage(next);
+      if (requestId === languageRequestId.current) setPendingPreAuthLanguage(false);
+    } catch (error) {
+      if (requestId === languageRequestId.current) {
+        setLanguageState(previous);
+        writePreAuthLanguage(previous);
+        setPendingPreAuthLanguage(false);
+      }
       throw error;
     }
-    writePreAuthLanguage(next);
-    setPendingPreAuthLanguage(false);
-  },[language]);
+  },[language, updateUserLanguage]);
 
   const value = useMemo(()=>({language,setLanguage,t:(text:string)=>translateText(text,language)}),[language,setLanguage]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
