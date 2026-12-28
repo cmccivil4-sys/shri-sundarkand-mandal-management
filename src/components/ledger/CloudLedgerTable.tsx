@@ -9,10 +9,13 @@ import { listCloudPrograms } from '../../services/cloudProgramService';
 import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../../services/cloudSettingsService';
 import { cancelLedgerTransaction, getActiveMandalContext, LedgerRow, listLedgerTransactions, reviewExpense, toExpenseTransaction, toIncomeTransaction } from '../../services/supabaseLedgerService';
 import { canShareOfficialReceipt } from '../../utils/receiptShare';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 type Kind = 'INCOME' | 'EXPENSE';
 interface Props { kind: Kind; onRefresh?: () => void; }
 export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
+  const { language, t } = useLanguage();
+  void language;
   const [rows,setRows]=useState<LedgerRow[]>([]);
   const [programs,setPrograms]=useState<Program[]>([]);
   const [settings,setSettings]=useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
@@ -87,10 +90,10 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
         </tr></thead>
         <tbody>{filtered.length===0?<tr><td colSpan={kind==='EXPENSE'?10:9} className="p-4 text-center text-gray-500">{kind==='INCOME'?'कोणत्याही जमा नोंदी आढळल्या नाहीत.':'कोणत्याही खर्च नोंदी आढळल्या नाहीत.'}</td></tr>:filtered.map(row=><tr key={row.id} className="border-t">
           <td className="p-2 whitespace-nowrap">{row.date}</td><td className="p-2"><span data-no-translate>{row.category}</span></td><td className="p-2"><span data-no-translate>{row.description}</span></td>
-          <td className="p-2 text-right whitespace-nowrap">{Number(row.amount).toLocaleString(document.documentElement.lang === 'hi' ? 'hi-IN' : document.documentElement.lang === 'en' ? 'en-IN' : 'mr-IN')}</td><td className="p-2">{row.payment_mode}</td>
+          <td className="p-2 text-right whitespace-nowrap">{Number(row.amount).toLocaleString(document.documentElement.lang === 'hi' ? 'hi-IN' : document.documentElement.lang === 'en' ? 'en-IN' : 'mr-IN')}</td><td className="p-2">{row.payment_mode==='CASH'?t('रोख'):row.payment_mode==='BANK'?t('बँक'):row.payment_mode}</td>
           <td className="p-2">{row.scope==='REGULAR'?'नियमित':'कार्यक्रम'}</td>
           <td className="p-2"><span data-no-translate>{row.scope==='PROGRAM'?programs.find(p=>p.id===row.program_id)?.name??'-':'-'}</span></td>
-          <td className="p-2 whitespace-nowrap">{kind==='INCOME'?(row.receipt_number??'-'):(row.voucher_number??'-')}</td>
+          <td className="p-2 whitespace-nowrap"><span data-no-translate>{kind==='INCOME'?(row.receipt_number??'-'):(row.voucher_number??'-')}</span></td>
           {kind==='EXPENSE'&&<td className="p-2 whitespace-nowrap"><span className={row.approval_status==='APPROVED'?'text-green-700':row.approval_status==='REJECTED'?'text-red-700':'text-amber-700'}>{row.approval_status==='APPROVED'?'मंजूर':row.approval_status==='REJECTED'?'नामंजूर':'प्रलंबित'}</span></td>}
           <td className="p-2"><div className="flex flex-wrap gap-1">
             {canShareOfficialReceipt(row)&&<button type="button" onClick={()=>setShareRow(row)} className="inline-flex items-center gap-1 px-2 py-1 bg-green-600 hover:bg-green-700 text-white rounded"><MessageCircle className="h-3.5 w-3.5"/>पावती</button>}
