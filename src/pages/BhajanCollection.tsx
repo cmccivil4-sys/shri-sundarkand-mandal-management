@@ -121,7 +121,7 @@ const BhajanCollection: React.FC = () => {
           </article>)}</div>}
       </section>
 
-      <Modal isOpen={Boolean(activeDoc)} onClose={() => setActiveDoc(null)} title={activeDoc?.title ?? 'भजन माहिती'}>
+      <Modal isOpen={Boolean(activeDoc)} onClose={() => setActiveDoc(null)} title={activeDoc?.title ?? 'भजन माहिती'} titleNoTranslate={Boolean(activeDoc)}>
         {activeDoc && <div className="space-y-3"><p className="text-sm text-stone-600">{activeDoc.language} · {activeDoc.category} · <span data-no-translate>{activeDoc.fileName}</span></p><p className="whitespace-pre-line rounded-lg bg-cream p-4 text-sm leading-7">पहिली ओळ: <span data-no-translate>{activeDoc.firstLine}</span>{!activeDoc.firstLine && 'माहिती उपलब्ध नाही.'}</p><button type="button" onClick={() => void download(activeDoc)} className="rounded-lg bg-maroon px-4 py-2 text-sm text-white">पूर्ण दस्तऐवज डाउनलोड करा</button></div>}
       </Modal>
 
