@@ -266,9 +266,9 @@ GRANT EXECUTE ON FUNCTION public.get_path_booking_calendar(date, date) TO authen
 
 -- Member accounts now use the same non-financial dashboard as User accounts.
 -- Disable the previous aggregate-only member endpoint to prevent direct RPC access.
-DO $
+DO $migration$
 BEGIN
   IF to_regprocedure('public.get_member_dashboard_summary(uuid)') IS NOT NULL THEN
     EXECUTE 'REVOKE ALL ON FUNCTION public.get_member_dashboard_summary(uuid) FROM PUBLIC, anon, authenticated';
   END IF;
-END $;
+END $migration$;
