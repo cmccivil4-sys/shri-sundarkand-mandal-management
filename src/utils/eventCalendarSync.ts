@@ -135,7 +135,7 @@ function toIsoDate(dt: Date): string {
   ).padStart(2, '0')}`;
 }
 
-export function getProgramEndDate(program: Pick<Program, 'date' | 'endDate'>): string {
+export function getProgramEndDate(program: { date: string; endDate?: string | null }): string {
   const start = program.date.slice(0, 10);
   const end = program.endDate ? program.endDate.slice(0, 10) : '';
   return end && end >= start ? end : start;
