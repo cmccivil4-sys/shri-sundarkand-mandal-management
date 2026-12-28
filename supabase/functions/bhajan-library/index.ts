@@ -21,8 +21,6 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
 function cors(req: Request) {
   const origin = req.headers.get("Origin") ?? "";
   const allow = new Set([
-    "https://shri-sundarkand-mandal-management.vercel.app",
-    "https://shri-sundarkand-mandal-management-git-staging-sundarkand-mandal.vercel.app",
     "capacitor://localhost",
     "https://localhost",
     "http://localhost",
@@ -30,12 +28,7 @@ function cors(req: Request) {
       try { return new URL(v.trim()).origin; } catch { return ""; }
     }).filter(Boolean),
   ]);
-  let allowed = allow.has(origin);
-  if (!allowed && origin) {
-    try {
-      allowed = /^shri-sundarkand-mandal-management-[a-z0-9-]+-sundarkand-mandal\.vercel\.app$/.test(new URL(origin).hostname);
-    } catch { /* invalid origin */ }
-  }
+  const allowed = allow.has(origin);
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
