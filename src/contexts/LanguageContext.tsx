@@ -2,6 +2,28 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { supabase } from '../lib/supabase';
 
 export type AppLanguage = 'mr' | 'hi' | 'en';
+const PREAUTH_LANGUAGE_KEY = 'ssm_preferred_language';
+
+const isAppLanguage = (value: unknown): value is AppLanguage =>
+  value === 'mr' || value === 'hi' || value === 'en';
+
+const readPreAuthLanguage = (): AppLanguage | null => {
+  try {
+    const value = window.localStorage.getItem(PREAUTH_LANGUAGE_KEY);
+    return isAppLanguage(value) ? value : null;
+  } catch {
+    return null;
+  }
+};
+
+const writePreAuthLanguage = (value: AppLanguage): void => {
+  try {
+    window.localStorage.setItem(PREAUTH_LANGUAGE_KEY, value);
+  } catch {
+    // Keep the in-memory language choice if browser storage is unavailable.
+  }
+};
+
 type Dictionary = Record<string, string>;
 
 const dictionaries: Record<AppLanguage, Dictionary> = {
@@ -1600,20 +1622,48 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
   const [language,setLanguageState] = useState<AppLanguage>('mr');
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) {
+      setLanguageState(readPreAuthLanguage() ?? 'mr');
+      return;
+    }
     let active = true;
+    const persistPreAuthChoice = (preferred: AppLanguage) => {
+      Promise.resolve().then(async () => {
+        const { error } = await supabase.auth.updateUser({ data: { preferred_language: preferred } });
+        if (!error) writePreAuthLanguage(preferred);
+      });
+    };
     const load = async () => {
+      const preAuthLanguage = readPreAuthLanguage();
       const {data} = await supabase.auth.getUser();
       const saved = data.user?.user_metadata?.preferred_language;
-      if (active && (saved === 'mr' || saved === 'hi' || saved === 'en')) setLanguageState(saved);
-      else if (active) setLanguageState('mr');
+      if (!active) return;
+      if (isAppLanguage(saved)) {
+        setLanguageState(saved);
+        writePreAuthLanguage(saved);
+      } else if (preAuthLanguage) {
+        setLanguageState(preAuthLanguage);
+        if (data.user) persistPreAuthChoice(preAuthLanguage);
+      } else {
+        setLanguageState('mr');
+      }
     };
     void load();
     const {data:{subscription}} = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT' || !session) setLanguageState('mr');
-      else if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') {
+      if (event === 'SIGNED_OUT' || !session) {
+        setLanguageState(readPreAuthLanguage() ?? 'mr');
+      } else if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') {
         const saved = session.user.user_metadata?.preferred_language;
-        setLanguageState(saved === 'mr' || saved === 'hi' || saved === 'en' ? saved : 'mr');
+        const preAuthLanguage = readPreAuthLanguage();
+        if (isAppLanguage(saved)) {
+          setLanguageState(saved);
+          writePreAuthLanguage(saved);
+        } else if (preAuthLanguage) {
+          setLanguageState(preAuthLanguage);
+          if (event === 'SIGNED_IN') persistPreAuthChoice(preAuthLanguage);
+        } else {
+          setLanguageState('mr');
+        }
       }
     });
     return () => { active = false; subscription.unsubscribe(); };
@@ -1661,12 +1711,17 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
   const setLanguage = useCallback(async (next:AppLanguage) => {
     const previous = language;
     setLanguageState(next);
+    writePreAuthLanguage(next);
     if (!supabase) return;
+    const {data, error:readError} = await supabase.auth.getUser();
+    if (readError || !data.user) return;
     const {error} = await supabase.auth.updateUser({data:{preferred_language:next}});
     if (error) {
       setLanguageState(previous);
+      writePreAuthLanguage(previous);
       throw error;
     }
+    writePreAuthLanguage(next);
   },[language]);
 
   const value = useMemo(()=>({language,setLanguage,t:(text:string)=>translateText(text,language)}),[language,setLanguage]);
