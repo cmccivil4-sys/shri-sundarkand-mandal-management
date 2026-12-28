@@ -96,7 +96,8 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "Forgot Password": "पासवर्ड विसरलात?",
     "Password reset": "पासवर्ड रीसेट",
 
-  },
+  },    "Only Admin or Co-Admin can download Bhajan files.": "फक्त प्रशासक किंवा सह-प्रशासक भजन फाइल डाउनलोड करू शकतात.",
+
   hi: {
     "नोंदणीची विनंती स्वीकारली. ईमेलवर आलेला 6 अंकी OTP टाकून खाते पडताळा.":"पंजीकरण अनुरोध स्वीकार किया गया। ईमेल पर प्राप्त 6 अंकों का OTP दर्ज करके खाते का सत्यापन करें।",
     "ईमेलवर पासवर्ड रीसेट OTP कोड पाठवला आहे. ईमेल तपासा आणि खाली OTP प्रविष्ट करा.":"पासवर्ड रीसेट OTP कोड ईमेल पर भेजा गया है। ईमेल देखें और नीचे OTP दर्ज करें।",
@@ -843,6 +844,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "व्यवहार नोंदवलेले आहेत.": "लेन-देन दर्ज हैं।",
     "शोध...": "खोजें...",
     "प्रलंबित खर्च": "लंबित खर्च",
+    "Only Admin or Co-Admin can download Bhajan files.": "केवल Admin या Co-Admin भजन फ़ाइल डाउनलोड कर सकते हैं।",
 
   },
   en: {
@@ -1587,6 +1589,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "व्यवहार नोंदवलेले आहेत.": "transactions recorded.",
     "शोध...": "Search...",
     "प्रलंबित खर्च": "Pending Expenses",
+    "Only Admin or Co-Admin can download Bhajan files.": "Only Admin or Co-Admin can download Bhajan files.",
 
   }
 };
