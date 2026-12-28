@@ -225,6 +225,17 @@ test('drafted SQL migrations are transactional, non-destructive, hardened, and s
   assert.match(hardenSql, /REVOKE ALL ON FUNCTION public\.validate_path_booking_rules\(\) FROM PUBLIC, anon, authenticated;/);
   assert.match(hardenSql, /requested_by = \(SELECT auth\.uid\(\)\)/);
 
+  const roleSql = fs.readFileSync(
+    path.resolve('supabase/migrations/20261228150000_fix_user_designation_approval_state.sql'),
+    'utf8'
+  );
+  assert.match(roleSql, /^BEGIN;/m);
+  assert.match(roleSql, /^COMMIT;/m);
+  assert.match(roleSql, /status IN \('PENDING', 'APPROVED'\)/);
+  assert.match(roleSql, /assigned_role = NULL/);
+  assert.match(roleSql, /USER_ACCOUNT_ROLE_CHANGED/);
+  assert.match(roleSql, /The last active Admin cannot be demoted/);
+
   const migrationFiles = fs
     .readdirSync(path.resolve('supabase/migrations'))
     .filter((f) => f.endsWith('.sql'));
