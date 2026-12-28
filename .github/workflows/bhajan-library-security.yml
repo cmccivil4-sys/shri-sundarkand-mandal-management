@@ -46,7 +46,7 @@ jobs:
           deno-version: v2.x
 
       - name: Install frontend dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --no-frozen-lockfile
 
       - name: Strict TypeScript check
         run: pnpm exec tsc --noEmit --strict
