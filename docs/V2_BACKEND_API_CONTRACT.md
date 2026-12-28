@@ -72,7 +72,7 @@ Edge Function: `POST /functions/v1/bhajan-library` with the signed-in user's Bea
 - `upload_session`: Admin/Co-Admin only. Required body fields: `fileName`, `mimeType`, `fileSize`, `title`. Returns `upload_session_id`, `storage_path`, `upload_token`, `resumable_endpoint`, and `upload_signature_header: "x-signature"`.
 - Upload the binary using TUS against the returned resumable endpoint, using the returned token in the `x-signature` header and TUS metadata `bucketName=bhajan-library`, `objectName=<storage_path>`, `contentType=<mimeType>`. Use 6 MiB chunks.
 - `finalize_upload`: Admin/Co-Admin only. Required `uploadSessionId` and `title`; optional `language`, `firstLine`, `category`, `isPublished`. The server verifies session ownership, expiry, actual object size and MIME type before inserting metadata.
-- `download`: body `{ "action": "download", "itemId": "<uuid>" }`. Returns a private signed `download_url` valid for five minutes.
+- `download`: Admin/Co-Admin only; body `{ "action": "download", "itemId": "<uuid>" }`. Returns a short-lived private signed `download_url` for manager-side administrative review. Member/User requests are rejected by the Edge Function; do not show download buttons or actions to ordinary users.
 - `update`: Admin/Co-Admin only; accepts `itemId` and supported metadata fields.
 - `delete`: Admin/Co-Admin only; accepts `itemId`.
 
