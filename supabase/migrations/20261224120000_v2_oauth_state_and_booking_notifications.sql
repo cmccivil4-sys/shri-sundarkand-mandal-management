@@ -1,18 +1,6 @@
 -- Version 2.0 Part 1C: OAuth state protection and Path Booking in-app notifications.
 
-CREATE TABLE IF NOT EXISTS public.google_drive_oauth_states (
-  state_hash text PRIMARY KEY CHECK (length(state_hash) = 64),
-  mandal_id uuid NOT NULL REFERENCES public.mandals(id) ON DELETE CASCADE,
-  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  expires_at timestamptz NOT NULL,
-  used_at timestamptz,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS google_drive_oauth_states_expiry_idx
-ON public.google_drive_oauth_states (expires_at);
-ALTER TABLE public.google_drive_oauth_states ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.google_drive_oauth_states FROM anon, authenticated;
-GRANT ALL ON public.google_drive_oauth_states TO service_role;
+-- Google Drive OAuth scaffolding was removed; this migration retains only Path Booking notifications.
 
 CREATE OR REPLACE FUNCTION public.create_path_booking(
   p_slot_id uuid,
