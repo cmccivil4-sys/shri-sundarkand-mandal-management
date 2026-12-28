@@ -115,24 +115,6 @@ export async function loadCloudFinancialSnapshot(): Promise<CloudFinancialSnapsh
 }
 
 
-export interface MemberDashboardSummary {
-  mandal_name: string;
-  currency_symbol: string;
-  current_month: string;
-  current_summary: {
-    regular_income: number | string;
-    regular_expense: number | string;
-    program_income: number | string;
-    program_expense: number | string;
-  };
-  lifetime_summary: {
-    regular_income: number | string;
-    regular_expense: number | string;
-    program_income: number | string;
-    program_expense: number | string;
-  };
-}
-
 export interface UserDashboardEvent {
   id: string;
   name: string;
@@ -163,6 +145,4 @@ export async function loadUserDashboardOverview(): Promise<UserDashboardOverview
   }
   return data as UserDashboardOverview;
 }
-
-/** Fetches aggregate-only dashboard values for ordinary members. */
 
