@@ -1,6 +1,9 @@
 name: Bhajan Library Security CI
 
 on:
+  push:
+    branches:
+      - fix/bhajan-reader-download-restriction
   pull_request:
     branches:
       - test/security-rpc-role-authorization
