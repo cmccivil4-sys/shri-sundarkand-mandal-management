@@ -277,7 +277,7 @@ export function buildProgramsByDateMap(
  * Historical events remain untouched in `programs` for calendar history.
  */
 export function selectUpcomingActiveEvents<
-  T extends Pick<Program, 'date' | 'endDate' | 'status' | 'name'>
+  T extends { date: string; endDate?: string | null; status: string; name: string }
 >(events: T[], todayKey: string): T[] {
   return [...events]
     .filter((ev) => {
