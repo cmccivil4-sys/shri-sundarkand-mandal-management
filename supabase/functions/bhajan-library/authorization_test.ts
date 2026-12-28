@@ -17,7 +17,11 @@ Deno.test("regular User cannot download Bhajan documents", () => {
   assertEquals(canDownloadBhajan("user"), false);
 });
 
-Deno.test("unknown and empty roles cannot download Bhajan documents", () => {
+Deno.test("unknown, empty, and malformed roles cannot download Bhajan documents", () => {
   assertEquals(canDownloadBhajan(""), false);
   assertEquals(canDownloadBhajan("owner"), false);
+  assertEquals(canDownloadBhajan("Admin"), false);
+  assertEquals(canDownloadBhajan(null), false);
+  assertEquals(canDownloadBhajan(undefined), false);
+  assertEquals(canDownloadBhajan({ role: "admin" }), false);
 });
