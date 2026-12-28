@@ -1,7 +1,7 @@
 -- User role may view Dashboard content and upcoming programs, but never financial aggregates.
 -- Calendar RPC exposes only slot date/time and availability, never another family's booking details.
 
-CREATE OR REPLACE FUNCTION public.get_dashboard_overview()
+CREATE OR REPLACE FUNCTION public.get_dashboard_overview_unredacted()
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
