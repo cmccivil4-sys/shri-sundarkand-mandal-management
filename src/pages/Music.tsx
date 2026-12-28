@@ -147,7 +147,7 @@ const Music: React.FC = () => {
               {activeTrack && embedUrl && (
                 <div className="overflow-hidden rounded-2xl border border-gold-light bg-white shadow-sm">
                   <div className="aspect-video w-full bg-stone-900">
-                    <iframe src={embedUrl} title={activeTrack.title} className="h-full w-full"
+                    <iframe data-no-translate src={embedUrl} title={activeTrack.title} className="h-full w-full"
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                       allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
                   </div>
