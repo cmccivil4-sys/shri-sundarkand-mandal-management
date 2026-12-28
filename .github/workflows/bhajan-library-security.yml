@@ -48,5 +48,8 @@ jobs:
       - name: Production frontend build
         run: npm run build
 
+      - name: Test Bhajan download authorization policy
+        run: deno test --allow-read supabase/functions/bhajan-library/authorization_test.ts
+
       - name: Typecheck Bhajan Library Edge Function
         run: deno check supabase/functions/bhajan-library/index.ts
