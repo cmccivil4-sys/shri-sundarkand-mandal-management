@@ -1468,7 +1468,11 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
         if (next !== node.nodeValue) node.nodeValue = next;
       });
       if (root instanceof Element) {
-        root.querySelectorAll<HTMLElement>('[placeholder],[aria-label],[title]').forEach(el => {
+        const attributeTargets: HTMLElement[] = [
+          ...(root.matches('[placeholder],[aria-label],[title]') ? [root as HTMLElement] : []),
+          ...Array.from(root.querySelectorAll<HTMLElement>('[placeholder],[aria-label],[title]')),
+        ];
+        attributeTargets.forEach(el => {
           (['placeholder','aria-label','title'] as const).forEach(attr => {
             const current = el.getAttribute(attr);
             if (current) {
