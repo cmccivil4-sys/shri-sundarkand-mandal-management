@@ -14,7 +14,7 @@ export const PathBookingSlotManager: React.FC = () => {
   }, []);
   const [slots, setSlots] = useState<V2BookingCalendarSlot[]>([]);
   const [serviceDate, setServiceDate] = useState('');
-  const [bookingType, setBookingType] = useState<V2BookingType>('TEMPLE');
+  const [bookingType, setBookingType] = useState<V2BookingType>('HOME');
   const [startTime, setStartTime] = useState('09:00');
   const [endTime, setEndTime] = useState('10:00');
   const [busy, setBusy] = useState(false);
@@ -63,12 +63,11 @@ export const PathBookingSlotManager: React.FC = () => {
     <section className="rounded-xl border border-amber-200 bg-white p-3.5 space-y-3">
       <div>
         <h4 className="text-sm font-bold text-[#6D1F1B]">बुकिंग वेळा व्यवस्थापन</h4>
-        <p className="mt-1 text-xs text-stone-600">Admin / Co-Admin येथे उपलब्ध स्लॉट तयार करतात. Member आणि User यांना फक्त उपलब्ध वेळा दिसतात.</p>
+        <p className="mt-1 text-xs text-stone-600">Admin / Co-Admin येथे घर किंवा इतर ठिकाणच्या पाठासाठी उपलब्ध स्लॉट तयार करतात. शनिवार मंदिराचे विद्यमान स्लॉट आणि Member / User यांची Booking सुविधा कायम आहे.</p>
       </div>
       <form onSubmit={(event) => void addSlot(event)} className="grid grid-cols-1 gap-2 sm:grid-cols-5">
         <label className="text-xs text-stone-600">बुकिंग प्रकार
           <select value={bookingType} onChange={(event) => setBookingType(event.target.value as V2BookingType)} className="mt-1 w-full rounded-lg border border-amber-200 bg-white p-2 text-sm">
-            <option value="TEMPLE">शनिवार मंदिर</option>
             <option value="HOME">घर येथे पाठ</option>
             <option value="OTHER">इतर ठिकाणी पाठ</option>
           </select>
