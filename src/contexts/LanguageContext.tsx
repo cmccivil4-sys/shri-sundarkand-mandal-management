@@ -1582,12 +1582,18 @@ const LanguageContext = createContext<{language:AppLanguage; setLanguage:(langua
 
 function translateText(value: string, language: AppLanguage): string {
   const trimmed = value.trim();
-  let sourceKey = trimmed;
-  const originalKey = reverseDictionaries.hi[trimmed] || reverseDictionaries.en[trimmed];
-  if (originalKey) sourceKey = originalKey;
-  if (language === 'mr' && originalKey) return value.replace(trimmed, dictionaries.mr[originalKey] || originalKey);
+  if (!trimmed) return value;
+  const exactOriginalKey = reverseDictionaries.hi[value] || reverseDictionaries.en[value];
+  const trimmedOriginalKey = reverseDictionaries.hi[trimmed] || reverseDictionaries.en[trimmed];
+  const originalKey = exactOriginalKey || trimmedOriginalKey;
+  const hasExactDictionaryKey = Object.prototype.hasOwnProperty.call(dictionaries[language], value);
+  const sourceKey = originalKey || (hasExactDictionaryKey ? value : trimmed);
+  const matchedText = exactOriginalKey || hasExactDictionaryKey ? value : trimmed;
+  if (language === 'mr' && originalKey) {
+    return value.replace(matchedText, dictionaries.mr[originalKey] || originalKey);
+  }
   const translated = dictionaries[language][sourceKey];
-  if (translated) return value.replace(trimmed, translated);
+  if (translated) return value.replace(matchedText, translated);
   if (language === 'mr') return value;
 
   const dynamicPatterns: Array<[RegExp, (match: RegExpMatchArray) => string]> = language === 'hi'
