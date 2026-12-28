@@ -1678,7 +1678,7 @@ function translateText(value: string, language: AppLanguage): string {
 }
 
 export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children}) => {
-  const [language,setLanguageState] = useState<AppLanguage>(() => readPreAuthLanguage() ?? 'mr');
+  const [language,setLanguageState] = useState<AppLanguage>(() => hasPendingPreAuthLanguage() ? readPreAuthLanguage() ?? 'mr' : 'mr');
   const applyLanguageState = (next: AppLanguage) => {
     if (typeof document !== 'undefined') document.documentElement.lang = next;
     setLanguageState(next);
@@ -1700,7 +1700,7 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
 
   useEffect(() => {
     if (!supabase) {
-      applyLanguageState(readPreAuthLanguage() ?? 'mr');
+      applyLanguageState(hasPendingPreAuthLanguage() ? readPreAuthLanguage() ?? 'mr' : 'mr');
       return;
     }
     let active = true;
@@ -1731,9 +1731,9 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
     const {data:{subscription}} = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT') {
         setPendingPreAuthLanguage(false);
-        applyLanguageState(readPreAuthLanguage() ?? 'mr');
+        applyLanguageState(hasPendingPreAuthLanguage() ? readPreAuthLanguage() ?? 'mr' : 'mr');
       } else if (!session) {
-        applyLanguageState(readPreAuthLanguage() ?? 'mr');
+        applyLanguageState(hasPendingPreAuthLanguage() ? readPreAuthLanguage() ?? 'mr' : 'mr');
       } else if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') {
         const saved = session.user.user_metadata?.preferred_language;
         const preAuthLanguage = readPreAuthLanguage();
