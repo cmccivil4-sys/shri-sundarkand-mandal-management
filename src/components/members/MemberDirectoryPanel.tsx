@@ -66,7 +66,7 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
     setEditing(member);
     setForm({
       name: member.name,
-      role: member.role,
+      role: member.role ?? 'सदस्य',
       phone: member.phone ?? '',
       email: member.email ?? '',
       address: member.address ?? '',
