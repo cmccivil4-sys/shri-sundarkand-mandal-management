@@ -98,7 +98,7 @@ export const ExpenseForm: React.FC<Props> = ({ onSuccess, editTransaction, onCan
       ) : (
         <>
           <label className="text-sm">खाते प्रकार<select value={scope} onChange={e=>setScope(e.target.value as AccountingScope)} className="w-full border rounded px-2 py-1"><option value="REGULAR">नियमित मंडळ</option><option value="PROGRAM">कार्यक्रम</option></select></label>
-          {scope==='PROGRAM'&&<label className="text-sm">कार्यक्रम<select value={programId} onChange={e=>setProgramId(e.target.value)} className="w-full border rounded px-2 py-1"><option value="">-- निवडा --</option>{programs.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+          {scope==='PROGRAM'&&<label className="text-sm">कार्यक्रम<select value={programId} onChange={e=>setProgramId(e.target.value)} className="w-full border rounded px-2 py-1"><option value="">-- निवडा --</option>{programs.map(p=><option key={p.id} value={p.id} data-no-translate>{p.name}</option>)}</select></label>}
         </>
       )}
       <label className="text-sm">Vendor / Payee<input value={vendor} onChange={e=>setVendor(e.target.value)} className="w-full border rounded px-2 py-1"/></label>
