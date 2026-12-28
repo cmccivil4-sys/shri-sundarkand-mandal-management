@@ -77,7 +77,7 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
       <select value={category} onChange={e=>setCategory(e.target.value)} className="border rounded px-2 py-1"><option value="">सर्व वर्ग</option>{[...new Set(rows.map(r=>r.category))].sort().map(c=><option key={c}>{c}</option>)}</select>
       <select value={payment} onChange={e=>setPayment(e.target.value)} className="border rounded px-2 py-1"><option value="">सर्व पेमेंट मोड</option><option value="CASH">CASH</option><option value="BANK">BANK</option><option value="UPI">UPI</option></select>
       <select value={scope} onChange={e=>setScope(e.target.value)} className="border rounded px-2 py-1"><option value="">सर्व खाते प्रकार</option><option value="REGULAR">नियमित मंडळ</option><option value="PROGRAM">कार्यक्रम</option></select>
-      <select value={programId} onChange={e=>setProgramId(e.target.value)} className="border rounded px-2 py-1"><option value="">सर्व कार्यक्रम</option>{programs.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <select value={programId} onChange={e=>setProgramId(e.target.value)} className="border rounded px-2 py-1"><option value="">सर्व कार्यक्रम</option>{programs.map(p=><option key={p.id} value={p.id} data-no-translate>{p.name}</option>)}</select>
     </div>
     {loading?<p className="text-sm text-gray-500">नोंदी लोड होत आहेत…</p>:<div className="overflow-x-auto">
       <table className="min-w-full bg-white border text-sm">
