@@ -68,7 +68,7 @@ export async function getActiveMandalContext(): Promise<{ mandalId: string; role
     }
     const role = context.role as 'admin' | 'sub_admin' | 'member' | 'user';
     const ctx: CachedMandalContext = { mandalId: context.mandal_id, role, userId: userData.user.id };
-    writeOfflineCache('mandal_context', ctx, { userId: userData.user.id, mandalId: data.mandal_id });
+    writeOfflineCache('mandal_context', ctx, { userId: userData.user.id, mandalId: ctx.mandalId });
     return { mandalId: ctx.mandalId, role: ctx.role };
   } catch (err) {
     if (isLikelyNetworkError(err)) {
