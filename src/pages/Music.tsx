@@ -153,7 +153,7 @@ const Music: React.FC = () => {
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 p-4">
                     <div className="min-w-0">
-                      <h3 className="font-bold text-maroon break-words">{activeTrack.title}</h3>
+                      <h3 className="font-bold text-maroon break-words"><span data-no-translate>{activeTrack.title}</span></h3>
                       <p className="text-xs text-[#6B4E3B]">{MUSIC_CATEGORY_LABELS[activeTrack.category]}</p>
                     </div>
                     {watchUrl && <a href={watchUrl} target="_blank" rel="noopener noreferrer"
