@@ -1,0 +1,62 @@
+name: Sync Bun Lockfile
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/sync-bun-lockfile.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bun-lockfile-sync-main
+  cancel-in-progress: false
+
+jobs:
+  sync-and-verify:
+    name: Regenerate lockfile and verify project
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Regenerate Bun lockfile from package.json
+        run: bun install --lockfile-only
+
+      - name: Commit lockfile update when needed
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bun.lock
+          if git diff --cached --quiet; then
+            echo "Bun lockfile is already synchronized."
+          else
+            git commit -m "chore(deps): synchronize Bun lockfile"
+            git push origin HEAD:main
+          fi
+
+      - name: Install exact locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: TypeScript check
+        run: bun run lint
+
+      - name: Unit tests
+        run: bun run test
+
+      - name: Production build
+        run: bun run build
