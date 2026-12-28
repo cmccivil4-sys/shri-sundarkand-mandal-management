@@ -1673,8 +1673,10 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
     };
     void load();
     const {data:{subscription}} = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT' || !session) {
+      if (event === 'SIGNED_OUT') {
         setPendingPreAuthLanguage(false);
+        setLanguageState(readPreAuthLanguage() ?? 'mr');
+      } else if (!session) {
         setLanguageState(readPreAuthLanguage() ?? 'mr');
       } else if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') {
         const saved = session.user.user_metadata?.preferred_language;
