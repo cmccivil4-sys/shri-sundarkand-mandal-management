@@ -38,7 +38,7 @@ export const Header: React.FC = () => {
     };
   }, []);
 
-  const title = t(routeTitles[location.pathname] || 'सुंदरकांड मंडळ, ऊर्जानगर');
+  const title = routeTitles[location.pathname] ? t(routeTitles[location.pathname]) : 'सुंदरकांड मंडळ, ऊर्जानगर';
   const signOut = async () => {
     if (supabase) await supabase.auth.signOut();
   };
@@ -48,7 +48,7 @@ export const Header: React.FC = () => {
       <div className="flex items-center gap-3 min-w-0">
         <MandalLogo size="sm" className="hidden sm:block" />
         <h1 className="text-lg md:text-2xl font-bold tracking-tight truncate whitespace-nowrap">
-          {title}
+          {routeTitles[location.pathname] ? title : <span data-no-translate>{title}</span>}
         </h1>
       </div>
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
