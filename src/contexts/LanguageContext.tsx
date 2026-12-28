@@ -769,7 +769,6 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "संपूर्ण दस्तऐवज डाउनलोड करा": "संपूर्ण दस्तावेज़ डाउनलोड करें",
     "Cloud Backup इतिहास": "Cloud Backup इतिहास",
 
-  },
     "नवीन जमा नोंद —": "नई आय प्रविष्टि —",
     "नवीन खर्च नोंद —": "नई व्यय प्रविष्टि —",
     "विनंतीकर्ता:": "अनुरोधकर्ता:",
@@ -779,6 +778,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "Admin/Login Accounts, Profiles, Admin व सभासद Roles, सभासद Directory, Mandal Settings, Invitations, PIN आणि Security Audit.": "Admin/Login खाते, प्रोफ़ाइल, Admin और सदस्य भूमिकाएँ, सदस्य निर्देशिका, Mandal Settings, Invitations, PIN और Security Audit.",
     "Transactions, Programs आणि Monthly Archives हटविण्यास प्रस्तावित. Receipt Counter आणि मंडळाची इतर मूलभूत माहिती सुरक्षित राहील.": "Transactions, Programs और Monthly Archives हटाने का प्रस्ताव है। Receipt Counter और मंडल की अन्य मूलभूत जानकारी सुरक्षित रहेगी।",
     "कार्यक्रम —": "कार्यक्रम —",
+  },
   en: {
     "नोंदणीची विनंती स्वीकारली. ईमेलवर आलेला 6 अंकी OTP टाकून खाते पडताळा.":"Registration request accepted. Verify your account using the 6-digit OTP sent to your email.",
     "ईमेलवर पासवर्ड रीसेट OTP कोड पाठवला आहे. ईमेल तपासा आणि खाली OTP प्रविष्ट करा.":"A password reset OTP has been sent to your email. Check your email and enter the OTP below.",
