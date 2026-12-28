@@ -8,7 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
-import { pathBookingService } from '../../services/pathBookingService';
+import { pathBookingService, type PathBookingSlotOption } from '../../services/pathBookingService';
 import {
   MANDIR_FIXED_ADDRESS,
   PATH_VENUE_TYPE_LABELS,
@@ -69,10 +69,14 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
   const [satForm, setSatForm] = useState<PathBookingInput>(() => createEmptySaturdayForm(selectedDate));
   const [satError, setSatError] = useState('');
   const [satSubmitting, setSatSubmitting] = useState(false);
+  const [satSlots, setSatSlots] = useState<PathBookingSlotOption[]>([]);
+  const [satSlotId, setSatSlotId] = useState('');
 
   const [otherForm, setOtherForm] = useState<PathBookingInput>(() => createEmptyOtherDayForm(selectedDate));
   const [otherError, setOtherError] = useState('');
   const [otherSubmitting, setOtherSubmitting] = useState(false);
+  const [otherSlots, setOtherSlots] = useState<PathBookingSlotOption[]>([]);
+  const [otherSlotId, setOtherSlotId] = useState('');
 
   useEffect(() => {
     if (!activeMode || !selectedDate) return;
@@ -94,6 +98,34 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
       setOtherError('');
     }
   }, [activeMode, selectedDate]);
+
+  useEffect(() => {
+    if (!activeMode || !selectedDate) return;
+    let cancelled = false;
+    const loadSlots = async () => {
+      try {
+        const venueType = activeMode === 'SATURDAY_MANDIR' ? 'MANDIR' : (otherForm.venueType ?? 'HOME');
+        const slots = await pathBookingService.listAvailableSlots(selectedDate, activeMode, venueType);
+        if (cancelled) return;
+        if (activeMode === 'SATURDAY_MANDIR') {
+          setSatSlots(slots);
+          setSatSlotId(slots[0]?.id ?? '');
+          if (slots[0]) setSatForm((prev) => ({ ...prev, startTime: slots[0].startTime, endTime: slots[0].endTime }));
+        } else {
+          setOtherSlots(slots);
+          setOtherSlotId(slots[0]?.id ?? '');
+          if (slots[0]) setOtherForm((prev) => ({ ...prev, startTime: slots[0].startTime, endTime: slots[0].endTime }));
+        }
+      } catch (error) {
+        if (cancelled) return;
+        const message = error instanceof Error ? error.message : 'उपलब्ध वेळा लोड करता आल्या नाहीत.';
+        if (activeMode === 'SATURDAY_MANDIR') setSatError(message);
+        else setOtherError(message);
+      }
+    };
+    void loadSlots();
+    return () => { cancelled = true; };
+  }, [activeMode, selectedDate, otherForm.venueType]);
 
   const satConflicts =
     satForm.preferredDate && satForm.startTime && satForm.endTime && satForm.endTime > satForm.startTime
@@ -254,14 +286,21 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
               <label htmlFor="sat-start-time" className="mb-1 block text-xs font-medium text-[#5E4431]">
                 सुरुवात वेळ *
               </label>
-              <input
+              <select
                 id="sat-start-time"
-                type="time"
                 required
-                value={satForm.startTime}
-                onChange={(e) => setSatForm({ ...satForm, startTime: e.target.value })}
+                value={satSlotId}
+                disabled={satSlots.length === 0}
+                onChange={(e) => {
+                  const slot = satSlots.find((item) => item.id === e.target.value);
+                  setSatSlotId(e.target.value);
+                  if (slot) setSatForm({ ...satForm, startTime: slot.startTime, endTime: slot.endTime });
+                }}
                 className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
-              />
+              >
+                <option value="">उपलब्ध वेळ निवडा</option>
+                {satSlots.map((slot) => <option key={slot.id} value={slot.id}>{slot.startTime} – {slot.endTime}</option>)}
+              </select>
             </div>
 
             <div>
@@ -270,11 +309,10 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
               </label>
               <input
                 id="sat-end-time"
-                type="time"
-                required
+                type="text"
+                readOnly
                 value={satForm.endTime}
-                onChange={(e) => setSatForm({ ...satForm, endTime: e.target.value })}
-                className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
+                className="w-full rounded-lg border border-[#D8C39A] bg-[#F5EBD6] px-3 py-2 text-sm text-[#2E1D12]"
               />
             </div>
 
@@ -321,7 +359,7 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
             </button>
             <button
               type="submit"
-              disabled={satSubmitting}
+              disabled={satSubmitting || !satSlotId}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#6D1F1B] px-4 py-2 text-xs font-semibold text-[#FFF9EE] hover:bg-[#561714] disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
@@ -422,14 +460,21 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
               <label htmlFor="other-start-time" className="mb-1 block text-xs font-medium text-[#5E4431]">
                 सुरुवात वेळ *
               </label>
-              <input
+              <select
                 id="other-start-time"
-                type="time"
                 required
-                value={otherForm.startTime}
-                onChange={(e) => setOtherForm({ ...otherForm, startTime: e.target.value })}
+                value={otherSlotId}
+                disabled={otherSlots.length === 0}
+                onChange={(e) => {
+                  const slot = otherSlots.find((item) => item.id === e.target.value);
+                  setOtherSlotId(e.target.value);
+                  if (slot) setOtherForm({ ...otherForm, startTime: slot.startTime, endTime: slot.endTime });
+                }}
                 className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
-              />
+              >
+                <option value="">उपलब्ध वेळ निवडा</option>
+                {otherSlots.map((slot) => <option key={slot.id} value={slot.id}>{slot.startTime} – {slot.endTime}</option>)}
+              </select>
             </div>
 
             <div>
@@ -438,11 +483,10 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
               </label>
               <input
                 id="other-end-time"
-                type="time"
-                required
+                type="text"
+                readOnly
                 value={otherForm.endTime}
-                onChange={(e) => setOtherForm({ ...otherForm, endTime: e.target.value })}
-                className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
+                className="w-full rounded-lg border border-[#D8C39A] bg-[#F5EBD6] px-3 py-2 text-sm text-[#2E1D12]"
               />
             </div>
 
@@ -504,7 +548,7 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
             </button>
             <button
               type="submit"
-              disabled={otherSubmitting}
+              disabled={otherSubmitting || !otherSlotId}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#B85014] px-4 py-2 text-xs font-semibold text-[#FFFDF9] hover:bg-[#97400D] disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
