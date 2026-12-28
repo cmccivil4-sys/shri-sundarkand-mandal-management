@@ -116,7 +116,7 @@ export const musicPlaylistService = {
         .single();
       if (createPlaylistError) throw createPlaylistError;
       playlistId = createdPlaylist.id;
-    } else if (!existing.is_published) {
+    } else if (existing && !existing.is_published) {
       const { error: publishError } = await client
         .from('mandal_music_playlists')
         .update({ is_published: true, updated_by: (await client.auth.getUser()).data.user?.id ?? null })
