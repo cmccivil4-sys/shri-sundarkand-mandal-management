@@ -14,8 +14,21 @@ VALUES ('20000000-0000-4000-8000-000000000001', 'Security RPC Test Mandal');
 
 -- The historical base schema allowed only admin/member. Expand the disposable
 -- test fixture constraint to represent the current sub_admin role used by V2.
-ALTER TABLE public.mandal_members
-  DROP CONSTRAINT IF EXISTS mandal_members_role_check;
+DO $fixture$
+DECLARE
+  v_constraint record;
+BEGIN
+  FOR v_constraint IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'public.mandal_members'::regclass
+      AND contype = 'c'
+      AND pg_get_constraintdef(oid) ILIKE '%role%'
+  LOOP
+    EXECUTE format('ALTER TABLE public.mandal_members DROP CONSTRAINT %I', v_constraint.conname);
+  END LOOP;
+END;
+$fixture$;
 ALTER TABLE public.mandal_members
   ADD CONSTRAINT test_mandal_members_role_check
   CHECK (role IN ('admin', 'sub_admin', 'member'));
