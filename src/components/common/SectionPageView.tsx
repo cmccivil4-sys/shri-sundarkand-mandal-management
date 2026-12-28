@@ -48,7 +48,7 @@ export function SectionPageFrame<K extends string>({
     <section
       id={id}
       aria-labelledby={id ? `${id}-heading` : undefined}
-      className={`space-y-5 rounded-xl border ${borderClassName} ${bgClassName} p-4 shadow-sm sm:p-6`}
+      className={`mandal-motion-card space-y-5 rounded-xl border ${borderClassName} ${bgClassName} p-4 shadow-sm sm:p-6`}
     >
       <div className="flex flex-col gap-3 border-b border-stone-200/80 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
@@ -150,7 +150,7 @@ export const SectionOverviewCard: React.FC<SectionOverviewCardProps> = ({
     id={id}
     type="button"
     onClick={onClick}
-    className={`group flex w-full items-center justify-between gap-3 rounded-xl border ${borderClassName} ${bgClassName} px-4 py-4 text-left shadow-sm transition hover:shadow-md sm:px-5`}
+    className={`mandal-motion-card mandal-enter group flex w-full items-center justify-between gap-3 rounded-xl border ${borderClassName} ${bgClassName} px-4 py-4 text-left shadow-sm transition hover:shadow-md sm:px-5`}
   >
     <div className="flex min-w-0 items-center gap-3">
       {icon && (
