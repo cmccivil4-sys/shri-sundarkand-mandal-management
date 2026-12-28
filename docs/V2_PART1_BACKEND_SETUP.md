@@ -6,7 +6,7 @@
 - Production Supabase was not migrated.
 - GitHub branch: `backend/v2-part1-staging`
 - PR target: `staging`
-- Vercel Preview deployments use the Staging Supabase URL and publishable key. Production environment variables remain scoped to Production.
+- The application source is managed through GitHub and Google AI Studio. Android APKs are built from GitHub Actions. Vercel deployments and Google Drive integration are not part of the active plan.
 
 ## Role authorization baseline
 
@@ -28,24 +28,16 @@
 - Admin contact phone and travel buffer are configured in `path_booking_settings`.
 - Booking requests and status changes create in-app notifications and append audit events.
 
-## Bhajan Library and Google Drive
+## Bhajan Library and Supabase Storage
 
-- Bhajan metadata is in `bhajan_library_items`; Drive file IDs are stored, never public Drive URLs.
+- Bhajan metadata is stored in `bhajan_library_items`; files are stored in the private Supabase Storage bucket `bhajan-library`.
+- Google Drive integration is cancelled and out of scope. Do not configure Google OAuth, Drive folders, Drive secrets, or call `google-drive-connect`.
 - Supported files: PDF, DOC, DOCX, TXT, RTF. Maximum size: 50 MiB.
-- Files are uploaded to a private Mandal-owned Google Drive folder through a resumable upload session. The OAuth refresh token is AES-GCM encrypted before storage.
-- Edge Functions:
-  - `google-drive-connect`: Admin/Co-Admin OAuth connect, status, disconnect, and callback.
-  - `bhajan-library`: list, upload session, finalize, download, update metadata, delete.
-- Google OAuth redirect URI:
-  `https://huxatfgikzdqptxpxbal.supabase.co/functions/v1/google-drive-connect`
-- Required Supabase Edge Function secrets:
-  - `GOOGLE_CLIENT_ID`
-  - `GOOGLE_CLIENT_SECRET`
-  - `GOOGLE_REDIRECT_URI` (exact value above)
-  - `GOOGLE_TOKEN_ENCRYPTION_KEY` (base64 encoding of 32 cryptographically random bytes)
-  - `ALLOWED_ORIGINS` (optional comma-separated trusted origins; project preview deployments are matched by a restricted Vercel hostname rule)
-  - `DRIVE_CONNECT_REDIRECT_URL` (optional fallback if browser Origin is absent)
-- Configure a Google OAuth Web application and add the redirect URI above. Grant the app Drive file access and user email identity scopes. Do not place Google client secrets in Vercel frontend variables.
+- Edge Function: `bhajan-library` (JWT verification enabled).
+- Admin/Co-Admin create a short-lived upload session. Upload the binary using TUS against the returned resumable endpoint with the returned upload token/signature and 6 MiB chunks.
+- Finalization verifies session ownership, expiry, actual object size and MIME type before inserting metadata.
+- Readers receive only published/approved metadata. Downloads, where permitted, use private signed URLs valid for five minutes; never create public URLs.
+- Expired unconsumed upload sessions are cleaned by the server-side maintenance function. Never query `storage.objects` directly from the frontend.
 
 ## Sundarkand Reader
 
@@ -87,8 +79,7 @@
 - Path Booking conflict test: first overlapping request approved, second remained Pending after the expected conflict was caught; status notification was created.
 - Supabase `pg_cron` and `pg_net` enabled; hourly Staging job `v2-birthday-notifications-hourly` is active. Vault secret verification passed; the Edge Function was invoked through pg_net and returned HTTP 200.
 - Edge Functions deployed to Staging:
-  - `google-drive-connect` (JWT gateway disabled; callback uses single-use expiring OAuth state, while management actions verify the caller token and manager role)
-  - `bhajan-library` (JWT verification enabled)
+  - `bhajan-library` (JWT verification enabled; private Supabase Storage only)
   - `birthday-notifications` (JWT gateway disabled; requires a private cron bearer secret)
-- Google OAuth, Drive file transfer, and Brevo SMS end-to-end tests remain blocked until the required secrets and Google/Brevo account settings are supplied.
+- Google Drive and OAuth setup are not part of this project plan. Brevo SMS end-to-end tests remain blocked until the required secrets, consent records, sender registration and template approval are verified.
 - No Production migration, Production Edge Function deployment, Production scheduler activation, or SMS send was performed.
