@@ -125,9 +125,9 @@ export const v2PathBookingService = {
     const client = db();
     const { mandalId, role } = await getActiveMandalContext();
     const manager = isManager(role);
-    const columns = manager
-      ? 'id,slot_id,status,created_at,updated_at,family_name,mobile,address,special_instructions,admin_notes'
-      : 'id,slot_id,status,created_at,updated_at';
+    // RLS limits non-managers to their own rows, so returning these fields
+    // lets a member/user view and share their own booking receipt safely.
+    const columns = 'id,slot_id,status,created_at,updated_at,family_name,mobile,address,special_instructions,admin_notes';
 
     // RLS limits non-managers to their own requests. Do not weaken or bypass it.
     const { data: bookingData, error: bookingError } = await client
