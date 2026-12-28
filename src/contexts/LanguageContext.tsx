@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 
 export type AppLanguage = 'mr' | 'hi' | 'en';
 const PREAUTH_LANGUAGE_KEY = 'ssm_preferred_language';
+const PREAUTH_LANGUAGE_PENDING_KEY = 'ssm_preferred_language_pending';
 
 const isAppLanguage = (value: unknown): value is AppLanguage =>
   value === 'mr' || value === 'hi' || value === 'en';
@@ -21,6 +22,23 @@ const writePreAuthLanguage = (value: AppLanguage): void => {
     window.localStorage.setItem(PREAUTH_LANGUAGE_KEY, value);
   } catch {
     // Keep the in-memory language choice if browser storage is unavailable.
+  }
+};
+
+const hasPendingPreAuthLanguage = (): boolean => {
+  try {
+    return window.localStorage.getItem(PREAUTH_LANGUAGE_PENDING_KEY) === 'true';
+  } catch {
+    return false;
+  }
+};
+
+const setPendingPreAuthLanguage = (pending: boolean): void => {
+  try {
+    if (pending) window.localStorage.setItem(PREAUTH_LANGUAGE_PENDING_KEY, 'true');
+    else window.localStorage.removeItem(PREAUTH_LANGUAGE_PENDING_KEY);
+  } catch {
+    // The language choice remains available in memory if storage is unavailable.
   }
 };
 
@@ -1628,6 +1646,7 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
     }
     let active = true;
     const persistPreAuthChoice = (preferred: AppLanguage) => {
+      setPendingPreAuthLanguage(false);
       Promise.resolve().then(async () => {
         const { error } = await supabase.auth.updateUser({ data: { preferred_language: preferred } });
         if (!error) writePreAuthLanguage(preferred);
@@ -1635,10 +1654,14 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
     };
     const load = async () => {
       const preAuthLanguage = readPreAuthLanguage();
+      const pendingChoice = hasPendingPreAuthLanguage();
       const {data} = await supabase.auth.getUser();
       const saved = data.user?.user_metadata?.preferred_language;
       if (!active) return;
-      if (isAppLanguage(saved)) {
+      if (pendingChoice && preAuthLanguage) {
+        setLanguageState(preAuthLanguage);
+        if (data.user) persistPreAuthChoice(preAuthLanguage);
+      } else if (isAppLanguage(saved)) {
         setLanguageState(saved);
         writePreAuthLanguage(saved);
       } else if (preAuthLanguage) {
@@ -1651,11 +1674,15 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
     void load();
     const {data:{subscription}} = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT' || !session) {
+        setPendingPreAuthLanguage(false);
         setLanguageState(readPreAuthLanguage() ?? 'mr');
       } else if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') {
         const saved = session.user.user_metadata?.preferred_language;
         const preAuthLanguage = readPreAuthLanguage();
-        if (isAppLanguage(saved)) {
+        if (hasPendingPreAuthLanguage() && preAuthLanguage) {
+          setLanguageState(preAuthLanguage);
+          if (event === 'SIGNED_IN') persistPreAuthChoice(preAuthLanguage);
+        } else if (isAppLanguage(saved)) {
           setLanguageState(saved);
           writePreAuthLanguage(saved);
         } else if (preAuthLanguage) {
@@ -1712,16 +1739,24 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
     const previous = language;
     setLanguageState(next);
     writePreAuthLanguage(next);
-    if (!supabase) return;
+    if (!supabase) {
+      setPendingPreAuthLanguage(true);
+      return;
+    }
     const {data, error:readError} = await supabase.auth.getUser();
-    if (readError || !data.user) return;
+    if (readError || !data.user) {
+      setPendingPreAuthLanguage(true);
+      return;
+    }
     const {error} = await supabase.auth.updateUser({data:{preferred_language:next}});
     if (error) {
       setLanguageState(previous);
       writePreAuthLanguage(previous);
+      setPendingPreAuthLanguage(false);
       throw error;
     }
     writePreAuthLanguage(next);
+    setPendingPreAuthLanguage(false);
   },[language]);
 
   const value = useMemo(()=>({language,setLanguage,t:(text:string)=>translateText(text,language)}),[language,setLanguage]);
