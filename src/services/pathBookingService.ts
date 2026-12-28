@@ -150,7 +150,8 @@ export const pathBookingService = {
       newSlotId,
       adminNotes: patch?.adminNote,
     });
-    emitMandalEventsChanged();
+    if (action === 'RESCHEDULE') emitMandalEventsChanged();
+    else emitMandalEventsChanged();
     return getRequest(id);
   },
 };
