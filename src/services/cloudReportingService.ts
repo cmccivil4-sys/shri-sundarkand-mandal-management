@@ -144,7 +144,7 @@ export interface UserDashboardEvent {
 }
 export interface UserDashboardOverview {
   mandalId: string;
-  role: 'user';
+  role: 'user' | 'member';
   mandalName: string;
   currencySymbol: string;
   financialsHidden: true;
@@ -154,7 +154,7 @@ export interface UserDashboardOverview {
 /** User dashboard intentionally contains no financial totals. */
 export async function loadUserDashboardOverview(): Promise<UserDashboardOverview> {
   const { role } = await getActiveMandalContext();
-  if (role !== 'user') throw new Error('ही माहिती सामान्य User खात्यांसाठी आहे.');
+  if (role !== 'user' && role !== 'member') throw new Error('ही माहिती सामान्य User किंवा Member खात्यांसाठी आहे.');
   if (!supabase) throw new Error('Supabase is not configured.');
   const { data, error } = await supabase.rpc('get_dashboard_overview');
   if (error) throw error;
@@ -165,12 +165,4 @@ export async function loadUserDashboardOverview(): Promise<UserDashboardOverview
 }
 
 /** Fetches aggregate-only dashboard values for ordinary members. */
-export async function loadMemberDashboardSummary(): Promise<MemberDashboardSummary> {
-  const { mandalId, role } = await getActiveMandalContext();
-  if (role !== 'member') throw new Error('ही माहिती सामान्य User खात्यांसाठी आहे.');
-  if (!supabase) throw new Error('Supabase is not configured.');
-  const { data, error } = await supabase.rpc('get_member_dashboard_summary', { p_mandal_id: mandalId });
-  if (error) throw error;
-  if (!data || typeof data !== 'object') throw new Error('डॅशबोर्ड सारांश उपलब्ध नाही.');
-  return data as MemberDashboardSummary;
-}
+
