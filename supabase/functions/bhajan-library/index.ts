@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { canDownloadBhajan } from "./authorization.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const BUCKET = "bhajan-library";
@@ -244,7 +245,7 @@ Deno.serve(async (req: Request) => {
     if (action === "download") {
       // Members and regular Users may read the published library in-app, but
       // document downloads are restricted to Admin and Co-Admin accounts.
-      if (!ctx.isManager) throw new Error("Only Admin or Co-Admin can download Bhajan files.");
+      if (!canDownloadBhajan(ctx.role)) throw new Error("Only Admin or Co-Admin can download Bhajan files.");
       const itemId = String(body.itemId ?? "");
       const { data: item, error } = await ctx.userClient.from("bhajan_library_items")
         .select("title,file_name,storage_path")
