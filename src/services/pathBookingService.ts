@@ -106,7 +106,7 @@ export const pathBookingService = {
         ]);
 
         if (rowsErr && isMissingBackendRelation(rowsErr)) {
-          // Fall through cleanly to local preview mode until SQL migration is applied.
+          throw new Error('Path Booking database migration लागू झालेली नाही. कृपया Admin कडून Production migration लागू करून घ्या.');
         } else if (rowsErr) {
           throw new Error(rowsErr.message || 'पाठ बुकिंग यादी लोड करता आली नाही.');
         } else {
@@ -150,9 +150,10 @@ export const pathBookingService = {
             return { items: cached.data.items, availability: cached.data.availability, backendConnected: false };
           }
         }
-        if (!isMissingBackendRelation(err)) {
-          // If user lacks mandal context in preview mode, stay graceful.
+        if (isMissingBackendRelation(err)) {
+          throw new Error('Path Booking database migration लागू झालेली नाही. बुकिंग कायमस्वरूपी जतन करण्यासाठी database migration आवश्यक आहे.');
         }
+        throw err;
       }
     }
 
@@ -223,13 +224,17 @@ export const pathBookingService = {
           emitMandalEventsChanged();
           return toBookingModel(data as DbPathBookingRow);
         }
-        if (error && !isMissingBackendRelation(error)) {
+        if (error && isMissingBackendRelation(error)) {
+          throw new Error('Path Booking database migration लागू झालेली नाही. ही विनंती कायमस्वरूपी जतन झालेली नाही.');
+        }
+        if (error) {
           throw new Error(error.message || 'पाठ बुकिंग विनंती नोंदवता आली नाही.');
         }
       } catch (err) {
-        if (!isMissingBackendRelation(err) && err instanceof Error && !/mandal/i.test(err.message)) {
-          throw err;
+        if (isMissingBackendRelation(err)) {
+          throw new Error('Path Booking database migration लागू झालेली नाही. ही विनंती कायमस्वरूपी जतन झालेली नाही.');
         }
+        throw err;
       }
     }
 
@@ -260,6 +265,29 @@ export const pathBookingService = {
     return record;
   },
 
+  async deleteBooking(id: string): Promise<void> {
+    if (supabase && !id.startsWith('local-preview-')) {
+      const { error } = await supabase.rpc('delete_path_booking', {
+        p_booking_id: id,
+      });
+      if (error && isMissingBackendRelation(error)) {
+        throw new Error('Path Booking database migration लागू झालेली नाही. Delete सुविधा सुरू करण्यासाठी Production migration आवश्यक आहे.');
+      }
+      if (error) {
+        throw new Error(error.message || 'पाठ बुकिंग हटवता आली नाही.');
+      }
+      emitMandalEventsChanged();
+      return;
+    }
+
+    const idx = memoryStore.findIndex((booking) => booking.id === id);
+    if (idx === -1) {
+      throw new Error('Path Booking विनंती आढळली नाही.');
+    }
+    memoryStore.splice(idx, 1);
+    emitMandalEventsChanged();
+  },
+
   async updateBookingStatus(
     id: string,
     status: Exclude<PathBookingStatus, 'PENDING'>,
@@ -279,7 +307,10 @@ export const pathBookingService = {
         emitMandalEventsChanged();
         return toBookingModel(data as DbPathBookingRow);
       }
-      if (error && !isMissingBackendRelation(error)) {
+      if (error && isMissingBackendRelation(error)) {
+        throw new Error('Path Booking database migration लागू झालेली नाही. बुकिंगची स्थिती बदलता आली नाही.');
+      }
+      if (error) {
         throw new Error(error.message || 'बुकिंग स्थिती अद्यतनित करता आली नाही.');
       }
     }
