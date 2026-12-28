@@ -950,7 +950,8 @@ const Programs: React.FC = () => {
       <Modal
         isOpen={Boolean(selectedProgram)}
         onClose={closeDetailModal}
-        title={selectedProgram ? `${selectedProgram.name} — स्वतंत्र हिशोब` : 'कार्यक्रम तपशील'}
+        title={selectedProgram ? `${selectedProgram.name} — ${t('स्वतंत्र हिशोब')}` : t('कार्यक्रम तपशील')}
+        titleNoTranslate={Boolean(selectedProgram)}
         maxWidthClass="max-w-5xl"
       >
         {selectedProgram && (
@@ -1310,7 +1311,7 @@ const Programs: React.FC = () => {
           <div className="space-y-4">
             <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
               <p className="font-semibold">
-                &ldquo;{pendingCloseProgram.name}&rdquo; हा कार्यक्रम बंद करायचा आहे का?
+                &ldquo;<span data-no-translate>{pendingCloseProgram.name}</span>&rdquo; {t('हा कार्यक्रम बंद करायचा आहे का?')}
               </p>
               <p className="mt-1.5 text-xs leading-relaxed text-amber-900">
                 लक्षात ठेवा: एकदा कार्यक्रम <strong>बंद झालेले कार्यक्रम</strong> विभागात गेल्यानंतर त्याची तारीख बदलता येणार नाही आणि तो पुन्हा आगामी किंवा सुरू करता येणार नाही. त्याचे सर्व जुने व्यवहार आणि पावत्या इतिहासात सुरक्षित राहतील.
@@ -1379,7 +1380,7 @@ const Programs: React.FC = () => {
           <div className="space-y-4">
             <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
               <p className="font-semibold">
-                &ldquo;{deleteBlockedInfo.program.name}&rdquo; मध्ये एकूण {deleteBlockedInfo.txCount} व्यवहार नोंदवलेले आहेत.
+                &ldquo;<span data-no-translate>{deleteBlockedInfo.program.name}</span>&rdquo; {t('मध्ये एकूण')} {deleteBlockedInfo.txCount} {t('व्यवहार नोंदवलेले आहेत.')}
               </p>
               <p className="mt-1.5 text-xs leading-relaxed">
                 आर्थिक हिशोब सुरक्षित ठेवण्यासाठी डेटाबेस नियमानुसार व्यवहार असलेला कार्यक्रम थेट हटवता येत नाही. कृपया आधी संबंधित व्यवहार काढा किंवा हा कार्यक्रम फक्त <strong>बंद झालेले कार्यक्रम</strong> मध्ये सुरक्षित ठेवा.
