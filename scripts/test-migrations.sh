@@ -154,6 +154,11 @@ assert_migration_inventory() {
     20261228010000_security_hardening_followup_draft.sql
     20261228020000_mandal_notifications_draft.sql
     20261228070000_path_booking_production_persistence.sql
+    20261228130000_v2_path_booking_schema_reconciliation.sql
+    20261228131000_v2_path_booking_calendar_rules.sql
+    20261228132000_member_dashboard_financial_privacy.sql
+    20261228133000_path_booking_program_events.sql
+    20261228134000_path_booking_contract_guard.sql
   )
 
   mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
