@@ -426,3 +426,5 @@ const PathBookingPanel: React.FC = () => {
 };
 
 export default PathBookingPanel;
+
+export { PathBookingPanel };
