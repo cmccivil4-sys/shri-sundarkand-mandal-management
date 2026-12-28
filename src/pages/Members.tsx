@@ -334,7 +334,7 @@ const Members: React.FC = () => {
             <span className="rounded-full bg-amber-50 px-3 py-1 text-amber-900">सक्रिय Admin: {activeAdminCount}</span>
             <span className="text-gray-500">प्रारंभिक सह-Admin नियुक्ती थेट; त्यानंतर प्रत्येक भूमिका बदलासाठी दुसऱ्या Admin ची मंजुरी आवश्यक.</span>
           </div>
-          {accessMembers.length===0?<p className="text-sm text-gray-500">अद्याप कोणतेही अॅप वापरकर्ता सदस्य नाहीत.</p>:<div className="overflow-x-auto"><table className="min-w-full text-sm"><thead><tr className="border-b text-left text-gray-500"><th className="p-2">नाव / ईमेल</th><th className="p-2">भूमिका</th><th className="p-2">प्रवेश</th><th className="p-2">प्रशासक भूमिका</th><th className="p-2">प्रवेश नियंत्रण</th></tr></thead><tbody>{accessMembers.map(member=><tr key={member.user_id} className="border-b"><td className="p-2"><div className="font-medium">{member.full_name||'नाव उपलब्ध नाही'}</div><div className="text-xs text-gray-500">{member.email}</div></td><td className="p-2">{member.role==='admin'?'प्रशासक':'सदस्य'}</td><td className="p-2">{member.is_active?'सक्रिय':'निष्क्रिय'}</td><td className="p-2 whitespace-nowrap">
+          {accessMembers.length===0?<p className="text-sm text-gray-500">अद्याप कोणतेही अॅप वापरकर्ता सदस्य नाहीत.</p>:<div className="overflow-x-auto"><table className="min-w-full text-sm"><thead><tr className="border-b text-left text-gray-500"><th className="p-2">नाव / ईमेल</th><th className="p-2">भूमिका</th><th className="p-2">प्रवेश</th><th className="p-2">प्रशासक भूमिका</th><th className="p-2">प्रवेश नियंत्रण</th></tr></thead><tbody>{accessMembers.map(member=><tr key={member.user_id} className="border-b"><td className="p-2"><div className="font-medium">{member.full_name ? <span data-no-translate>{member.full_name}</span> : 'नाव उपलब्ध नाही'}</div><div className="text-xs text-gray-500" data-no-translate>{member.email}</div></td><td className="p-2">{member.role==='admin'?'प्रशासक':'सदस्य'}</td><td className="p-2">{member.is_active?'सक्रिय':'निष्क्रिय'}</td><td className="p-2 whitespace-nowrap">
             {member.role==='member' && member.is_active && <button type="button" disabled={!!roleBusyId} onClick={()=>void handlePromoteAccessMember(member)} className="rounded border px-2 py-1 text-xs text-forest disabled:opacity-50">{roleBusyId===member.user_id?'प्रक्रिया…':activeAdminCount===1?'सह-Admin नियुक्त करा':'पदोन्नती विनंती'}</button>}
             {member.role==='admin' && member.is_active && member.user_id!==currentUserId && activeAdminCount>1 && <button type="button" disabled={!!roleBusyId} onClick={()=>void handleRequestAdminRemoval(member)} className="rounded border border-red-200 px-2 py-1 text-xs text-red-700 disabled:opacity-50">{roleBusyId===member.user_id?'प्रक्रिया…':'Admin भूमिका बदल विनंती'}</button>}
             {member.role==='admin' && member.user_id===currentUserId && <span className="text-xs text-gray-400">आपले खाते</span>}
@@ -347,8 +347,8 @@ const Members: React.FC = () => {
               const actionLabel=approval.action_type==='PROMOTE_ADMIN'?'सदस्याला Admin करणे':'Admin भूमिका सदस्यात बदलणे';
               const canReview=approval.requested_by!==currentUserId;
               return <div key={approval.id} className="rounded-lg border p-3 space-y-2">
-                <div className="font-medium">{target?.full_name||target?.email||'वापरकर्ता'} — {actionLabel}</div>
-                <div className="text-xs text-gray-500">विनंतीकर्ता: {requester?.full_name||requester?.email||'Admin'} · {new Date(approval.created_at).toLocaleString(document.documentElement.lang === 'hi' ? 'hi-IN' : document.documentElement.lang === 'en' ? 'en-IN' : 'mr-IN')}</div>
+                <div className="font-medium"><span data-no-translate>{target?.full_name||target?.email||''}</span>{!target?.full_name&&!target?.email?'वापरकर्ता':''} — {actionLabel}</div>
+                <div className="text-xs text-gray-500">विनंतीकर्ता: <span data-no-translate>{requester?.full_name||requester?.email||'Admin'}</span> · {new Date(approval.created_at).toLocaleString(document.documentElement.lang === 'hi' ? 'hi-IN' : document.documentElement.lang === 'en' ? 'en-IN' : 'mr-IN')}</div>
                 {approval.reason&&<p className="text-sm text-gray-600">कारण: {approval.reason}</p>}
                 {canReview?<div className="flex flex-wrap gap-2"><button type="button" disabled={!!roleBusyId} onClick={()=>void handleAdminApproval(approval,true)} className="rounded bg-forest px-3 py-1.5 text-sm text-white disabled:opacity-50">{roleBusyId===approval.id?'प्रक्रिया…':'मंजूर करा'}</button><button type="button" disabled={!!roleBusyId} onClick={()=>void handleAdminApproval(approval,false)} className="rounded border border-red-200 px-3 py-1.5 text-sm text-red-700 disabled:opacity-50">नाकारा</button></div>:<p className="text-xs text-amber-700">ही विनंती आपण केली आहे. दुसऱ्या सक्रिय Admin ची मंजुरी आवश्यक आहे.</p>}
               </div>;
@@ -407,16 +407,16 @@ const Members: React.FC = () => {
                 {filteredMembers.map((m) => (
                   <tr key={m.id} className={m.active ? 'hover:bg-gray-50/50' : 'bg-gray-50 text-gray-500'}>
                     <td className="p-3 font-medium text-gray-900">
-                      <div>{m.name}</div>
-                      {m.notes && <div className="text-xs text-gray-400 mt-0.5">{m.notes}</div>}
+                      <div data-no-translate>{m.name}</div>
+                      {m.notes && <div className="text-xs text-gray-400 mt-0.5" data-no-translate>{m.notes}</div>}
                     </td>
-                    <td className="p-3 whitespace-nowrap">{m.role || 'सदस्य'}</td>
+                    <td className="p-3 whitespace-nowrap">{m.role ? <span data-no-translate>{m.role}</span> : 'सदस्य'}</td>
                     <td className="p-3">
-                      {m.phone && <div>{m.phone}</div>}
-                      {m.email && <div className="text-xs text-gray-500">{m.email}</div>}
+                      {m.phone && <div data-no-translate>{m.phone}</div>}
+                      {m.email && <div className="text-xs text-gray-500" data-no-translate>{m.email}</div>}
                       {!m.phone && !m.email && <span className="text-gray-400">-</span>}
                     </td>
-                    <td className="p-3 max-w-xs">{m.address || '-'}</td>
+                    <td className="p-3 max-w-xs"><span data-no-translate>{m.address || '-'}</span></td>
                     <td className="p-3 whitespace-nowrap">
                       {m.joinedDate
                         ? new Date(m.joinedDate).toLocaleDateString(document.documentElement.lang === 'hi' ? 'hi-IN' : document.documentElement.lang === 'en' ? 'en-IN' : 'mr-IN', { timeZone: 'UTC' })
