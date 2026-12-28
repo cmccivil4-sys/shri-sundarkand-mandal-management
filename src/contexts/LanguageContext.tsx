@@ -1911,6 +1911,9 @@ function translateText(value: string, language: AppLanguage): string {
         [/^Cloud backup तयार झाला: (.+)$/, m => `Cloud backup तैयार हुआ: ${m[1]}`],
         [/^Cloud backup अपलोड व checksum पडताळणी यशस्वी: (.+)$/, m => `Cloud backup अपलोड और checksum सत्यापन सफल: ${m[1]}`],
         [/^जुना cloud backup checksum पडताळून डाउनलोड झाला: (.+)$/, m => `पुराना cloud backup checksum सत्यापित करके डाउनलोड हुआ: ${m[1]}`],
+        [/^सर्व स्थिती \((\d+)\)$/, m => `सभी स्थितियाँ (${m[1]})`],
+        [/^फक्त सक्रिय \((\d+)\)$/, m => `केवल सक्रिय (${m[1]})`],
+        [/^फक्त निष्क्रिय \((\d+)\)$/, m => `केवल निष्क्रिय (${m[1]})`],
         [/^(.+) — स्वतंत्र हिशोब$/, m => `${m[1]} — अलग लेखा`],
         [/^“(.+)” प्लेलिस्टमध्ये जोडले गेले\.$/, m => `“${m[1]}” को प्लेलिस्ट में जोड़ दिया गया।`],
         [/^“(.+)” प्लेलिस्टमधून हटवायचा आहे का\?$/, m => `क्या “${m[1]}” को प्लेलिस्ट से हटाना है?`],
@@ -1927,6 +1930,9 @@ function translateText(value: string, language: AppLanguage): string {
         [/^Cloud backup तयार झाला: (.+)$/, m => `Cloud backup created: ${m[1]}`],
         [/^Cloud backup अपलोड व checksum पडताळणी यशस्वी: (.+)$/, m => `Cloud backup uploaded and checksum verified: ${m[1]}`],
         [/^जुना cloud backup checksum पडताळून डाउनलोड झाला: (.+)$/, m => `Previous cloud backup downloaded after checksum verification: ${m[1]}`],
+        [/^सर्व स्थिती \((\d+)\)$/, m => `All Statuses (${m[1]})`],
+        [/^फक्त सक्रिय \((\d+)\)$/, m => `Active Only (${m[1]})`],
+        [/^फक्त निष्क्रिय \((\d+)\)$/, m => `Inactive Only (${m[1]})`],
         [/^(.+) — स्वतंत्र हिशोब$/, m => `${m[1]} — separate account`],
         [/^“(.+)” प्लेलिस्टमध्ये जोडले गेले\.$/, m => `“${m[1]}” was added to the playlist.`],
         [/^“(.+)” प्लेलिस्टमधून हटवायचा आहे का\?$/, m => `Remove “${m[1]}” from the playlist?`],
@@ -1994,9 +2000,10 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
     apply(document.body);
     const observer = new MutationObserver(records => records.forEach(record => {
       if (record.type === 'characterData') apply(record.target.parentNode || document.body);
+      else if (record.type === 'attributes') apply(record.target);
       else record.addedNodes.forEach(node => { if (node.nodeType === Node.ELEMENT_NODE || node.nodeType === Node.TEXT_NODE) apply(node); });
     }));
-    observer.observe(document.body,{subtree:true,childList:true,characterData:true});
+    observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label','title']});
     return () => observer.disconnect();
   }, [language]);
 
