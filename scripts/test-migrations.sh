@@ -102,6 +102,11 @@ SQL
 }
 
 
+assert_security_rpc_role_authorization() {
+  local db="$1"
+  psql --set=ON_ERROR_STOP=1 --dbname="$db" --file="$repo_root/scripts/test-security-rpc-role-authorization.sql"
+}
+
 assert_private_table_privilege_baseline() {
   local db="$1"
   psql --set=ON_ERROR_STOP=1 --dbname="$db" <<'SQL'
@@ -172,6 +177,11 @@ do
   run_migration "$clean_db" "$migration"
 done
 assert_migration_schema "$clean_db"
+run_migration "$clean_db" "11_admin_security_pin_preflight.sql"
+run_migration "$clean_db" "15_role_based_dashboard_access.sql"
+run_migration "$clean_db" "16_dashboard_rpc_minimal_payload.sql"
+assert_private_table_privilege_baseline "$clean_db"
+assert_security_rpc_role_authorization "$clean_db"
 
 create_test_database "$upgrade_db"
 for migration in \
@@ -186,6 +196,10 @@ do
   run_migration "$upgrade_db" "$migration"
 done
 assert_migration_schema "$upgrade_db"
+run_migration "$upgrade_db" "11_admin_security_pin_preflight.sql"
+run_migration "$upgrade_db" "15_role_based_dashboard_access.sql"
+run_migration "$upgrade_db" "16_dashboard_rpc_minimal_payload.sql"
 assert_private_table_privilege_baseline "$upgrade_db"
+assert_security_rpc_role_authorization "$upgrade_db"
 
-echo "Migration clean-install, rerun, legacy-upgrade, and private-table privilege checks passed."
+echo "Migration clean-install, rerun, legacy-upgrade, private-table privilege, and Admin/Co-Admin/Member/User authorization checks passed."
