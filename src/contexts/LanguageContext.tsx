@@ -1681,7 +1681,7 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
         const preAuthLanguage = readPreAuthLanguage();
         if (hasPendingPreAuthLanguage() && preAuthLanguage) {
           setLanguageState(preAuthLanguage);
-          if (event === 'SIGNED_IN') persistPreAuthChoice(preAuthLanguage);
+          persistPreAuthChoice(preAuthLanguage);
         } else if (isAppLanguage(saved)) {
           setLanguageState(saved);
           writePreAuthLanguage(saved);
