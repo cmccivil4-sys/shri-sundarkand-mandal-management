@@ -46,6 +46,11 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Generate official Mandal launcher icons
+        run: |
+          python3 -m pip install --user Pillow
+          python3 scripts/generate-android-icons.py
+
       - name: Sync web assets into Android
         run: npx cap sync android
 
