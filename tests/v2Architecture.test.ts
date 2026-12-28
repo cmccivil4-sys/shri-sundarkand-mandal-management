@@ -14,10 +14,12 @@ import {
   buildWhatsAppBookingReceiptUrl,
   doTimeRangesOverlap,
   findClientSideSlotConflicts,
+  getBookedPathDateParts,
   getDateBookingSummary,
   isSaturdayDateKey,
   isSafeExternalUrl,
   normalizeIndianMobile,
+  selectBookedPaths,
   validatePathBookingForType,
   validatePathBookingInput,
   type PathBookingRequest,
@@ -326,6 +328,83 @@ test('Path Booking validates inputs, detects overlaps, builds calendar grid, and
 
   const waUrl = buildWhatsAppBookingReceiptUrl(existing[0]);
   assert.match(waUrl, /^https:\/\/wa\.me\/919876543210\?text=/);
+
+  const bookedList: PathBookingRequest[] = [
+    ...existing,
+    {
+      id: 'b-sat-past',
+      bookingType: 'SATURDAY_MANDIR',
+      venueType: 'MANDIR',
+      familyName: 'Past Family',
+      mobile: '9876543299',
+      preferredDate: '2026-12-19',
+      startTime: '18:00',
+      endTime: '20:00',
+      address: 'Mandir',
+      participantsCount: 25,
+      status: 'APPROVED',
+      createdAt: '',
+      updatedAt: '',
+    },
+    {
+      id: 'b-sat-future',
+      bookingType: 'SATURDAY_MANDIR',
+      venueType: 'MANDIR',
+      familyName: 'Patil Family',
+      mobile: '9876543215',
+      preferredDate: '2027-01-02',
+      startTime: '18:00',
+      endTime: '20:00',
+      address: 'Mandir',
+      participantsCount: 30,
+      status: 'APPROVED',
+      createdAt: '',
+      updatedAt: '',
+    },
+    {
+      id: 'b-other-earlier',
+      bookingType: 'OTHER_DAY',
+      venueType: 'HOME',
+      familyName: 'Deshmukh Family',
+      mobile: '9876543214',
+      preferredDate: '2026-12-25',
+      startTime: '10:00',
+      endTime: '12:00',
+      address: 'Home',
+      participantsCount: 20,
+      status: 'APPROVED',
+      createdAt: '',
+      updatedAt: '',
+    },
+  ];
+  const satBooked = selectBookedPaths(bookedList, {
+    bookingType: 'SATURDAY_MANDIR',
+    todayKey: '2026-12-24',
+  });
+  assert.equal(satBooked.length, 1);
+  assert.equal(satBooked[0].id, 'b-sat-future');
+
+  const otherBooked = selectBookedPaths(bookedList, {
+    bookingType: 'OTHER_DAY',
+    todayKey: '2026-12-24',
+  });
+  assert.deepEqual(
+    otherBooked.map((b) => b.id),
+    ['b-other-earlier', 'b1-ref-12345']
+  );
+
+  assert.deepEqual(getBookedPathDateParts('2026-12-26'), {
+    day: '26',
+    monthShort: 'डिसें',
+    weekdayShort: 'शनि',
+    year: '2026',
+  });
+  assert.deepEqual(getBookedPathDateParts('invalid'), {
+    day: '-',
+    monthShort: '',
+    weekdayShort: '',
+    year: '',
+  });
 });
 
 test('Bhajan & Sundarkand Reader utilities enforce 50 MB limit, search, font clamping, and bookmarks', () => {

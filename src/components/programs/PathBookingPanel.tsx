@@ -15,6 +15,7 @@ import {
   Info,
   MapPin,
   MessageCircle,
+  Phone,
   Search,
   Send,
   Share2,
@@ -36,8 +37,10 @@ import {
   buildBookingReceiptMessage,
   buildWhatsAppBookingReceiptUrl,
   findClientSideSlotConflicts,
+  getBookedPathDateParts,
   getLocalTodayDateKey,
   isSaturdayDateKey,
+  selectBookedPaths,
   validatePathBookingForType,
   type BookingAvailabilitySlot,
   type PathBookingInput,
@@ -121,6 +124,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
   const [showOtherList, setShowOtherList] = useState(canManage);
   const [satSearch, setSatSearch] = useState('');
   const [otherSearch, setOtherSearch] = useState('');
+  const [selectedBookedPath, setSelectedBookedPath] = useState<PathBookingRequest | null>(null);
 
   // Admin/Co-Admin reschedule state
   const [reschedulingId, setReschedulingId] = useState<string | null>(null);
@@ -176,6 +180,16 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
   const otherDayBookings = useMemo(
     () => bookings.filter((b) => b.bookingType === 'OTHER_DAY'),
     [bookings]
+  );
+
+  const bookedSaturdayPaths = useMemo(
+    () => selectBookedPaths(bookings, { bookingType: 'SATURDAY_MANDIR', todayKey }),
+    [bookings, todayKey]
+  );
+
+  const bookedOtherDayPaths = useMemo(
+    () => selectBookedPaths(bookings, { bookingType: 'OTHER_DAY', todayKey }),
+    [bookings, todayKey]
   );
 
   const filterList = (list: PathBookingRequest[], query: string) => {
@@ -1068,11 +1082,88 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
 
       {noticesBlock}
 
-      {/* ── Section 1: शनिवार मंदिर बुकिंग ── */}
-      <section
-        id="booking-section-saturday"
-        className="space-y-3.5 rounded-2xl border-2 border-[#D4A024]/70 bg-[#FFFDF9] p-4 shadow-sm sm:p-5"
-      >
+      {(() => {
+        const renderBookedDateTabs = (list: PathBookingRequest[], type: PathBookingType) => {
+          const isSat = type === 'SATURDAY_MANDIR';
+          const headingColor = isSat ? 'text-[#6D1F1B]' : 'text-[#97400D]';
+          const headerBg = isSat ? 'bg-[#6D1F1B]' : 'bg-[#B85014]';
+          const cardBorder = isSat ? 'border-[#D4A024]/80 hover:border-[#6D1F1B]' : 'border-[#D45E14]/55 hover:border-[#97400D]';
+          const dayColor = isSat ? 'text-[#6D1F1B]' : 'text-[#B85014]';
+          const stripBg = isSat ? 'bg-[#FFF8E6]/75 border-[#E8D5A8]' : 'bg-[#FFF5EC]/80 border-[#F0D3B8]';
+          const countBg = isSat ? 'bg-[#6D1F1B] text-[#FFF9EE]' : 'bg-[#B85014] text-white';
+
+          return (
+            <div className={`rounded-xl border p-3 ${stripBg}`}>
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${headingColor}`}>
+                  <CalendarCheck2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>बुक झालेले पाठ</span>
+                </span>
+                <span className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold tabular-nums ${countBg}`}>
+                  {toDevanagariDigits(list.length)}
+                </span>
+              </div>
+
+              {loading ? (
+                <p className="py-2 text-xs text-stone-500">माहिती लोड होत आहे…</p>
+              ) : list.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-[#D8C39A] bg-white/70 px-3 py-2.5 text-center text-xs text-[#6B4E3B]">
+                  सध्या कोणतेही मंजूर बुक झालेले पाठ नाहीत.
+                </p>
+              ) : (
+                <div
+                  className="flex gap-2.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible"
+                  role="list"
+                  aria-label={isSat ? 'बुक झालेले शनिवार मंदिर पाठ' : 'बुक झालेले इतर दिवशीचे पाठ'}
+                >
+                  {list.map((b) => {
+                    const parts = getBookedPathDateParts(b.preferredDate);
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        role="listitem"
+                        onClick={() => setSelectedBookedPath(b)}
+                        title={`${b.familyName} · ${b.mobile} · ${b.preferredDate}`}
+                        className={`flex aspect-square w-[124px] shrink-0 flex-col overflow-hidden rounded-xl border-2 bg-white text-center shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:w-[136px] ${cardBorder}`}
+                      >
+                        <div className={`px-1.5 py-1 text-[10.5px] font-bold tracking-wide text-white ${headerBg}`}>
+                          {parts.monthShort} · {parts.weekdayShort}
+                        </div>
+                        <div className="flex flex-1 flex-col items-center justify-center px-1.5 py-1">
+                          <span className={`text-3xl font-extrabold leading-none tabular-nums ${dayColor}`}>
+                            {toDevanagariDigits(parts.day)}
+                          </span>
+                          <span className="mt-0.5 text-[10px] font-medium text-stone-500 tabular-nums">
+                            {toDevanagariDigits(parts.year)}
+                          </span>
+                        </div>
+                        <div className="space-y-0.5 border-t border-stone-200/80 bg-[#FFFCF7] px-1.5 py-1.5">
+                          <p className="truncate text-[11px] font-bold text-[#2E1D12]">
+                            {b.familyName}
+                          </p>
+                          <p className="inline-flex max-w-full items-center justify-center gap-0.5 text-[10.5px] font-semibold text-[#6B4F39] tabular-nums">
+                            <Phone className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{b.mobile}</span>
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        };
+
+        return (
+          <>
+            {/* ── Section 1: शनिवार मंदिर बुकिंग ── */}
+            <section
+              id="booking-section-saturday"
+              className="space-y-3.5 rounded-2xl border-2 border-[#D4A024]/70 bg-[#FFFDF9] p-4 shadow-sm sm:p-5"
+            >
+              {renderBookedDateTabs(bookedSaturdayPaths, 'SATURDAY_MANDIR')}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#6D1F1B] text-[#FFE59A] shadow-sm">
@@ -1150,6 +1241,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
         id="booking-section-other"
         className="space-y-3.5 rounded-2xl border-2 border-[#D45E14]/50 bg-[#FFFDF9] p-4 shadow-sm sm:p-5"
       >
+        {renderBookedDateTabs(bookedOtherDayPaths, 'OTHER_DAY')}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#B85014] text-white shadow-sm">
@@ -1318,6 +1410,88 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
           </div>
         )}
       </section>
+          </>
+        );
+      })()}
+
+      {selectedBookedPath && (
+        <Modal
+          isOpen={Boolean(selectedBookedPath)}
+          onClose={() => setSelectedBookedPath(null)}
+          title="बुक झालेल्या पाठाचा तपशील"
+          maxWidthClass="max-w-lg"
+        >
+          <div className="space-y-3 text-xs text-stone-700">
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-amber-200/70 pb-2.5">
+              <div>
+                <p className="text-sm font-bold text-[#7A231D]">{selectedBookedPath.familyName}</p>
+                <p className="text-[11px] font-semibold text-[#8B6239]">
+                  {PATH_BOOKING_TYPE_LABELS[selectedBookedPath.bookingType]} ·{' '}
+                  {PATH_VENUE_TYPE_LABELS[selectedBookedPath.venueType]}
+                </p>
+              </div>
+              <span
+                className={`rounded-md border px-2 py-0.5 text-[10.5px] font-semibold ${PATH_BOOKING_STATUS_CLASSES[selectedBookedPath.status]}`}
+              >
+                {PATH_BOOKING_STATUS_LABELS[selectedBookedPath.status]}
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="font-semibold text-[#2E1D12]">
+                {formatMarathiDisplayDate(selectedBookedPath.preferredDate)} ·{' '}
+                {selectedBookedPath.startTime} – {selectedBookedPath.endTime}
+              </p>
+              <p className="flex items-center gap-2">
+                <Phone className="h-3.5 w-3.5 shrink-0 text-[#B85014]" aria-hidden="true" />
+                <a
+                  href={`tel:${selectedBookedPath.mobile}`}
+                  className="font-semibold text-[#133C75] underline hover:text-[#B85014] tabular-nums"
+                >
+                  {selectedBookedPath.mobile}
+                </a>
+                <span className="text-stone-500">· कॉल करा</span>
+              </p>
+              <p className="flex items-start gap-2">
+                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B85014]" aria-hidden="true" />
+                <span>{selectedBookedPath.address}</span>
+              </p>
+              <p className="flex items-center gap-2">
+                <Users className="h-3.5 w-3.5 shrink-0 text-[#B85014]" aria-hidden="true" />
+                <span>{selectedBookedPath.participantsCount} सहभागी</span>
+              </p>
+              {selectedBookedPath.notes && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 italic text-stone-700">
+                  टीप: {selectedBookedPath.notes}
+                </p>
+              )}
+              {selectedBookedPath.adminNote && (
+                <p className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-blue-900">
+                  प्रशासक टीप: {selectedBookedPath.adminNote}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2 border-t border-amber-200/70 pt-3">
+              <a
+                href={buildWhatsAppBookingReceiptUrl(selectedBookedPath)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-3 py-1.5 font-semibold text-white hover:bg-[#15803D]"
+              >
+                <MessageCircle className="h-3.5 w-3.5" /> WhatsApp पावती
+              </a>
+              <button
+                type="button"
+                onClick={() => void handleCopyReceipt(selectedBookedPath)}
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-semibold text-[#7A231D] hover:bg-amber-50"
+              >
+                <Share2 className="h-3 w-3" /> शेअर / कॉपी
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {bookingFormModal}
     </section>

@@ -622,4 +622,30 @@ export const EXTRA_PHRASE_TRANSLATIONS: Record<string, PhraseEntry> = {
     hi: 'सारांश में केवल स्वीकृत और गैर-रद्द लेनदेन शामिल हैं। अभी कोई सक्रिय कार्यक्रम न होने के कारण कार्यक्रम आर्थिक सारांश छिपाया गया है; बंद कार्यक्रमों का विवरण मासिक रिपोर्ट में उपलब्ध है। Dashboard पर व्यक्तिगत लेनदेन, रसीदें या दाताओं की जानकारी नहीं दिखती।',
     en: 'This summary includes only approved, non-cancelled transactions. The Program Financial Summary is hidden because there are no active programs; closed program totals remain available in Monthly Reports. Individual transactions, receipts, and donor details are never shown on the Dashboard.',
   },
+  'बुक झालेले पाठ': { hi: 'बुक किए गए पाठ', en: 'Booked Paths' },
+  'सध्या कोणतेही मंजूर बुक झालेले पाठ नाहीत.': {
+    hi: 'वर्तमान में कोई स्वीकृत बुक किया गया पाठ नहीं है।',
+    en: 'No approved booked paths right now.',
+  },
+  'बुक झालेले शनिवार मंदिर पाठ': {
+    hi: 'बुक किए गए शनिवार मंदिर पाठ',
+    en: 'Booked Saturday Temple Paths',
+  },
+  'बुक झालेले इतर दिवशीचे पाठ': {
+    hi: 'बुक किए गए अन्य दिन के पाठ',
+    en: 'Booked Other-Day Paths',
+  },
+  'बुक झालेल्या पाठाचा तपशील': {
+    hi: 'बुक किए गए पाठ का विवरण',
+    en: 'Booked Path Details',
+  },
+  'कॉल करा': { hi: 'कॉल करें', en: 'Call' },
+  जाने: { hi: 'जन', en: 'Jan' },
+  फेब्रु: { hi: 'फ़र', en: 'Feb' },
+  एप्रि: { hi: 'अप्रै', en: 'Apr' },
+  ऑग: { hi: 'अग', en: 'Aug' },
+  सप्टें: { hi: 'सितं', en: 'Sep' },
+  ऑक्टो: { hi: 'अक्टू', en: 'Oct' },
+  नोव्हें: { hi: 'नवं', en: 'Nov' },
+  डिसें: { hi: 'दिसं', en: 'Dec' },
 };

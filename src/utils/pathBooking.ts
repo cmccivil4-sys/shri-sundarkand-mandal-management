@@ -358,3 +358,72 @@ export function buildWhatsAppBookingReceiptUrl(booking: PathBookingRequest): str
   return `https://wa.me/?text=${message}`;
 }
 
+const SHORT_MARATHI_MONTHS = [
+  'जाने',
+  'फेब्रु',
+  'मार्च',
+  'एप्रि',
+  'मे',
+  'जून',
+  'जुलै',
+  'ऑग',
+  'सप्टें',
+  'ऑक्टो',
+  'नोव्हें',
+  'डिसें',
+] as const;
+
+const SHORT_MARATHI_WEEKDAYS = ['रवि', 'सोम', 'मंगळ', 'बुध', 'गुरु', 'शुक्र', 'शनि'] as const;
+
+/**
+ * Selects confirmed (APPROVED) booked paths, optionally filtered by booking type
+ * and excluding past dates, sorted chronologically by date then start time.
+ */
+export function selectBookedPaths(
+  bookings: ReadonlyArray<PathBookingRequest>,
+  options?: { bookingType?: PathBookingType; todayKey?: string; includePast?: boolean }
+): PathBookingRequest[] {
+  return [...bookings]
+    .filter((b) => {
+      if (b.status !== 'APPROVED') return false;
+      if (options?.bookingType && b.bookingType !== options.bookingType) return false;
+      if (!options?.includePast && options?.todayKey && b.preferredDate < options.todayKey) {
+        return false;
+      }
+      return true;
+    })
+    .sort(
+      (a, b) =>
+        a.preferredDate.localeCompare(b.preferredDate) ||
+        a.startTime.localeCompare(b.startTime) ||
+        a.familyName.localeCompare(b.familyName)
+    );
+}
+
+/**
+ * Parses a YYYY-MM-DD key into compact Marathi parts for square date-tab cards.
+ */
+export function getBookedPathDateParts(dateKey: string): {
+  day: string;
+  monthShort: string;
+  weekdayShort: string;
+  year: string;
+} {
+  const parts = dateKey.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) {
+    return { day: '-', monthShort: '', weekdayShort: '', year: '' };
+  }
+  const [y, m, d] = parts;
+  const dt = new Date(y, m - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) {
+    return { day: '-', monthShort: '', weekdayShort: '', year: '' };
+  }
+  return {
+    day: String(d),
+    monthShort: SHORT_MARATHI_MONTHS[dt.getMonth()] ?? '',
+    weekdayShort: SHORT_MARATHI_WEEKDAYS[dt.getDay()] ?? '',
+    year: String(y),
+  };
+}
+
+
