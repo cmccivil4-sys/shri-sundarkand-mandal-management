@@ -20,6 +20,7 @@ import {
   Send,
   Share2,
   Sparkles,
+  Trash2,
   Users,
   X,
   XCircle,
@@ -405,6 +406,26 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
     }
   };
 
+  const handleDeleteBooking = async (booking: PathBookingRequest) => {
+    if (!canManage) return;
+    const confirmed = window.confirm(
+      `"${booking.familyName}" यांची ${formatMarathiDisplayDate(booking.preferredDate)} ची पाठ बुकिंग कायमची हटवायची आहे का? हा बदल पूर्ववत करता येणार नाही.`
+    );
+    if (!confirmed) return;
+    setNotice(null);
+    try {
+      await pathBookingService.deleteBooking(booking.id);
+      if (selectedBookedPath?.id === booking.id) setSelectedBookedPath(null);
+      setNotice({ type: 'ok', text: 'पाठ बुकिंग कायमची हटवली.' });
+      await loadAll();
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'पाठ बुकिंग हटवता आली नाही.',
+      });
+    }
+  };
+
   const openReschedule = (booking: PathBookingRequest) => {
     setReschedulingId(booking.id);
     setRescheduleDate(booking.preferredDate);
@@ -503,6 +524,14 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
               रद्द करा
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => void handleDeleteBooking(b)}
+            className="inline-flex items-center gap-1 rounded-lg border border-red-300 bg-white px-2.5 py-1 font-semibold text-red-800 hover:bg-red-50"
+            aria-label={`${b.familyName} यांची बुकिंग हटवा`}
+          >
+            <Trash2 className="h-3.5 w-3.5" /> हटवा
+          </button>
         </div>
       )}
 
