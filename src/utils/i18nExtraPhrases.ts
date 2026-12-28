@@ -648,4 +648,9 @@ export const EXTRA_PHRASE_TRANSLATIONS: Record<string, PhraseEntry> = {
   ऑक्टो: { hi: 'अक्टू', en: 'Oct' },
   नोव्हें: { hi: 'नवं', en: 'Nov' },
   डिसें: { hi: 'दिसं', en: 'Dec' },
+  'मंडळ व्यवस्थापन': { hi: 'मंडल प्रबंधन', en: 'Mandal Management' },
+  'सुरक्षा व डेटा': { hi: 'सुरक्षा और डेटा', en: 'Security & Data' },
+  'सेटिंग्ज सूची': { hi: 'सेटिंग्स सूची', en: 'Settings list' },
+  'सेटिंग्जवर परत जा': { hi: 'सेटिंग्स पर वापस जाएं', en: 'Back to Settings' },
+  'डॅशबोर्डवर परत जा': { hi: 'डैशबोर्ड पर वापस जाएं', en: 'Back to Dashboard' },
 };

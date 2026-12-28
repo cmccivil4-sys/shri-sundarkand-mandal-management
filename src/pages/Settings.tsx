@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowLeft,
   Settings as SettingsIcon,
   Save,
   RotateCcw,
@@ -9,21 +10,20 @@ import {
   ClipboardCheck,
   Users,
   ShieldAlert,
-  ChevronDown,
   FileText,
   Sliders,
   User,
   Sparkles,
-  Globe,
+  Languages,
+  KeyRound,
 } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AccountingScope, MandalSettings, PaymentMode } from '../types/Transaction';
 import { getCloudSettings, saveCloudSettings, CLOUD_DEFAULT_SETTINGS } from '../services/cloudSettingsService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { clearAllAppData } from '../services/clearDataService';
-import { ProfileSettingsSection } from '../components/settings/ProfileSettingsSection';
+import { ProfileSettingsSection, type ProfileSubtabKey } from '../components/settings/ProfileSettingsSection';
 import { AppUpdateNoticeSection } from '../components/settings/AppUpdateNoticeSection';
-import { SectionOverviewCard, SectionPageFrame, type SectionPageTabItem } from '../components/common/SectionPageView';
 import { LanguageSelector } from '../components/common/LanguageSelector';
 import AdminPinPreflight from '../components/AdminPinPreflight';
 import { usePinVerification } from '../contexts/PinVerificationContext';
@@ -36,7 +36,55 @@ type SettingsSectionKey = 'language' | 'profile' | 'updates' | 'admin' | 'mandal
 const isSettingsSectionKey = (v: string | null): v is SettingsSectionKey =>
   v === 'language' || v === 'profile' || v === 'updates' || v === 'admin' || v === 'mandal' || v === 'reset';
 
+interface SettingsRowButtonProps {
+  id?: string;
+  icon: React.ReactNode;
+  label: string;
+  meta?: string;
+  onClick: () => void;
+}
+
+const SettingsRowButton: React.FC<SettingsRowButtonProps> = ({ id, icon, label, meta, onClick }) => (
+  <button
+    id={id}
+    type="button"
+    onClick={onClick}
+    className="flex w-full items-center gap-5 px-4 py-3.5 text-left transition-colors hover:bg-[#F7F1E5] active:bg-[#EFE6D4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-maroon sm:px-6"
+  >
+    <span className="flex h-6 w-6 shrink-0 items-center justify-center text-[#3D2E25]">
+      {icon}
+    </span>
+    <span className="flex-1 text-[15px] font-normal leading-snug text-[#241914] sm:text-base">
+      {label}
+    </span>
+    {meta && (
+      <span className="shrink-0 text-xs font-medium text-[#7A6352] sm:text-sm">{meta}</span>
+    )}
+  </button>
+);
+
+interface SettingsRowLinkProps {
+  to: string;
+  icon: React.ReactNode;
+  label: string;
+}
+
+const SettingsRowLink: React.FC<SettingsRowLinkProps> = ({ to, icon, label }) => (
+  <Link
+    to={to}
+    className="flex w-full items-center gap-5 px-4 py-3.5 text-left transition-colors hover:bg-[#F7F1E5] active:bg-[#EFE6D4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-maroon sm:px-6"
+  >
+    <span className="flex h-6 w-6 shrink-0 items-center justify-center text-[#3D2E25]">
+      {icon}
+    </span>
+    <span className="flex-1 text-[15px] font-normal leading-snug text-[#241914] sm:text-base">
+      {label}
+    </span>
+  </Link>
+);
+
 const Settings: React.FC = () => {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [role, setRole] = useState<AppRole | null>(null);
   const perms = getRolePermissions(role);
@@ -54,9 +102,11 @@ const Settings: React.FC = () => {
   const rawSection = searchParams.get('section');
   const activeSection: SettingsSectionKey | null = isSettingsSectionKey(rawSection) ? rawSection : null;
   const [activeResetSubtab, setActiveResetSubtab] = useState<'pin' | 'cache' | null>(null);
+  const [activeProfileSubtab, setActiveProfileSubtab] = useState<ProfileSubtabKey | null>(null);
 
   const openSection = (key: SettingsSectionKey | null) => {
     if (key !== 'reset') setActiveResetSubtab(null);
+    if (key !== 'profile') setActiveProfileSubtab(null);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       if (key) next.set('section', key);
@@ -64,10 +114,6 @@ const Settings: React.FC = () => {
       return next;
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const toggleResetSubtab = (subtab: 'pin' | 'cache') => {
-    setActiveResetSubtab((prev) => (prev === subtab ? null : subtab));
   };
 
   // Option A Settings + Local Browser Cache Reset state
@@ -183,15 +229,6 @@ const Settings: React.FC = () => {
     }
   };
 
-  const settingsTabs: SectionPageTabItem<SettingsSectionKey>[] = [
-    { key: 'language', label: 'भाषा' },
-    { key: 'profile', label: 'प्रोफाइल' },
-    { key: 'updates', label: 'ॲप अपडेट' },
-    ...(isManager ? [{ key: 'admin' as const, label: isAdmin ? 'Data Management' : 'व्यवस्थापन दुवे' }] : []),
-    ...(isManager ? [{ key: 'mandal' as const, label: 'मंडळ सेटिंग्ज' }] : []),
-    ...(isAdmin ? [{ key: 'reset' as const, label: 'रीसेट / PIN' }] : []),
-  ];
-
   const resolvedSection: SettingsSectionKey | null =
     (activeSection === 'admin' || activeSection === 'mandal') && !isManager
       ? null
@@ -199,122 +236,199 @@ const Settings: React.FC = () => {
       ? null
       : activeSection;
 
-  return (
-    <div className="space-y-4 max-w-5xl mx-auto">
-      <div className="pb-3 border-b">
-        <h2 className="page-title text-gray-800 flex items-center gap-2">
-          <SettingsIcon className="w-5 h-5 sm:w-6 sm:h-6 text-forest shrink-0" />
-          <span>सेटिंग्ज</span>
-        </h2>
-        <p className="body-copy text-gray-500 mt-1">
-          खालीलपैकी आवश्यक विभागावर क्लिक करून सेटिंग्ज स्वतंत्र पानावर उघडा.
-        </p>
-      </div>
+  const pageTitle =
+    resolvedSection === 'language'
+      ? langStrings.sectionTitle
+      : resolvedSection === 'profile'
+      ? activeProfileSubtab === 'identity'
+        ? 'वैयक्तिक माहिती (नाव व मोबाईल)'
+        : activeProfileSubtab === 'email'
+        ? 'ईमेल बदला'
+        : activeProfileSubtab === 'password'
+        ? 'पासवर्ड बदला'
+        : 'माझे प्रोफाइल'
+      : resolvedSection === 'updates'
+      ? 'ॲप आवृत्ती व अपडेट सूचना'
+      : resolvedSection === 'admin'
+      ? isAdmin
+        ? 'Admin Data Management'
+        : 'व्यवस्थापन दुवे (Co-Admin)'
+      : resolvedSection === 'mandal'
+      ? 'मंडळ व अहवाल सेटिंग्ज'
+      : resolvedSection === 'reset'
+      ? activeResetSubtab === 'pin'
+        ? 'Factory Reset सुरक्षा PIN'
+        : activeResetSubtab === 'cache'
+        ? 'सेटिंग्ज व स्थानिक कॅशे रीसेट'
+        : 'फॅक्टरी डेटा रीसेट व सुरक्षा PIN'
+      : 'सेटिंग्ज';
 
-      {resolvedSection === 'language' ? (
-        <SectionPageFrame
-          id="language-settings-page"
-          parentLabel="सेटिंग्ज"
-          activeKey="language"
-          activeLabel={langStrings.sectionTitle}
-          activeSubtitle={langStrings.sectionSubtitle}
-          activeIcon={<Globe className="w-5 h-5 text-maroon shrink-0" />}
-          tabs={settingsTabs}
-          onBack={() => openSection(null)}
-          onSelectTab={(k) => openSection(k)}
+  const handleBack = () => {
+    if (resolvedSection === 'profile' && activeProfileSubtab) {
+      setActiveProfileSubtab(null);
+    } else if (resolvedSection === 'reset' && activeResetSubtab) {
+      setActiveResetSubtab(null);
+    } else if (resolvedSection) {
+      openSection(null);
+    } else {
+      navigate('/');
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-gold-light/70 bg-white shadow-sm">
+      {/* Minimal mobile-app style top bar with back arrow */}
+      <header className="flex items-center gap-4 border-b border-stone-200/80 px-3 py-3.5 sm:px-5 sm:py-4">
+        <button
+          type="button"
+          onClick={handleBack}
+          aria-label={resolvedSection ? 'सेटिंग्जवर परत जा' : 'डॅशबोर्डवर परत जा'}
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#241914] transition hover:bg-[#F4EDE0] active:bg-[#EAE0CC]"
         >
-          <LanguageSelector variant="settings" />
-        </SectionPageFrame>
-      ) : resolvedSection === 'profile' ? (
-        <SectionPageFrame
-          id="profile-settings-page"
-          parentLabel="सेटिंग्ज"
-          activeKey="profile"
-          activeLabel="माझे प्रोफाइल"
-          activeSubtitle="नाव, मोबाईल क्रमांक, ईमेल आणि पासवर्ड बदला."
-          activeIcon={<User className="w-5 h-5 text-forest shrink-0" />}
-          tabs={settingsTabs}
-          onBack={() => openSection(null)}
-          onSelectTab={(k) => openSection(k)}
-        >
-          <ProfileSettingsSection isOpen onToggle={() => {}} embedded />
-        </SectionPageFrame>
-      ) : resolvedSection === 'updates' ? (
-        <SectionPageFrame
-          id="app-update-notice-page"
-          parentLabel="सेटिंग्ज"
-          activeKey="updates"
-          activeLabel="ॲप आवृत्ती व अपडेट सूचना"
-          activeSubtitle="सध्याची आवृत्ती व नवीनतम बदलांची माहिती."
-          activeIcon={<Sparkles className="w-5 h-5 text-amber-700 shrink-0" />}
-          tabs={settingsTabs}
-          onBack={() => openSection(null)}
-          onSelectTab={(k) => openSection(k)}
-        >
-          <AppUpdateNoticeSection isOpen onToggle={() => {}} embedded />
-        </SectionPageFrame>
-      ) : resolvedSection === 'admin' && isManager ? (
-        <SectionPageFrame
-          id="admin-data-management"
-          parentLabel="सेटिंग्ज"
-          activeKey="admin"
-          activeLabel={isAdmin ? 'Admin Data Management' : 'व्यवस्थापन दुवे (Co-Admin)'}
-          activeSubtitle={
-            isAdmin
-              ? 'Cloud backup, जमा-खर्च व्यवस्थापन आणि सभासद प्रवेश व्यवस्थापन.'
-              : 'जमा-खर्च व्यवस्थापन आणि सभासद प्रवेश व्यवस्थापन.'
-          }
-          activeIcon={<Sliders className="w-5 h-5 text-amber-700 shrink-0" />}
-          tabs={settingsTabs}
-          onBack={() => openSection(null)}
-          onSelectTab={(k) => openSection(k)}
-        >
-          <div id="admin-data-management-panel" className="space-y-3">
-            <div className="flex flex-wrap gap-3">
-              {isAdmin && (
-                <Link
-                  to="/backup"
-                  className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 transition"
-                >
-                  <DatabaseBackup className="h-4 w-4" />
-                  <span>Cloud Backup व Export</span>
-                </Link>
-              )}
-              <Link
-                to="/transactions"
-                className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
-              >
-                <ClipboardCheck className="h-4 w-4" />
-                <span>जमा-खर्च व्यवस्थापन</span>
-              </Link>
-              <Link
-                to="/members#user-accounts"
-                className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
-              >
-                <Users className="h-4 w-4" />
-                <span>User Accounts व सभासद व्यवस्थापन</span>
-              </Link>
+          <ArrowLeft className="h-6 w-6 stroke-[1.8]" aria-hidden="true" />
+        </button>
+        <h2 className="truncate text-xl font-bold tracking-tight text-[#241914]">{pageTitle}</h2>
+      </header>
+
+      {/* ── Root Settings List (clean icon + single label rows grouped by category) ── */}
+      {resolvedSection === null ? (
+        <nav aria-label="सेटिंग्ज सूची" className="pb-4">
+          {/* Group 1: खाते (Account) */}
+          <div className="pt-4">
+            <h3 className="px-4 pb-2 text-base font-bold text-[#241914] sm:px-6 sm:text-lg">
+              खाते
+            </h3>
+            <div className="space-y-0.5">
+              <SettingsRowButton
+                id="profile-settings"
+                icon={<User className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />}
+                label="माझे प्रोफाइल"
+                onClick={() => openSection('profile')}
+              />
+              <SettingsRowButton
+                id="language-settings"
+                icon={<Languages className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />}
+                label={langStrings.sectionTitle}
+                meta={currentLangLabel}
+                onClick={() => openSection('language')}
+              />
+              <SettingsRowButton
+                id="app-update-notice"
+                icon={<Sparkles className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />}
+                label="ॲप आवृत्ती व अपडेट सूचना"
+                onClick={() => openSection('updates')}
+              />
             </div>
-            <p className="text-xs text-amber-800">
-              {isAdmin
-                ? 'Cloud Backup, Factory Reset आणि आमंत्रण लिंक अधिकार फक्त मुख्य प्रशासकाकडे (Admin) आहेत.'
-                : 'Cloud Backup व Factory Reset फक्त मुख्य प्रशासकासाठी (Admin) राखीव आहेत.'}
-            </p>
           </div>
-        </SectionPageFrame>
+
+          {/* Group 2: मंडळ व्यवस्थापन (Managers & Admins) */}
+          {isManager && (
+            <div className="mt-3 border-t border-stone-200/70 pt-4">
+              <h3 className="px-4 pb-2 text-base font-bold text-[#241914] sm:px-6 sm:text-lg">
+                मंडळ व्यवस्थापन
+              </h3>
+              <div className="space-y-0.5">
+                <SettingsRowButton
+                  id="mandal-report-settings"
+                  icon={<SettingsIcon className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />}
+                  label="मंडळ व अहवाल सेटिंग्ज"
+                  onClick={() => openSection('mandal')}
+                />
+                <SettingsRowButton
+                  id="admin-data-management"
+                  icon={<Sliders className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />}
+                  label={isAdmin ? 'Admin Data Management' : 'व्यवस्थापन दुवे (Co-Admin)'}
+                  onClick={() => openSection('admin')}
+                />
+                <SettingsRowLink
+                  to="/transactions"
+                  icon={<ClipboardCheck className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />}
+                  label="जमा-खर्च व्यवस्थापन"
+                />
+                <SettingsRowLink
+                  to="/members#user-accounts"
+                  icon={<Users className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />}
+                  label="User Accounts व सभासद व्यवस्थापन"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Group 3: सुरक्षा व डेटा (Admin Only) */}
+          {isAdmin && (
+            <div className="mt-3 border-t border-stone-200/70 pt-4">
+              <h3 className="px-4 pb-2 text-base font-bold text-[#241914] sm:px-6 sm:text-lg">
+                सुरक्षा व डेटा
+              </h3>
+              <div className="space-y-0.5">
+                <SettingsRowLink
+                  to="/backup"
+                  icon={<DatabaseBackup className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />}
+                  label="Cloud Backup व Export"
+                />
+                <SettingsRowButton
+                  id="factory-reset"
+                  icon={<ShieldAlert className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />}
+                  label="फॅक्टरी डेटा रीसेट व सुरक्षा PIN"
+                  onClick={() => openSection('reset')}
+                />
+              </div>
+            </div>
+          )}
+        </nav>
+      ) : resolvedSection === 'language' ? (
+        <section id="language-settings-page" className="space-y-4 p-4 sm:p-6">
+          <p className="text-sm text-[#6B4F39]">{langStrings.sectionSubtitle}</p>
+          <LanguageSelector variant="settings" />
+        </section>
+      ) : resolvedSection === 'profile' ? (
+        <section id="profile-settings-page">
+          <ProfileSettingsSection
+            isOpen
+            onToggle={() => {}}
+            embedded
+            activeSubtab={activeProfileSubtab}
+            onSelectSubtab={setActiveProfileSubtab}
+          />
+        </section>
+      ) : resolvedSection === 'updates' ? (
+        <section id="app-update-notice-page" className="space-y-4 p-4 sm:p-6">
+          <p className="text-sm text-[#6B4F39]">सध्याची आवृत्ती व नवीनतम बदलांची माहिती.</p>
+          <AppUpdateNoticeSection isOpen onToggle={() => {}} embedded />
+        </section>
+      ) : resolvedSection === 'admin' && isManager ? (
+        <section id="admin-data-management-panel" className="pb-4">
+          <div className="space-y-0.5 pt-2">
+            {isAdmin && (
+              <SettingsRowLink
+                to="/backup"
+                icon={<DatabaseBackup className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />}
+                label="Cloud Backup व Export"
+              />
+            )}
+            <SettingsRowLink
+              to="/transactions"
+              icon={<ClipboardCheck className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />}
+              label="जमा-खर्च व्यवस्थापन"
+            />
+            <SettingsRowLink
+              to="/members#user-accounts"
+              icon={<Users className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />}
+              label="User Accounts व सभासद व्यवस्थापन"
+            />
+          </div>
+          <p className="px-4 pt-4 text-xs text-amber-800 sm:px-6">
+            {isAdmin
+              ? 'Cloud Backup, Factory Reset आणि आमंत्रण लिंक अधिकार फक्त मुख्य प्रशासकाकडे (Admin) आहेत.'
+              : 'Cloud Backup व Factory Reset फक्त मुख्य प्रशासकासाठी (Admin) राखीव आहेत.'}
+          </p>
+        </section>
       ) : resolvedSection === 'mandal' && isManager ? (
-        <SectionPageFrame
-          id="mandal-report-settings"
-          parentLabel="सेटिंग्ज"
-          activeKey="mandal"
-          activeLabel="मंडळ व अहवाल सेटिंग्ज"
-          activeSubtitle="मंडळाची माहिती, डीफॉल्ट पेमेंट मोड/खाते प्रकार आणि PDF/Excel अहवाल पर्याय."
-          activeIcon={<FileText className="w-5 h-5 text-forest shrink-0" />}
-          tabs={settingsTabs}
-          onBack={() => openSection(null)}
-          onSelectTab={(k) => openSection(k)}
-        >
+        <section id="mandal-report-settings" className="p-4 sm:p-6">
           <form id="mandal-report-settings-panel" onSubmit={handleSave} className="space-y-5">
+            <p className="text-sm text-[#6B4F39]">
+              मंडळाची माहिती, डीफॉल्ट पेमेंट मोड/खाते प्रकार आणि PDF/Excel अहवाल पर्याय.
+            </p>
             {loading && <p className="text-sm text-gray-500">सेटिंग्ज लोड होत आहेत…</p>}
             {!isAdmin && (
               <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
@@ -323,9 +437,9 @@ const Settings: React.FC = () => {
             )}
 
             {errors.length > 0 && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800 flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-red-600" />
-                <ul className="list-disc list-inside">
+              <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                <ul className="list-inside list-disc">
                   {errors.map((err, i) => (
                     <li key={i}>{err}</li>
                   ))}
@@ -334,15 +448,15 @@ const Settings: React.FC = () => {
             )}
 
             {savedMsg && (
-              <div className="p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800 flex items-center gap-2">
-                <CheckCircle className="w-4 h-4 shrink-0 text-green-600" />
+              <div className="flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+                <CheckCircle className="h-4 w-4 shrink-0 text-green-600" />
                 <span>{savedMsg}</span>
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="mb-1 block text-sm font-medium text-gray-700">
                   मंडळाचे नाव (PDF व Excel अहवाल शीर्षकासाठी) *
                 </label>
                 <input
@@ -351,41 +465,45 @@ const Settings: React.FC = () => {
                   required
                   value={form.mandalName}
                   onChange={(e) => setForm({ ...form, mandalName: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm disabled:bg-gray-50"
+                  className="w-full rounded-lg border px-3 py-2 text-sm disabled:bg-gray-50"
                   placeholder="श्री सुंदरकांड मंडळ"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">नोंदणी क्रमांक (ऐच्छिक)</label>
+                <label className="mb-1 block text-sm font-medium text-gray-700">
+                  नोंदणी क्रमांक (ऐच्छिक)
+                </label>
                 <input
                   type="text"
                   disabled={!isAdmin}
                   value={form.registrationNumber ?? ''}
                   onChange={(e) => setForm({ ...form, registrationNumber: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm disabled:bg-gray-50"
+                  className="w-full rounded-lg border px-3 py-2 text-sm disabled:bg-gray-50"
                   placeholder="उदा. MH/1234/2024"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">पत्ता / ठिकाण (ऐच्छिक)</label>
+                <label className="mb-1 block text-sm font-medium text-gray-700">
+                  पत्ता / ठिकाण (ऐच्छिक)
+                </label>
                 <input
                   type="text"
                   disabled={!isAdmin}
                   value={form.address ?? ''}
                   onChange={(e) => setForm({ ...form, address: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm disabled:bg-gray-50"
+                  className="w-full rounded-lg border px-3 py-2 text-sm disabled:bg-gray-50"
                   placeholder="शहर / गाव"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="mb-1 block text-sm font-medium text-gray-700">
                   डीफॉल्ट पेमेंट मोड (नवीन नोंदींसाठी)
                 </label>
                 <select
                   disabled={!isAdmin}
                   value={form.defaultPaymentMode}
                   onChange={(e) => setForm({ ...form, defaultPaymentMode: e.target.value as PaymentMode })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm bg-white disabled:bg-gray-50"
+                  className="w-full rounded-lg border bg-white px-3 py-2 text-sm disabled:bg-gray-50"
                 >
                   <option value="CASH">रोख (CASH)</option>
                   <option value="BANK">बँक (BANK)</option>
@@ -393,14 +511,14 @@ const Settings: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="mb-1 block text-sm font-medium text-gray-700">
                   डीफॉल्ट खाते प्रकार (नवीन नोंदींसाठी)
                 </label>
                 <select
                   disabled={!isAdmin}
                   value={form.defaultScope}
                   onChange={(e) => setForm({ ...form, defaultScope: e.target.value as AccountingScope })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm bg-white disabled:bg-gray-50"
+                  className="w-full rounded-lg border bg-white px-3 py-2 text-sm disabled:bg-gray-50"
                 >
                   <option value="REGULAR">नियमित मंडळ (REGULAR)</option>
                   <option value="PROGRAM">कार्यक्रम (PROGRAM)</option>
@@ -408,8 +526,11 @@ const Settings: React.FC = () => {
               </div>
             </div>
 
-            <div className="space-y-2 pt-2 border-t">
-              <p className="text-sm font-medium text-gray-700">अहवाल व Export पर्याय</p>
+            <div className="space-y-2 border-t pt-3">
+              <p className="flex items-center gap-1.5 text-sm font-medium text-gray-700">
+                <FileText className="h-4 w-4 text-forest" />
+                <span>अहवाल व Export पर्याय</span>
+              </p>
               <label className="flex items-center text-sm text-gray-700">
                 <input
                   type="checkbox"
@@ -426,204 +547,107 @@ const Settings: React.FC = () => {
               <button
                 type="submit"
                 disabled={!isAdmin}
-                className="inline-flex items-center space-x-2 px-4 py-2 bg-forest text-white rounded-lg hover:bg-amber-800 text-sm font-medium transition disabled:opacity-50"
+                className="inline-flex items-center space-x-2 rounded-lg bg-forest px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-800 disabled:opacity-50"
               >
-                <Save className="w-4 h-4" />
+                <Save className="h-4 w-4" />
                 <span>सेटिंग्ज जतन करा</span>
               </button>
               <button
                 type="button"
                 disabled={!isAdmin}
                 onClick={handleResetDefaults}
-                className="inline-flex items-center space-x-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm font-medium transition disabled:opacity-50"
+                className="inline-flex items-center space-x-2 rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-200 disabled:opacity-50"
               >
-                <RotateCcw className="w-4 h-4" />
+                <RotateCcw className="h-4 w-4" />
                 <span>डीफॉल्ट पुनर्संचयित करा</span>
               </button>
             </div>
           </form>
-        </SectionPageFrame>
+        </section>
       ) : resolvedSection === 'reset' && isAdmin ? (
-        <SectionPageFrame
-          id="factory-reset"
-          parentLabel="सेटिंग्ज"
-          activeKey="reset"
-          activeLabel="फॅक्टरी डेटा रीसेट व सुरक्षा PIN"
-          activeSubtitle="Admin सुरक्षा PIN व्यवस्थापित करा किंवा मंडळ सेटिंग्ज व स्थानिक कॅशे डीफॉल्टवर आणा."
-          activeIcon={<ShieldAlert className="w-5 h-5 text-amber-700 shrink-0" />}
-          tabs={settingsTabs}
-          onBack={() => openSection(null)}
-          onSelectTab={(k) => openSection(k)}
-          borderClassName="border-amber-200"
-        >
-            <div id="factory-reset-panel" className="space-y-3">
-              {/* Subtab 1: Admin Security PIN */}
-              <div className="rounded-lg border border-amber-200 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => toggleResetSubtab('pin')}
-                  aria-expanded={activeResetSubtab === 'pin'}
-                  aria-controls="factory-reset-subtab-pin"
-                  className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left bg-amber-50/30 hover:bg-amber-50/60 transition"
-                >
-                  <span className="text-sm font-semibold text-gray-900">Factory Reset सुरक्षा PIN</span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-gray-500 shrink-0 transition-transform duration-200 ${
-                      activeResetSubtab === 'pin' ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-                {activeResetSubtab === 'pin' && (
-                  <div id="factory-reset-subtab-pin" className="border-t border-amber-100 p-4 bg-white">
-                    <AdminPinPreflight />
-                  </div>
-                )}
-              </div>
-
-              {/* Subtab 2: Option A Settings & Local Cache Reset */}
-              <div className="rounded-lg border border-amber-200 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => toggleResetSubtab('cache')}
-                  aria-expanded={activeResetSubtab === 'cache'}
-                  aria-controls="factory-reset-subtab-cache"
-                  className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left bg-amber-50/30 hover:bg-amber-50/60 transition"
-                >
-                  <span className="text-sm font-semibold text-gray-900">सेटिंग्ज व स्थानिक कॅशे रीसेट</span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-gray-500 shrink-0 transition-transform duration-200 ${
-                      activeResetSubtab === 'cache' ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-                {activeResetSubtab === 'cache' && (
-                  <div id="factory-reset-subtab-cache" className="border-t border-amber-100 bg-white p-5 space-y-4">
-                    <p className="text-sm text-gray-600">
-                      हा पर्याय फक्त <strong>मंडळ सेटिंग्ज डीफॉल्टवर</strong> (नाव, नोंदणी क्र., पत्ता, पेमेंट मोड, खाते प्रकार व अहवाल पर्याय) आणि{' '}
-                      <strong>स्थानिक ब्राउझर कॅशे</strong> साफ करतो. Supabase cloud मधील कोणतेही व्यवहार, कार्यक्रम, सभासद यादी किंवा Audit Log delete केले जात नाहीत.
-                    </p>
-
-                    {resetNotice && (
-                      <div
-                        role={resetNotice.type === 'err' ? 'alert' : 'status'}
-                        className={`p-3 rounded-lg border text-sm flex items-start gap-2 ${
-                          resetNotice.type === 'ok'
-                            ? 'bg-green-50 border-green-200 text-green-800'
-                            : 'bg-red-50 border-red-200 text-red-800'
-                        }`}
-                      >
-                        {resetNotice.type === 'ok' ? (
-                          <CheckCircle className="w-4 h-4 mt-0.5 shrink-0 text-green-600" />
-                        ) : (
-                          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-red-600" />
-                        )}
-                        <span>{resetNotice.text}</span>
-                      </div>
-                    )}
-
-                    <form onSubmit={handleFactoryReset} className="space-y-4">
-                      <label className="flex items-start gap-2 text-sm text-gray-700">
-                        <input
-                          type="checkbox"
-                          checked={resetAck}
-                          onChange={(e) => setResetAck(e.target.checked)}
-                          className="mt-0.5"
-                        />
-                        <span>
-                          मला समजले आहे की हे फक्त मंडळ सेटिंग्ज आणि स्थानिक ब्राउझर कॅशे डीफॉल्टवर रीसेट करेल (cloud व्यवहार सुरक्षित राहतील).
-                        </span>
-                      </label>
-
-                      <div>
-                        <label htmlFor="factory-reset-phrase" className="block text-sm font-medium text-gray-700 mb-1">
-                          पुष्टीसाठी खाली <code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-semibold">RESET</code> टाइप करा
-                        </label>
-                        <input
-                          id="factory-reset-phrase"
-                          type="text"
-                          value={resetPhrase}
-                          onChange={(e) => setResetPhrase(e.target.value)}
-                          placeholder="RESET"
-                          className="w-full max-w-xs border rounded-lg px-3 py-2 text-sm"
-                        />
-                      </div>
-
-                      <button
-                        type="submit"
-                        disabled={!canRunFactoryReset || resetBusy}
-                        className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 transition disabled:opacity-50"
-                      >
-                        <RotateCcw className="w-4 h-4" />
-                        <span>{resetBusy ? 'रीसेट होत आहे…' : 'सेटिंग्ज व स्थानिक कॅशे रीसेट करा'}</span>
-                      </button>
-                    </form>
-                  </div>
-                )}
-              </div>
+        <section id="factory-reset">
+          {activeResetSubtab === 'pin' ? (
+            <div id="factory-reset-subtab-pin" className="p-4 sm:p-6">
+              <AdminPinPreflight />
             </div>
-        </SectionPageFrame>
-      ) : (
-        <div className="space-y-3">
-          <SectionOverviewCard
-            id="language-settings"
-            title={langStrings.sectionTitle}
-            subtitle={`${langStrings.currentLabel}: ${currentLangLabel} — ${langStrings.sectionSubtitle}`}
-            icon={<Globe className="w-5 h-5 text-maroon shrink-0" />}
-            borderClassName="border-gold/80 hover:border-maroon"
-            iconBoxClassName="border-gold/70 bg-cream"
-            onClick={() => openSection('language')}
-          />
-          <SectionOverviewCard
-            id="profile-settings"
-            title="माझे प्रोफाइल"
-            subtitle="नाव, मोबाईल क्रमांक, ईमेल आणि पासवर्ड बदला."
-            icon={<User className="w-5 h-5 text-forest shrink-0" />}
-            onClick={() => openSection('profile')}
-          />
-          <SectionOverviewCard
-            id="app-update-notice"
-            title="ॲप आवृत्ती व अपडेट सूचना"
-            subtitle="सध्याची आवृत्ती व नवीनतम बदलांची माहिती."
-            icon={<Sparkles className="w-5 h-5 text-amber-700 shrink-0" />}
-            iconBoxClassName="border-amber-200 bg-amber-50"
-            onClick={() => openSection('updates')}
-          />
-          {isManager && (
-            <SectionOverviewCard
-              id="admin-data-management"
-              title={isAdmin ? 'Admin Data Management' : 'व्यवस्थापन दुवे (Co-Admin)'}
-              subtitle={
-                isAdmin
-                  ? 'Cloud backup, जमा-खर्च व्यवस्थापन आणि सभासद प्रवेश व्यवस्थापन.'
-                  : 'जमा-खर्च व्यवस्थापन आणि सभासद प्रवेश व्यवस्थापन.'
-              }
-              icon={<Sliders className="w-5 h-5 text-amber-700 shrink-0" />}
-              iconBoxClassName="border-amber-200 bg-amber-50"
-              onClick={() => openSection('admin')}
-            />
+          ) : activeResetSubtab === 'cache' ? (
+            <div id="factory-reset-subtab-cache" className="space-y-4 p-4 sm:p-6">
+              <p className="text-sm text-gray-600">
+                हा पर्याय फक्त <strong>मंडळ सेटिंग्ज डीफॉल्टवर</strong> (नाव, नोंदणी क्र., पत्ता, पेमेंट मोड, खाते प्रकार व अहवाल पर्याय) आणि{' '}
+                <strong>स्थानिक ब्राउझर कॅशे</strong> साफ करतो. Supabase cloud मधील कोणतेही व्यवहार, कार्यक्रम, सभासद यादी किंवा Audit Log delete केले जात नाहीत.
+              </p>
+
+              {resetNotice && (
+                <div
+                  role={resetNotice.type === 'err' ? 'alert' : 'status'}
+                  className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${
+                    resetNotice.type === 'ok'
+                      ? 'border-green-200 bg-green-50 text-green-800'
+                      : 'border-red-200 bg-red-50 text-red-800'
+                  }`}
+                >
+                  {resetNotice.type === 'ok' ? (
+                    <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
+                  ) : (
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                  )}
+                  <span>{resetNotice.text}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleFactoryReset} className="space-y-4">
+                <label className="flex items-start gap-2 text-sm text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={resetAck}
+                    onChange={(e) => setResetAck(e.target.checked)}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    मला समजले आहे की हे फक्त मंडळ सेटिंग्ज आणि स्थानिक ब्राउझर कॅशे डीफॉल्टवर रीसेट करेल (cloud व्यवहार सुरक्षित राहतील).
+                  </span>
+                </label>
+
+                <div>
+                  <label htmlFor="factory-reset-phrase" className="mb-1 block text-sm font-medium text-gray-700">
+                    पुष्टीसाठी खाली <code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-semibold">RESET</code> टाइप करा
+                  </label>
+                  <input
+                    id="factory-reset-phrase"
+                    type="text"
+                    value={resetPhrase}
+                    onChange={(e) => setResetPhrase(e.target.value)}
+                    placeholder="RESET"
+                    className="w-full max-w-xs rounded-lg border px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={!canRunFactoryReset || resetBusy}
+                  className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-800 disabled:opacity-50"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  <span>{resetBusy ? 'रीसेट होत आहे…' : 'सेटिंग्ज व स्थानिक कॅशे रीसेट करा'}</span>
+                </button>
+              </form>
+            </div>
+          ) : (
+            <div id="factory-reset-panel" className="space-y-0.5 pb-4 pt-2">
+              <SettingsRowButton
+                icon={<KeyRound className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />}
+                label="Factory Reset सुरक्षा PIN"
+                onClick={() => setActiveResetSubtab('pin')}
+              />
+              <SettingsRowButton
+                icon={<RotateCcw className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />}
+                label="सेटिंग्ज व स्थानिक कॅशे रीसेट"
+                onClick={() => setActiveResetSubtab('cache')}
+              />
+            </div>
           )}
-          {isManager && (
-            <SectionOverviewCard
-              id="mandal-report-settings"
-              title="मंडळ व अहवाल सेटिंग्ज"
-              subtitle="मंडळाची माहिती, डीफॉल्ट पेमेंट मोड/खाते प्रकार आणि PDF/Excel अहवाल पर्याय."
-              icon={<FileText className="w-5 h-5 text-forest shrink-0" />}
-              onClick={() => openSection('mandal')}
-            />
-          )}
-          {isAdmin && (
-            <SectionOverviewCard
-              id="factory-reset"
-              title="फॅक्टरी डेटा रीसेट व सुरक्षा PIN"
-              subtitle="Admin सुरक्षा PIN व्यवस्थापित करा किंवा मंडळ सेटिंग्ज व स्थानिक कॅशे डीफॉल्टवर आणा."
-              icon={<ShieldAlert className="w-5 h-5 text-amber-700 shrink-0" />}
-              borderClassName="border-amber-200 hover:border-amber-400"
-              iconBoxClassName="border-amber-200 bg-amber-50"
-              onClick={() => openSection('reset')}
-            />
-          )}
-        </div>
-      )}
+        </section>
+      ) : null}
     </div>
   );
 };

@@ -9,20 +9,30 @@ import {
 import { usePinVerification } from '../../contexts/PinVerificationContext';
 
 type SectionNotice = { type: 'ok' | 'err'; text: string } | null;
-type ProfileSubtabKey = 'identity' | 'email' | 'password';
+export type ProfileSubtabKey = 'identity' | 'email' | 'password';
 
 interface ProfileSettingsSectionProps {
   isOpen: boolean;
   onToggle: () => void;
   embedded?: boolean;
+  activeSubtab?: ProfileSubtabKey | null;
+  onSelectSubtab?: (key: ProfileSubtabKey | null) => void;
 }
 
 export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
   isOpen,
   onToggle,
   embedded = false,
+  activeSubtab: controlledSubtab,
+  onSelectSubtab,
 }) => {
-  const [activeSubtab, setActiveSubtab] = useState<ProfileSubtabKey | null>(null);
+  const [internalSubtab, setInternalSubtab] = useState<ProfileSubtabKey | null>(null);
+  const isControlled = onSelectSubtab !== undefined;
+  const activeSubtab = isControlled ? (controlledSubtab ?? null) : internalSubtab;
+  const setActiveSubtab = (next: ProfileSubtabKey | null) => {
+    if (isControlled) onSelectSubtab(next);
+    else setInternalSubtab(next);
+  };
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<'admin' | 'sub_admin' | 'member' | 'user' | null>(null);
   const [currentEmail, setCurrentEmail] = useState('');
@@ -74,11 +84,11 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!isOpen) setActiveSubtab(null);
-  }, [isOpen]);
+    if (!isOpen && !isControlled) setInternalSubtab(null);
+  }, [isOpen, isControlled]);
 
   const toggleSubtab = (key: ProfileSubtabKey) => {
-    setActiveSubtab((prev) => (prev === key ? null : key));
+    setActiveSubtab(activeSubtab === key ? null : key);
   };
 
   const handleIdentitySave = async (e: FormEvent) => {
@@ -180,250 +190,327 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
     );
   };
 
-  const panelContent = (
-    <div id="profile-edit-panel" className={embedded ? 'space-y-3' : 'px-6 pb-6 pt-4 border-t space-y-3'}>
-      {embedded && role && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-md bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-medium text-amber-900">
-            प्रवेश स्तर:{' '}
-            {role === 'admin'
-              ? 'प्रशासक (Admin)'
-              : role === 'sub_admin'
-              ? 'सह-प्रशासक (Co-Admin)'
-              : role === 'member'
-              ? 'सभासद (Member)'
-              : 'वापरकर्ता (User)'}
-          </span>
+  const roleLabel =
+    role === 'admin'
+      ? 'प्रशासक (Admin)'
+      : role === 'sub_admin'
+      ? 'सह-प्रशासक (Co-Admin)'
+      : role === 'member'
+      ? 'सभासद (Member)'
+      : 'वापरकर्ता (User)';
+
+  const identityForm = (
+    <form id="profile-subtab-identity" onSubmit={handleIdentitySave} className="space-y-4">
+      {renderNotice(identityNotice)}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="profile-full-name" className="mb-1 block text-sm font-medium text-gray-700">
+            पूर्ण नाव *
+          </label>
+          <input
+            id="profile-full-name"
+            type="text"
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            placeholder="आपले पूर्ण नाव"
+            className="w-full rounded-lg border px-3 py-2 text-sm"
+          />
         </div>
-      )}
-      {loading ? (
-        <p className="text-sm text-gray-500">प्रोफाइल माहिती लोड होत आहे…</p>
-          ) : (
-            <div className="space-y-3">
-              {/* Subtab 1: Name & Mobile */}
-              <div className="rounded-lg border bg-gray-50/40 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => toggleSubtab('identity')}
-                  aria-expanded={activeSubtab === 'identity'}
-                  aria-controls="profile-subtab-identity"
-                  className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50 transition"
-                >
-                  <span className="text-sm font-semibold text-gray-800 flex items-center gap-2">
-                    <User className="w-4 h-4 text-forest shrink-0" />
-                    <span>वैयक्तिक माहिती (नाव व मोबाईल)</span>
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-gray-500 shrink-0 transition-transform duration-200 ${
-                      activeSubtab === 'identity' ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-                {activeSubtab === 'identity' && (
-                  <form id="profile-subtab-identity" onSubmit={handleIdentitySave} className="space-y-4 border-t bg-white p-4">
-                    {renderNotice(identityNotice)}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label htmlFor="profile-full-name" className="block text-sm font-medium text-gray-700 mb-1">
-                          पूर्ण नाव *
-                        </label>
-                        <input
-                          id="profile-full-name"
-                          type="text"
-                          required
-                          value={fullName}
-                          onChange={(e) => setFullName(e.target.value)}
-                          placeholder="आपले पूर्ण नाव"
-                          className="w-full border rounded-lg px-3 py-2 text-sm"
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor="profile-phone" className="block text-sm font-medium text-gray-700 mb-1">
-                          मोबाईल क्रमांक (ऐच्छिक)
-                        </label>
-                        <input
-                          id="profile-phone"
-                          type="tel"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder="उदा. 9876543210 किंवा +919876543210"
-                          className="w-full border rounded-lg px-3 py-2 text-sm"
-                        />
-                        <p className="mt-1 text-xs text-gray-500">
-                          १०-अंकी भारतीय (6–9) किंवा E.164 क्रमांक. Auth user_metadata मध्ये सुरक्षित जतन होतो.
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={identityBusy}
-                      className="inline-flex items-center gap-2 px-4 py-2 bg-forest text-white rounded-lg hover:bg-amber-800 text-sm font-medium transition disabled:opacity-50"
-                    >
-                      <Save className="w-4 h-4" />
-                      <span>{identityBusy ? 'जतन होत आहे…' : 'नाव व मोबाईल जतन करा'}</span>
-                    </button>
-                  </form>
-                )}
-              </div>
+        <div>
+          <label htmlFor="profile-phone" className="mb-1 block text-sm font-medium text-gray-700">
+            मोबाईल क्रमांक (ऐच्छिक)
+          </label>
+          <input
+            id="profile-phone"
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="उदा. 9876543210 किंवा +919876543210"
+            className="w-full rounded-lg border px-3 py-2 text-sm"
+          />
+          <p className="mt-1 text-xs text-gray-500">
+            १०-अंकी भारतीय (6–9) किंवा E.164 क्रमांक. Auth user_metadata मध्ये सुरक्षित जतन होतो.
+          </p>
+        </div>
+      </div>
+      <button
+        type="submit"
+        disabled={identityBusy}
+        className="inline-flex items-center gap-2 rounded-lg bg-forest px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-800 disabled:opacity-50"
+      >
+        <Save className="h-4 w-4" />
+        <span>{identityBusy ? 'जतन होत आहे…' : 'नाव व मोबाईल जतन करा'}</span>
+      </button>
+    </form>
+  );
 
-              {/* Subtab 2: Email Change */}
-              <div className="rounded-lg border bg-gray-50/40 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => toggleSubtab('email')}
-                  aria-expanded={activeSubtab === 'email'}
-                  aria-controls="profile-subtab-email"
-                  className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50 transition"
-                >
-                  <span className="text-sm font-semibold text-gray-800 flex items-center gap-2">
-                    <Mail className="w-4 h-4 text-gray-600 shrink-0" />
-                    <span>ईमेल बदला</span>
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-gray-500 shrink-0 transition-transform duration-200 ${
-                      activeSubtab === 'email' ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-                {activeSubtab === 'email' && (
-                  <form id="profile-subtab-email" onSubmit={handleEmailChange} className="space-y-4 border-t bg-white p-4">
-                    {renderNotice(emailNotice)}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label htmlFor="profile-current-email" className="block text-sm font-medium text-gray-700 mb-1">
-                          सध्याचा ईमेल
-                        </label>
-                        <input
-                          id="profile-current-email"
-                          type="email"
-                          readOnly
-                          value={currentEmail}
-                          className="w-full border rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-600"
-                        />
-                        {pendingEmail && pendingEmail !== currentEmail && (
-                          <p className="mt-1 text-xs text-amber-800">
-                            प्रलंबित ईमेल पडताळणी: {pendingEmail}
-                          </p>
-                        )}
-                      </div>
-                      <div>
-                        <label htmlFor="profile-new-email" className="block text-sm font-medium text-gray-700 mb-1">
-                          नवीन ईमेल पत्ता *
-                        </label>
-                        <input
-                          id="profile-new-email"
-                          type="email"
-                          required
-                          value={newEmail}
-                          onChange={(e) => setNewEmail(e.target.value)}
-                          placeholder="new-email@example.com"
-                          className="w-full border rounded-lg px-3 py-2 text-sm"
-                        />
-                      </div>
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={emailBusy}
-                      className="inline-flex items-center gap-2 px-4 py-2 bg-amber-700 text-white rounded-lg hover:bg-amber-800 text-sm font-medium transition disabled:opacity-50"
-                    >
-                      <Mail className="w-4 h-4" />
-                      <span>{emailBusy ? 'पाठवत आहे…' : 'ईमेल बदल विनंती पाठवा'}</span>
-                    </button>
-                  </form>
-                )}
-              </div>
-
-              {/* Subtab 3: Password Change */}
-              <div className="rounded-lg border bg-gray-50/40 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => toggleSubtab('password')}
-                  aria-expanded={activeSubtab === 'password'}
-                  aria-controls="profile-subtab-password"
-                  className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50 transition"
-                >
-                  <span className="text-sm font-semibold text-gray-800 flex items-center gap-2">
-                    <KeyRound className="w-4 h-4 text-gray-600 shrink-0" />
-                    <span>पासवर्ड बदला</span>
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-gray-500 shrink-0 transition-transform duration-200 ${
-                      activeSubtab === 'password' ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-                {activeSubtab === 'password' && (
-                  <form id="profile-subtab-password" onSubmit={handlePasswordChange} className="space-y-4 border-t bg-white p-4">
-                    {renderNotice(passwordNotice)}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                      <div>
-                        <label htmlFor="profile-current-password" className="block text-sm font-medium text-gray-700 mb-1">
-                          सध्याचा पासवर्ड *
-                        </label>
-                        <input
-                          id="profile-current-password"
-                          type="password"
-                          required
-                          autoComplete="current-password"
-                          value={currentPassword}
-                          onChange={(e) => setCurrentPassword(e.target.value)}
-                          className="w-full border rounded-lg px-3 py-2 text-sm"
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor="profile-new-password" className="block text-sm font-medium text-gray-700 mb-1">
-                          नवीन पासवर्ड *
-                        </label>
-                        <input
-                          id="profile-new-password"
-                          type="password"
-                          required
-                          minLength={8}
-                          autoComplete="new-password"
-                          value={newPassword}
-                          onChange={(e) => setNewPassword(e.target.value)}
-                          className="w-full border rounded-lg px-3 py-2 text-sm"
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor="profile-confirm-password" className="block text-sm font-medium text-gray-700 mb-1">
-                          पासवर्ड पुष्टी करा *
-                        </label>
-                        <input
-                          id="profile-confirm-password"
-                          type="password"
-                          required
-                          minLength={8}
-                          autoComplete="new-password"
-                          value={confirmPassword}
-                          onChange={(e) => setConfirmPassword(e.target.value)}
-                          className="w-full border rounded-lg px-3 py-2 text-sm"
-                        />
-                      </div>
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={passwordBusy}
-                      className="inline-flex items-center gap-2 px-4 py-2 bg-forest text-white rounded-lg hover:bg-amber-800 text-sm font-medium transition disabled:opacity-50"
-                    >
-                      <KeyRound className="w-4 h-4" />
-                      <span>{passwordBusy ? 'बदलत आहे…' : 'पासवर्ड बदला'}</span>
-                    </button>
-                  </form>
-                )}
-              </div>
-            </div>
+  const emailForm = (
+    <form id="profile-subtab-email" onSubmit={handleEmailChange} className="space-y-4">
+      {renderNotice(emailNotice)}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="profile-current-email" className="mb-1 block text-sm font-medium text-gray-700">
+            सध्याचा ईमेल
+          </label>
+          <input
+            id="profile-current-email"
+            type="email"
+            readOnly
+            value={currentEmail}
+            className="w-full rounded-lg border bg-gray-50 px-3 py-2 text-sm text-gray-600"
+          />
+          {pendingEmail && pendingEmail !== currentEmail && (
+            <p className="mt-1 text-xs text-amber-800">
+              प्रलंबित ईमेल पडताळणी: {pendingEmail}
+            </p>
           )}
-    </div>
+        </div>
+        <div>
+          <label htmlFor="profile-new-email" className="mb-1 block text-sm font-medium text-gray-700">
+            नवीन ईमेल पत्ता *
+          </label>
+          <input
+            id="profile-new-email"
+            type="email"
+            required
+            value={newEmail}
+            onChange={(e) => setNewEmail(e.target.value)}
+            placeholder="new-email@example.com"
+            className="w-full rounded-lg border px-3 py-2 text-sm"
+          />
+        </div>
+      </div>
+      <button
+        type="submit"
+        disabled={emailBusy}
+        className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-800 disabled:opacity-50"
+      >
+        <Mail className="h-4 w-4" />
+        <span>{emailBusy ? 'पाठवत आहे…' : 'ईमेल बदल विनंती पाठवा'}</span>
+      </button>
+    </form>
+  );
+
+  const passwordForm = (
+    <form id="profile-subtab-password" onSubmit={handlePasswordChange} className="space-y-4">
+      {renderNotice(passwordNotice)}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div>
+          <label htmlFor="profile-current-password" className="mb-1 block text-sm font-medium text-gray-700">
+            सध्याचा पासवर्ड *
+          </label>
+          <input
+            id="profile-current-password"
+            type="password"
+            required
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            className="w-full rounded-lg border px-3 py-2 text-sm"
+          />
+        </div>
+        <div>
+          <label htmlFor="profile-new-password" className="mb-1 block text-sm font-medium text-gray-700">
+            नवीन पासवर्ड *
+          </label>
+          <input
+            id="profile-new-password"
+            type="password"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            className="w-full rounded-lg border px-3 py-2 text-sm"
+          />
+        </div>
+        <div>
+          <label htmlFor="profile-confirm-password" className="mb-1 block text-sm font-medium text-gray-700">
+            पासवर्ड पुष्टी करा *
+          </label>
+          <input
+            id="profile-confirm-password"
+            type="password"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            className="w-full rounded-lg border px-3 py-2 text-sm"
+          />
+        </div>
+      </div>
+      <button
+        type="submit"
+        disabled={passwordBusy}
+        className="inline-flex items-center gap-2 rounded-lg bg-forest px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-800 disabled:opacity-50"
+      >
+        <KeyRound className="h-4 w-4" />
+        <span>{passwordBusy ? 'बदलत आहे…' : 'पासवर्ड बदला'}</span>
+      </button>
+    </form>
   );
 
   if (embedded) {
+    if (loading) {
+      return (
+        <div id="profile-edit" className="px-4 py-5 sm:px-6">
+          <p className="text-sm text-gray-500">प्रोफाइल माहिती लोड होत आहे…</p>
+        </div>
+      );
+    }
+
+    if (activeSubtab === 'identity') {
+      return (
+        <div id="profile-edit" className="p-4 sm:p-6">
+          {identityForm}
+        </div>
+      );
+    }
+    if (activeSubtab === 'email') {
+      return (
+        <div id="profile-edit" className="p-4 sm:p-6">
+          {emailForm}
+        </div>
+      );
+    }
+    if (activeSubtab === 'password') {
+      return (
+        <div id="profile-edit" className="p-4 sm:p-6">
+          {passwordForm}
+        </div>
+      );
+    }
+
     return (
-      <div id="profile-edit" className="space-y-3">
-        {panelContent}
+      <div id="profile-edit" className="pb-4">
+        <div className="space-y-0.5 pt-2">
+          <button
+            type="button"
+            onClick={() => setActiveSubtab('identity')}
+            className="flex w-full items-center gap-5 px-4 py-3.5 text-left transition-colors hover:bg-[#F7F1E5] active:bg-[#EFE6D4] sm:px-6"
+          >
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center text-[#3D2E25]">
+              <User className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />
+            </span>
+            <span className="flex-1 text-[15px] font-normal leading-snug text-[#241914] sm:text-base">
+              वैयक्तिक माहिती (नाव व मोबाईल)
+            </span>
+            {role && (
+              <span className="shrink-0 text-xs font-medium text-[#7A6352]">{roleLabel}</span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSubtab('email')}
+            className="flex w-full items-center gap-5 px-4 py-3.5 text-left transition-colors hover:bg-[#F7F1E5] active:bg-[#EFE6D4] sm:px-6"
+          >
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center text-[#3D2E25]">
+              <Mail className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />
+            </span>
+            <span className="flex-1 text-[15px] font-normal leading-snug text-[#241914] sm:text-base">
+              ईमेल बदला
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSubtab('password')}
+            className="flex w-full items-center gap-5 px-4 py-3.5 text-left transition-colors hover:bg-[#F7F1E5] active:bg-[#EFE6D4] sm:px-6"
+          >
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center text-[#3D2E25]">
+              <KeyRound className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />
+            </span>
+            <span className="flex-1 text-[15px] font-normal leading-snug text-[#241914] sm:text-base">
+              पासवर्ड बदला
+            </span>
+          </button>
+        </div>
       </div>
     );
   }
+
+  const panelContent = (
+    <div id="profile-edit-panel" className="space-y-3 border-t px-6 pb-6 pt-4">
+      {loading ? (
+        <p className="text-sm text-gray-500">प्रोफाइल माहिती लोड होत आहे…</p>
+      ) : (
+        <div className="space-y-3">
+          {/* Subtab 1: Name & Mobile */}
+          <div className="overflow-hidden rounded-lg border bg-gray-50/40">
+            <button
+              type="button"
+              onClick={() => toggleSubtab('identity')}
+              aria-expanded={activeSubtab === 'identity'}
+              aria-controls="profile-subtab-identity"
+              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-gray-50"
+            >
+              <span className="flex items-center gap-2 text-sm font-semibold text-gray-800">
+                <User className="h-4 w-4 shrink-0 text-forest" />
+                <span>वैयक्तिक माहिती (नाव व मोबाईल)</span>
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-gray-500 transition-transform duration-200 ${
+                  activeSubtab === 'identity' ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+            {activeSubtab === 'identity' && (
+              <div className="border-t bg-white p-4">{identityForm}</div>
+            )}
+          </div>
+
+          {/* Subtab 2: Email Change */}
+          <div className="overflow-hidden rounded-lg border bg-gray-50/40">
+            <button
+              type="button"
+              onClick={() => toggleSubtab('email')}
+              aria-expanded={activeSubtab === 'email'}
+              aria-controls="profile-subtab-email"
+              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-gray-50"
+            >
+              <span className="flex items-center gap-2 text-sm font-semibold text-gray-800">
+                <Mail className="h-4 w-4 shrink-0 text-gray-600" />
+                <span>ईमेल बदला</span>
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-gray-500 transition-transform duration-200 ${
+                  activeSubtab === 'email' ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+            {activeSubtab === 'email' && (
+              <div className="border-t bg-white p-4">{emailForm}</div>
+            )}
+          </div>
+
+          {/* Subtab 3: Password Change */}
+          <div className="overflow-hidden rounded-lg border bg-gray-50/40">
+            <button
+              type="button"
+              onClick={() => toggleSubtab('password')}
+              aria-expanded={activeSubtab === 'password'}
+              aria-controls="profile-subtab-password"
+              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-gray-50"
+            >
+              <span className="flex items-center gap-2 text-sm font-semibold text-gray-800">
+                <KeyRound className="h-4 w-4 shrink-0 text-gray-600" />
+                <span>पासवर्ड बदला</span>
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-gray-500 transition-transform duration-200 ${
+                  activeSubtab === 'password' ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+            {activeSubtab === 'password' && (
+              <div className="border-t bg-white p-4">{passwordForm}</div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <section id="profile-edit" className="bg-white rounded-xl border shadow-sm overflow-hidden">
