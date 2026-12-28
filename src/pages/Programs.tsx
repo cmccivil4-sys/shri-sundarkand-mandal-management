@@ -153,7 +153,7 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
 
   return (
     <article
-      className="flex flex-col justify-between rounded-xl border border-gold-light/80 bg-white p-4 shadow-sm transition hover:border-amber-400 hover:shadow-md"
+      className="mandal-motion-card mandal-enter flex flex-col justify-between rounded-xl border border-gold-light/80 bg-white p-4 shadow-sm transition hover:border-amber-400 hover:shadow-md"
       data-testid={`program-card-${program.id}`}
     >
       <div className="space-y-3">
