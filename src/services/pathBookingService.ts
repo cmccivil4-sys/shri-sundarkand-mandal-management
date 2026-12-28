@@ -19,6 +19,7 @@ import {
   type PathBookingType,
   type PathVenueType,
 } from '../utils/pathBooking';
+import { emitMandalEventsChanged } from '../utils/eventCalendarSync';
 
 export interface PathBookingListResult {
   items: PathBookingRequest[];
@@ -219,6 +220,7 @@ export const pathBookingService = {
           .single();
 
         if (!error && data) {
+          emitMandalEventsChanged();
           return toBookingModel(data as DbPathBookingRow);
         }
         if (error && !isMissingBackendRelation(error)) {
@@ -254,6 +256,7 @@ export const pathBookingService = {
       updatedAt: now,
     };
     memoryStore.unshift(record);
+    emitMandalEventsChanged();
     return record;
   },
 
@@ -273,6 +276,7 @@ export const pathBookingService = {
       });
 
       if (!error && data) {
+        emitMandalEventsChanged();
         return toBookingModel(data as DbPathBookingRow);
       }
       if (error && !isMissingBackendRelation(error)) {
@@ -317,6 +321,7 @@ export const pathBookingService = {
       updatedAt: new Date().toISOString(),
     };
     memoryStore[idx] = updated;
+    emitMandalEventsChanged();
     return updated;
   },
 };

@@ -21,6 +21,7 @@ const Members = lazyWithRetry(() => import('./pages/Members'));
 const Reports = lazyWithRetry(() => import('./pages/Reports'));
 const Backup = lazyWithRetry(() => import('./pages/Backup'));
 const Settings = lazyWithRetry(() => import('./pages/Settings'));
+const Notifications = lazyWithRetry(() => import('./pages/Notifications'));
 const UpdatePassword = lazyWithRetry(() => import('./pages/UpdatePassword'));
 
 const FullPageLoadingFallback: React.FC<{ label?: string }> = ({ label = 'लोड होत आहे…' }) => (
@@ -158,6 +159,7 @@ const ProtectedApp: React.FC = () => (
                   </RoleGuardRoute>
                 }
               />
+              <Route path="/notifications" element={<Notifications />} />
               <Route path="*" element={<div className="p-4">पृष्ठ सापडले नाही</div>} />
             </Routes>
           </Suspense>

@@ -12,7 +12,8 @@ export type OfflineCacheKey =
   | 'programs'
   | 'members'
   | 'settings'
-  | 'path_bookings';
+  | 'path_bookings'
+  | 'notifications';
 
 export interface OfflineCacheEntry<T> {
   data: T;
@@ -48,6 +49,7 @@ const ALL_KEYS: ReadonlyArray<OfflineCacheKey> = [
   'members',
   'settings',
   'path_bookings',
+  'notifications',
 ];
 
 function getStorage(): Storage | null {

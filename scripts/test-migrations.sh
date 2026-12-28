@@ -152,6 +152,7 @@ assert_migration_inventory() {
     20261227000000_dashboard_exclude_completed_programs.sql
     20261228000000_five_department_accounting_draft.sql
     20261228010000_security_hardening_followup_draft.sql
+    20261228020000_mandal_notifications_draft.sql
   )
 
   mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)

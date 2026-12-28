@@ -18,11 +18,13 @@ import {
   MapPin,
   Share2,
   LayoutGrid,
+  Bell,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { BRAND_TEXT, MandalLogo } from '../components/common/BrandAssets';
 import { Modal } from '../components/common/Modal';
 import { AboutAppSection } from '../components/dashboard/AboutAppSection';
+import { NotificationsPanel } from '../components/notifications/NotificationsPanel';
 import {
   calculateDashboardBalance,
   computeActiveProgramDashboardTotals,
@@ -44,6 +46,13 @@ import {
 } from '../utils/eventCalendarSync';
 import { getLocalTodayDateKey } from '../utils/pathBooking';
 import { getRolePermissions } from '../utils/rolePermissions';
+import { useLanguage } from '../contexts/LanguageContext';
+import { notificationService } from '../services/notificationService';
+import {
+  MANDAL_NOTIFICATIONS_CHANGED_EVENT,
+  countUnreadNotifications,
+  getSeenNotificationIds,
+} from '../utils/notifications';
 
 const money = (value: number, symbol: string) =>
   `${symbol}${Number(value || 0).toLocaleString('mr-IN', { maximumFractionDigits: 2 })}`;
@@ -85,10 +94,14 @@ const StatCard: React.FC<{
 );
 
 const Dashboard: React.FC = () => {
+  const { language } = useLanguage();
   const [overview, setOverview] = useState<DashboardOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [view, setView] = useState<'month' | 'all'>('month');
+  const [topTab, setTopTab] = useState<'events' | 'notifications'>('events');
+  const [notifCount, setNotifCount] = useState(0);
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
   const [brokenImageIds, setBrokenImageIds] = useState<Record<string, boolean>>({});
   const [selectedEvent, setSelectedEvent] = useState<DashboardEventItem | null>(null);
   const [shareNote, setShareNote] = useState('');
@@ -165,6 +178,35 @@ const Dashboard: React.FC = () => {
     return () => window.removeEventListener(MANDAL_EVENTS_CHANGED_EVENT, handler);
   }, [load]);
 
+  const loadNotificationSummary = useCallback(async () => {
+    try {
+      const result = await notificationService.listNotifications();
+      setNotifCount(result.items.length);
+      if (topTab === 'notifications') {
+        setUnreadNotifCount(0);
+      } else {
+        setUnreadNotifCount(countUnreadNotifications(result.items, getSeenNotificationIds()));
+      }
+    } catch {
+      // Keep existing badge count when notification fetch fails
+    }
+  }, [topTab]);
+
+  useEffect(() => {
+    void loadNotificationSummary();
+  }, [loadNotificationSummary]);
+
+  useEffect(() => {
+    const handler = () => void loadNotificationSummary();
+    window.addEventListener(MANDAL_NOTIFICATIONS_CHANGED_EVENT, handler);
+    return () => window.removeEventListener(MANDAL_NOTIFICATIONS_CHANGED_EVENT, handler);
+  }, [loadNotificationSummary]);
+
+  const handleNotificationCountChange = useCallback((count: number) => {
+    setNotifCount(count);
+    setUnreadNotifCount(0);
+  }, []);
+
   const today = useMemo(() => new Date(), []);
   const todayKey = useMemo(() => getLocalTodayDateKey(today), [today]);
 
@@ -232,166 +274,268 @@ const Dashboard: React.FC = () => {
   const canManageDashboard = getRolePermissions(overview.role).canManageDashboard;
   const showProgramSummary = shouldShowDashboardProgramSummary(overview);
 
+  const eventsTabLabel =
+    language === 'en' ? 'Upcoming Events' : language === 'hi' ? 'आगामी कार्यक्रम' : 'आगामी कार्यक्रम';
+  const notificationsTabLabel =
+    language === 'en' ? 'Notifications' : language === 'hi' ? 'सूचनाएँ' : 'सूचना';
+  const fullNotifLinkLabel =
+    language === 'en' ? 'All Notifications →' : language === 'hi' ? 'सभी सूचनाएँ →' : 'सर्व सूचना पहा →';
+  const manageEventsLabel =
+    language === 'en' ? 'Manage' : language === 'hi' ? 'प्रबंधित करें' : 'व्यवस्थापित करा';
+
   const eventsSectionContent = (
     <div className="space-y-4">
       <div className="relative overflow-hidden rounded-2xl border-2 border-[#D7AD52] bg-gradient-to-r from-[#FFF3D1] via-[#FFF9EA] to-[#F6E5B9] p-4 shadow-sm sm:p-5">
-        <div className="relative flex flex-wrap items-center gap-2 text-[#70430D]">
-          <CalendarDays className="h-5 w-5 shrink-0" aria-hidden="true" />
-          <h4 className="text-base font-bold sm:text-lg">
-            आगामी कार्यक्रम (Upcoming Events)
-          </h4>
-          <span
-            className="ml-auto rounded-md bg-[#8A4B12] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-white"
-            aria-label={`एकूण ${events.length} आगामी कार्यक्रम`}
+        <div className="relative flex flex-wrap items-center justify-between gap-2.5 border-b border-[#E5C77E]/80 pb-3">
+          <div
+            role="tablist"
+            aria-label={
+              language === 'en'
+                ? 'Upcoming events and notifications'
+                : language === 'hi'
+                ? 'आगामी कार्यक्रम और सूचनाएँ'
+                : 'आगामी कार्यक्रम व सूचना'
+            }
+            className="flex flex-wrap items-center gap-2"
+            data-no-translate
           >
-            {events.length}
-          </span>
-          {canManageDashboard && (
-            <Link
-              to="/programs"
-              className="whitespace-nowrap rounded-lg border border-[#D7AD52] bg-white/90 px-2.5 py-1 text-xs font-semibold text-[#70430D] transition hover:bg-white"
+            <button
+              type="button"
+              role="tab"
+              id="dashboard-tab-events"
+              aria-selected={topTab === 'events'}
+              aria-controls="dashboard-panel-events"
+              onClick={() => setTopTab('events')}
+              className={`inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maroon sm:text-base ${
+                topTab === 'events'
+                  ? 'bg-[#7A231D] text-[#FFF9EC] shadow-sm'
+                  : 'border border-[#D7AD52] bg-white/85 text-[#70430D] hover:bg-white'
+              }`}
             >
-              व्यवस्थापित करा
-            </Link>
-          )}
+              <CalendarDays className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" aria-hidden="true" />
+              <span>{eventsTabLabel}</span>
+              <span
+                className={`rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                  topTab === 'events'
+                    ? 'bg-white/20 text-[#FFF9EC]'
+                    : 'bg-[#8A4B12] text-white'
+                }`}
+                aria-label={`एकूण ${events.length} आगामी कार्यक्रम`}
+              >
+                {events.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              id="dashboard-tab-notifications"
+              aria-selected={topTab === 'notifications'}
+              aria-controls="dashboard-panel-notifications"
+              onClick={() => {
+                setTopTab('notifications');
+                setUnreadNotifCount(0);
+              }}
+              className={`inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maroon sm:text-base ${
+                topTab === 'notifications'
+                  ? 'bg-[#7A231D] text-[#FFF9EC] shadow-sm'
+                  : 'border border-[#D7AD52] bg-white/85 text-[#70430D] hover:bg-white'
+              }`}
+            >
+              <Bell className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" aria-hidden="true" />
+              <span>{notificationsTabLabel}</span>
+              <span
+                className={`rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                  unreadNotifCount > 0 && topTab !== 'notifications'
+                    ? 'bg-rose-600 text-white'
+                    : topTab === 'notifications'
+                    ? 'bg-white/20 text-[#FFF9EC]'
+                    : 'bg-[#8A4B12] text-white'
+                }`}
+                aria-label={
+                  unreadNotifCount > 0
+                    ? `${unreadNotifCount} नवीन सूचना`
+                    : `एकूण ${notifCount} सूचना`
+                }
+              >
+                {unreadNotifCount > 0 ? unreadNotifCount : notifCount}
+              </span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2" data-no-translate>
+            {topTab === 'events' && canManageDashboard && (
+              <Link
+                to="/programs"
+                className="whitespace-nowrap rounded-lg border border-[#D7AD52] bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-[#70430D] transition hover:bg-white"
+              >
+                {manageEventsLabel}
+              </Link>
+            )}
+            {topTab === 'notifications' && (
+              <Link
+                to="/notifications"
+                className="whitespace-nowrap rounded-lg border border-[#D7AD52] bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-[#70430D] transition hover:bg-white"
+              >
+                {fullNotifLinkLabel}
+              </Link>
+            )}
+          </div>
         </div>
 
-        {nextMandalEvent && (
-          <button
-            type="button"
-            onClick={() => setSelectedEvent(nextMandalEvent)}
-            className="relative mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-[#DFB967] bg-white/85 px-3.5 py-2.5 text-left transition hover:border-[#C85A17] hover:bg-white"
-          >
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[#8A4B12]">
-                पुढील मंडळ कार्यक्रम
-              </p>
-              <p className="mt-0.5 truncate text-sm font-bold text-[#7A231D]">
-                {nextMandalEvent.name}
-              </p>
-              <p className="text-xs text-[#6B4E3B]">
-                {formatEventDateRangeMarathi(nextMandalEvent.date, nextMandalEvent.endDate)}
-                {nextMandalEvent.eventTime ? ` · ${nextMandalEvent.eventTime}` : ''}
-                {nextMandalEvent.location ? ` · ${nextMandalEvent.location}` : ''}
-              </p>
-            </div>
-            <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-[#7A231D]">
-              तपशील पहा →
-            </span>
-          </button>
-        )}
+        {topTab === 'events' ? (
+          <div id="dashboard-panel-events" role="tabpanel" aria-labelledby="dashboard-tab-events">
+            {nextMandalEvent && (
+              <button
+                type="button"
+                onClick={() => setSelectedEvent(nextMandalEvent)}
+                className="relative mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-[#DFB967] bg-white/85 px-3.5 py-2.5 text-left transition hover:border-[#C85A17] hover:bg-white"
+              >
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-[#8A4B12]">
+                    पुढील मंडळ कार्यक्रम
+                  </p>
+                  <p className="mt-0.5 truncate text-sm font-bold text-[#7A231D]">
+                    {nextMandalEvent.name}
+                  </p>
+                  <p className="text-xs text-[#6B4E3B]">
+                    {formatEventDateRangeMarathi(nextMandalEvent.date, nextMandalEvent.endDate)}
+                    {nextMandalEvent.eventTime ? ` · ${nextMandalEvent.eventTime}` : ''}
+                    {nextMandalEvent.location ? ` · ${nextMandalEvent.location}` : ''}
+                  </p>
+                </div>
+                <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-[#7A231D]">
+                  तपशील पहा →
+                </span>
+              </button>
+            )}
 
-        {shareNote && (
-          <p role="status" className="relative mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">
-            {shareNote}
-          </p>
-        )}
+            {shareNote && (
+              <p role="status" className="relative mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">
+                {shareNote}
+              </p>
+            )}
 
-        {events.length === 0 ? (
-          <p className="relative mt-3 text-sm text-[#6B4E3B]">
-            सध्या कोणतेही आगामी कार्यक्रम नोंदवलेले नाहीत.
-          </p>
+            {events.length === 0 ? (
+              <p className="relative mt-3 text-sm text-[#6B4E3B]">
+                सध्या कोणतेही आगामी कार्यक्रम नोंदवलेले नाहीत.
+              </p>
+            ) : (
+              <div
+                className={`relative mt-3 grid gap-3 ${
+                  events.length === 1
+                    ? 'max-w-2xl grid-cols-1'
+                    : events.length === 2
+                    ? 'grid-cols-1 md:grid-cols-2'
+                    : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+                }`}
+              >
+                {events.map((event) => {
+                  const showPhoto = Boolean(event.imageUrl) && !brokenImageIds[event.id];
+                  const catMeta =
+                    UNIFIED_CATEGORY_META_MAP[event.category ?? 'MANDAL_PROGRAM'] ??
+                    UNIFIED_CATEGORY_META_MAP.MANDAL_PROGRAM;
+                  return (
+                    <article
+                      key={event.id}
+                      onClick={() => setSelectedEvent(event)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedEvent(event);
+                        }
+                      }}
+                      className="flex cursor-pointer flex-col overflow-hidden rounded-xl border border-[#E5C77E] bg-white/95 shadow-sm transition hover:border-[#C85A17] hover:shadow-md"
+                    >
+                      {showPhoto && (
+                        <img
+                          src={event.imageUrl!}
+                          alt={event.name}
+                          loading="lazy"
+                          onError={() =>
+                            setBrokenImageIds((prev) => ({ ...prev, [event.id]: true }))
+                          }
+                          className="h-44 w-full border-b border-[#E5C77E]/60 bg-[#FAF3E0] object-cover sm:h-48"
+                        />
+                      )}
+                      <div className="flex flex-1 flex-col gap-1.5 p-3.5 sm:p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="break-words font-semibold leading-snug text-[#512D16]">
+                              {event.name}
+                            </p>
+                            {event.titleEn && (
+                              <p className="text-[11px] font-medium text-[#8B6239]">{event.titleEn}</p>
+                            )}
+                          </div>
+                          <span
+                            className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-semibold ${catMeta.badgeClass}`}
+                          >
+                            {event.status === 'ONGOING' ? 'सध्या सुरू' : catMeta.label}
+                          </span>
+                        </div>
+                        <p className="text-sm font-medium text-[#8A4B12]">
+                          {formatEventDateRangeMarathi(event.date, event.endDate)}
+                        </p>
+                        {(event.eventTime || event.location) && (
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6B4E3B]">
+                            {event.eventTime && (
+                              <span className="inline-flex items-center gap-1">
+                                <Clock className="h-3.5 w-3.5 text-[#C85A17]" /> {event.eventTime}
+                              </span>
+                            )}
+                            {event.location && (
+                              <span className="inline-flex items-center gap-1">
+                                <MapPin className="h-3.5 w-3.5 text-[#C85A17]" /> {event.location}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {event.abstract && (
+                          <p className="line-clamp-3 text-sm leading-relaxed text-[#6B4E3B]">
+                            <span className="font-semibold text-[#70430D]">संक्षिप्त आढावा: </span>
+                            {event.abstract}
+                          </p>
+                        )}
+                        {event.description && !event.abstract && (
+                          <p className="line-clamp-2 text-xs leading-relaxed text-[#806B58]">
+                            {event.description}
+                          </p>
+                        )}
+                        <div className="mt-auto flex items-center justify-between pt-2 text-[11px] font-semibold text-[#7A231D]">
+                          <span>तपशील पहा →</span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleShareEvent(event);
+                            }}
+                            className="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[#70430D] hover:bg-amber-100"
+                          >
+                            <Share2 className="h-3 w-3" /> शेअर
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         ) : (
           <div
-            className={`relative mt-3 grid gap-3 ${
-              events.length === 1
-                ? 'max-w-2xl grid-cols-1'
-                : events.length === 2
-                ? 'grid-cols-1 md:grid-cols-2'
-                : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
-            }`}
+            id="dashboard-panel-notifications"
+            role="tabpanel"
+            aria-labelledby="dashboard-tab-notifications"
+            className="relative mt-3"
           >
-            {events.map((event) => {
-              const showPhoto = Boolean(event.imageUrl) && !brokenImageIds[event.id];
-              const catMeta =
-                UNIFIED_CATEGORY_META_MAP[event.category ?? 'MANDAL_PROGRAM'] ??
-                UNIFIED_CATEGORY_META_MAP.MANDAL_PROGRAM;
-              return (
-                <article
-                  key={event.id}
-                  onClick={() => setSelectedEvent(event)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setSelectedEvent(event);
-                    }
-                  }}
-                  className="flex cursor-pointer flex-col overflow-hidden rounded-xl border border-[#E5C77E] bg-white/95 shadow-sm transition hover:border-[#C85A17] hover:shadow-md"
-                >
-                  {showPhoto && (
-                    <img
-                      src={event.imageUrl!}
-                      alt={event.name}
-                      loading="lazy"
-                      onError={() =>
-                        setBrokenImageIds((prev) => ({ ...prev, [event.id]: true }))
-                      }
-                      className="h-44 w-full border-b border-[#E5C77E]/60 bg-[#FAF3E0] object-cover sm:h-48"
-                    />
-                  )}
-                  <div className="flex flex-1 flex-col gap-1.5 p-3.5 sm:p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="break-words font-semibold leading-snug text-[#512D16]">
-                          {event.name}
-                        </p>
-                        {event.titleEn && (
-                          <p className="text-[11px] font-medium text-[#8B6239]">{event.titleEn}</p>
-                        )}
-                      </div>
-                      <span
-                        className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-semibold ${catMeta.badgeClass}`}
-                      >
-                        {event.status === 'ONGOING' ? 'सध्या सुरू' : catMeta.label}
-                      </span>
-                    </div>
-                    <p className="text-sm font-medium text-[#8A4B12]">
-                      {formatEventDateRangeMarathi(event.date, event.endDate)}
-                    </p>
-                    {(event.eventTime || event.location) && (
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6B4E3B]">
-                        {event.eventTime && (
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="h-3.5 w-3.5 text-[#C85A17]" /> {event.eventTime}
-                          </span>
-                        )}
-                        {event.location && (
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="h-3.5 w-3.5 text-[#C85A17]" /> {event.location}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                    {event.abstract && (
-                      <p className="line-clamp-3 text-sm leading-relaxed text-[#6B4E3B]">
-                        <span className="font-semibold text-[#70430D]">संक्षिप्त आढावा: </span>
-                        {event.abstract}
-                      </p>
-                    )}
-                    {event.description && !event.abstract && (
-                      <p className="line-clamp-2 text-xs leading-relaxed text-[#806B58]">
-                        {event.description}
-                      </p>
-                    )}
-                    <div className="mt-auto flex items-center justify-between pt-2 text-[11px] font-semibold text-[#7A231D]">
-                      <span>तपशील पहा →</span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleShareEvent(event);
-                        }}
-                        className="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[#70430D] hover:bg-amber-100"
-                      >
-                        <Share2 className="h-3 w-3" /> शेअर
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
+            <NotificationsPanel
+              role={overview.role}
+              compact
+              onCountChange={handleNotificationCountChange}
+            />
           </div>
         )}
       </div>

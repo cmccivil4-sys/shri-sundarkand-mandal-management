@@ -8,6 +8,7 @@ import { listCloudPrograms } from './cloudProgramService';
 import { listCloudMembers } from './cloudDirectoryService';
 import { getCloudSettings } from './cloudSettingsService';
 import { pathBookingService } from './pathBookingService';
+import { notificationService } from './notificationService';
 
 export interface OfflineSyncResult {
   ok: boolean;
@@ -60,6 +61,7 @@ export async function syncOfflineSnapshot(options: {
     const tasks: Array<Promise<unknown>> = [
       listCloudPrograms(),
       pathBookingService.listBookings(),
+      notificationService.listNotifications(),
       getCloudSettings().catch(() => null),
     ];
     if (isManager) {

@@ -164,6 +164,59 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
     return map;
   }, [availability, bookings]);
 
+  const bookedEntriesByDate = useMemo(() => {
+    const map = new Map<
+      string,
+      Array<{
+        key: string;
+        bookingType: PathBookingType;
+        startTime: string;
+        endTime: string;
+        shortLabel: string;
+      }>
+    >();
+    const seen = new Set<string>();
+    const pushEntry = (
+      dateKey: string,
+      bookingType: PathBookingType,
+      startTime: string,
+      endTime: string,
+      familyName?: string
+    ) => {
+      if (!dateKey) return;
+      if (activeCategory === 'MANDAL_PROGRAM') return;
+      if (activeCategory === 'BOOKING_SATURDAY' && bookingType !== 'SATURDAY_MANDIR') return;
+      if (activeCategory === 'BOOKING_OTHER' && bookingType !== 'OTHER_DAY') return;
+      const key = `${dateKey}|${bookingType}|${startTime}|${endTime}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const fallbackLabel =
+        bookingType === 'SATURDAY_MANDIR'
+          ? language === 'mr'
+            ? 'शनिवार पाठ'
+            : 'Sat. Path'
+          : language === 'mr'
+          ? 'पाठ बुकिंग'
+          : 'Path Booked';
+      const shortLabel = familyName?.trim()
+        ? `${language === 'mr' ? 'पाठ: ' : 'Path: '}${familyName.trim()}`
+        : fallbackLabel;
+      const existing = map.get(dateKey);
+      const item = { key, bookingType, startTime, endTime, shortLabel };
+      if (existing) existing.push(item);
+      else map.set(dateKey, [item]);
+    };
+    for (const b of bookings) {
+      if (b.status !== 'APPROVED') continue;
+      pushEntry(b.preferredDate.slice(0, 10), b.bookingType, b.startTime, b.endTime, b.familyName);
+    }
+    for (const s of availability) {
+      if (s.status !== 'APPROVED') continue;
+      pushEntry(s.bookingDate.slice(0, 10), s.bookingType, s.startTime, s.endTime);
+    }
+    return map;
+  }, [activeCategory, availability, bookings, language]);
+
   // Detail modal data
   const detailPanchang = detailDateKey ? panchangByDate.get(detailDateKey) ?? [] : [];
   const detailPrograms = detailDateKey ? programsByDate.get(detailDateKey) ?? [] : [];
@@ -480,10 +533,21 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                     : activeCategory === 'BOOKING_OTHER'
                     ? Boolean(dayBookingTypes?.has('OTHER_DAY'))
                     : false;
+                const dayBookedEntries = bookedEntriesByDate.get(cell.dateKey) ?? [];
+                const showBookedHighlight = isBooked && (!isPastOrToday || !isBookingAware);
+                const hasProgramOnCell = dayPrograms.length > 0;
+                const hasRedHighlightBox =
+                  cell.inCurrentMonth &&
+                  !isBookingAware &&
+                  (showBookedHighlight || hasProgramOnCell);
+                const hasVisibleBookingBadge =
+                  cell.inCurrentMonth &&
+                  showBookedHighlight &&
+                  (activeCategory === 'ALL' || isBookingFilter);
 
                 // Determine cell surface:
                 // In booking mode: Red = Already Booked, Emerald = Open for Booking, Muted = Closed/Past.
-                // In standalone Panchang mode: Traditional blue, saffron, cream & gold + red dot/badge on booked dates.
+                // In standalone Panchang mode: Any booked path OR Mandal program renders in a red highlighted box.
                 let cellBg = 'bg-[#F3EFE5]/60 text-[#A19684]';
                 let accentBar = '';
                 let dateColor = 'text-[#A19684]';
@@ -492,8 +556,13 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                   cellBg = 'bg-[#FFFBF2] text-[#1D2B40] hover:bg-[#FFF2D6]';
                   dateColor = isSunday ? 'text-[#B93E14]' : 'text-[#10366B]';
 
-                  if (isBooked && (!isPastOrToday || !isBookingAware)) {
-                    // Red dates = Already booked
+                  if (hasRedHighlightBox) {
+                    // Red highlighted box for booked paths & any Mandal program
+                    cellBg = 'bg-[#FEF2F2] text-[#7F1D1D] hover:bg-[#FEE2E2]';
+                    accentBar = 'border-l-[4px] border-l-[#DC2626]';
+                    dateColor = 'text-[#991B1B]';
+                  } else if (showBookedHighlight) {
+                    // Booking mode: Red dates = Already booked
                     cellBg = 'bg-[#FCECE9] text-[#7D211A] hover:bg-[#F9DDD7]';
                     accentBar = 'border-l-[3px] border-l-[#C43C32]';
                     dateColor = 'text-[#9A1B14]';
@@ -573,6 +642,8 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                     } ${
                       isSelectedBookDate
                         ? 'z-10 ring-2 ring-inset ring-[#E06D16]'
+                        : hasRedHighlightBox
+                        ? 'z-10 ring-2 ring-inset ring-[#DC2626]'
                         : isToday && cell.inCurrentMonth
                         ? 'z-10 ring-2 ring-inset ring-[#133C75]'
                         : ''
@@ -597,28 +668,44 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                             {t.today}
                           </span>
                         )}
-                        {cell.inCurrentMonth && isBooked && (!isPastOrToday || !isBookingAware) && (
-                          <span className="rounded bg-[#C43C32] px-1 py-0.5 text-[7.5px] font-bold leading-none text-white sm:px-1.5 sm:text-[9px]">
+                        {hasVisibleBookingBadge && (
+                          <span className="rounded bg-[#DC2626] px-1 py-0.5 text-[7.5px] font-bold leading-none text-white sm:px-1.5 sm:text-[9px]">
                             {t.bookedLabel}
                           </span>
                         )}
+                        {cell.inCurrentMonth &&
+                          !isBookingAware &&
+                          hasProgramOnCell &&
+                          !hasVisibleBookingBadge && (
+                            <span className="rounded bg-[#DC2626] px-1 py-0.5 text-[7px] font-bold leading-none text-white sm:px-1.5 sm:text-[9px]">
+                              {language === 'mr' ? 'कार्य.' : 'Event'}
+                            </span>
+                          )}
                         {isBookableCell && (
                           <span className="hidden rounded bg-[#1D7A44] px-1 py-0.5 text-[8.5px] font-bold leading-none text-white sm:inline-block">
                             {t.availableLabel}
                           </span>
                         )}
-                        {cell.inCurrentMonth && !isBooked && !isBookableCell && highlight === 'purnima' && (
-                          <Sun
-                            className="h-3 w-3 shrink-0 fill-[#F5B727] text-[#B37500] sm:h-3.5 sm:w-3.5"
-                            aria-hidden="true"
-                          />
-                        )}
-                        {cell.inCurrentMonth && !isBooked && !isBookableCell && highlight === 'amavasya' && (
-                          <Moon
-                            className="h-3 w-3 shrink-0 fill-[#133C75] text-[#133C75] sm:h-3.5 sm:w-3.5"
-                            aria-hidden="true"
-                          />
-                        )}
+                        {cell.inCurrentMonth &&
+                          !hasVisibleBookingBadge &&
+                          !hasProgramOnCell &&
+                          !isBookableCell &&
+                          highlight === 'purnima' && (
+                            <Sun
+                              className="h-3 w-3 shrink-0 fill-[#F5B727] text-[#B37500] sm:h-3.5 sm:w-3.5"
+                              aria-hidden="true"
+                            />
+                          )}
+                        {cell.inCurrentMonth &&
+                          !hasVisibleBookingBadge &&
+                          !hasProgramOnCell &&
+                          !isBookableCell &&
+                          highlight === 'amavasya' && (
+                            <Moon
+                              className="h-3 w-3 shrink-0 fill-[#133C75] text-[#133C75] sm:h-3.5 sm:w-3.5"
+                              aria-hidden="true"
+                            />
+                          )}
                       </div>
                     </div>
 
@@ -661,16 +748,30 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                             {shortBadgeLabel}
                           </div>
                         )}
+                        {dayBookedEntries.slice(0, 1).map((entry) => (
+                          <div
+                            key={entry.key}
+                            className="hidden truncate rounded border border-[#DC2626] bg-[#FEE2E2] px-1 py-0.5 text-[9px] font-bold leading-tight text-[#7F1D1D] sm:block"
+                          >
+                            {entry.shortLabel}
+                          </div>
+                        ))}
+                        {dayBookedEntries.length > 1 && (
+                          <p className="hidden text-[8.5px] font-bold text-[#991B1B] sm:block">
+                            +{formatCalendarNumber(dayBookedEntries.length - 1, language)}{' '}
+                            {language === 'mr' ? 'पाठ' : 'more'}
+                          </p>
+                        )}
                         {dayPrograms.slice(0, 1).map((p) => (
                           <div
                             key={p.id}
-                            className="hidden truncate rounded border border-[#D4A024]/70 bg-[#FFF8E0] px-1 py-0.5 text-[9px] font-semibold leading-tight text-[#7A231D] sm:block"
+                            className="hidden truncate rounded border border-[#DC2626] bg-[#FEE2E2] px-1 py-0.5 text-[9px] font-bold leading-tight text-[#7F1D1D] sm:block"
                           >
                             {language === 'en' && p.titleEn ? p.titleEn : p.name}
                           </div>
                         ))}
                         {dayPrograms.length > 1 && (
-                          <p className="hidden text-[8.5px] font-semibold text-[#7A231D] sm:block">
+                          <p className="hidden text-[8.5px] font-bold text-[#991B1B] sm:block">
                             +{formatCalendarNumber(dayPrograms.length - 1, language)}
                           </p>
                         )}
@@ -680,8 +781,8 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                           {isBookableCell && (
                             <span className="h-1.5 w-1.5 rounded-full bg-[#1D7A44]" />
                           )}
-                          {isBooked && (!isPastOrToday || !isBookingAware) && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#C43C32]" />
+                          {showBookedHighlight && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#DC2626]" />
                           )}
                           {highlight === 'festival' && (
                             <span className="h-1.5 w-1.5 rounded-full bg-[#D45E14]" />
@@ -696,7 +797,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                             <span className="h-1.5 w-1.5 rounded-full bg-[#133C75]" />
                           )}
                           {dayPrograms.length > 0 && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#7A231D]" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#DC2626]" />
                           )}
                         </div>
                       </div>
@@ -720,76 +821,73 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                 {monthFilteredBookingSlots.map((slot) => (
                   <article
                     key={slot.key}
-                    className="space-y-1.5 rounded-xl border border-[#CE7F78] bg-[#FCECE9] p-3 text-xs text-[#7D211A]"
+                    className="space-y-1.5 rounded-xl border-2 border-[#DC2626] bg-[#FEF2F2] p-3 text-xs text-[#7F1D1D] shadow-sm"
                   >
-                    <p className="text-[10.5px] font-bold">
+                    <span className="inline-block rounded bg-[#DC2626] px-1.5 py-0.5 text-[10px] font-bold text-white">
                       {slot.bookingType === 'SATURDAY_MANDIR'
                         ? getLocalizedUnifiedCategoryLabel('BOOKING_SATURDAY', language)
                         : getLocalizedUnifiedCategoryLabel('BOOKING_OTHER', language)}
-                    </p>
-                    <p className="font-bold">
+                    </span>
+                    <p className="font-bold text-[#7F1D1D]">
                       {slot.title ?? (language === 'mr' ? 'बुक झालेले पाठ बुकिंग' : 'Booked Path Slot')}
                     </p>
-                    <p>{formatCalendarDisplayDate(slot.date, language)}</p>
+                    <p className="font-medium text-[#991B1B]">
+                      {formatCalendarDisplayDate(slot.date, language)}
+                    </p>
                     <p className="tabular-nums">
                       {t.timeLabel}: {slot.startTime} – {slot.endTime}
                     </p>
                     <button
                       type="button"
                       onClick={() => setDetailDateKey(slot.date)}
-                      className="rounded border border-[#CE7F78] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#7D211A]"
+                      className="rounded border border-[#DC2626] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#7F1D1D] hover:bg-[#FEE2E2]"
                     >
                       {t.fullDetails}
                     </button>
                   </article>
                 ))}
-                {monthPrograms.map((p) => {
-                  const catMeta = UNIFIED_CATEGORY_META_MAP[resolveProgramCategory(p)];
-                  return (
-                    <article
-                      key={p.id}
-                      className="space-y-1.5 rounded-xl border-2 border-[#E0A82E]/70 bg-[#FFF8E4] p-3 text-xs text-[#1E2A3A]"
-                    >
-                      <span
-                        className={`inline-block rounded border px-1.5 py-0.5 text-[10px] font-semibold ${catMeta.badgeClass}`}
+                {monthPrograms.map((p) => (
+                  <article
+                    key={p.id}
+                    className="space-y-1.5 rounded-xl border-2 border-[#DC2626] bg-[#FEF2F2] p-3 text-xs text-[#450A0A] shadow-sm"
+                  >
+                    <span className="inline-block rounded bg-[#DC2626] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      {getLocalizedUnifiedCategoryLabel(resolveProgramCategory(p), language)}
+                    </span>
+                    <p className="font-bold text-[#7F1D1D]">
+                      {language === 'en' && p.titleEn ? p.titleEn : p.name}
+                    </p>
+                    <p className="font-medium text-[#991B1B]">
+                      {formatEventDateRangeMarathi(p.date, p.endDate)}
+                    </p>
+                    {p.eventTime && (
+                      <p>
+                        {t.timeLabel}: {p.eventTime}
+                      </p>
+                    )}
+                    {p.location && (
+                      <p>
+                        {t.locationLabel}: {p.location}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setDetailDateKey(p.date.slice(0, 10))}
+                        className="rounded bg-[#B91C1C] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#991B1B]"
                       >
-                        {getLocalizedUnifiedCategoryLabel(resolveProgramCategory(p), language)}
-                      </span>
-                      <p className="font-bold text-[#7A231D]">
-                        {language === 'en' && p.titleEn ? p.titleEn : p.name}
-                      </p>
-                      <p className="font-medium text-[#133C75]">
-                        {formatEventDateRangeMarathi(p.date, p.endDate)}
-                      </p>
-                      {p.eventTime && (
-                        <p>
-                          {t.timeLabel}: {p.eventTime}
-                        </p>
-                      )}
-                      {p.location && (
-                        <p>
-                          {t.locationLabel}: {p.location}
-                        </p>
-                      )}
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => setDetailDateKey(p.date.slice(0, 10))}
-                          className="rounded bg-[#133C75] px-2.5 py-1 text-[11px] font-semibold text-white"
-                        >
-                          {t.fullDetails}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onShareProgram(p)}
-                          className="inline-flex items-center gap-1 rounded border border-[#D4A024] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#7A231D]"
-                        >
-                          <Share2 className="h-3 w-3" /> {t.share}
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
+                        {t.fullDetails}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onShareProgram(p)}
+                        className="inline-flex items-center gap-1 rounded border border-[#DC2626] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#7F1D1D] hover:bg-[#FEE2E2]"
+                      >
+                        <Share2 className="h-3 w-3" /> {t.share}
+                      </button>
+                    </div>
+                  </article>
+                ))}
               </div>
             )}
           </div>
@@ -833,13 +931,13 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                   <span>{t.legendAmavasya}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-sm border-l-[3px] border-[#CE7F78] border-l-[#C43C32] bg-[#FCECE9]" />
+                  <span className="h-3 w-3 rounded-sm border-2 border-[#DC2626] border-l-[4px] bg-[#FEF2F2]" />
                   <span>{t.legendBooked}</span>
                 </span>
               </>
             )}
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#7A231D]" />
+              <span className="h-3 w-3 rounded-sm border border-[#DC2626] bg-[#FEE2E2]" />
               <span>{t.legendProgram}</span>
             </span>
           </div>
@@ -999,23 +1097,23 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                   {detailPrograms.map((p) => (
                     <div
                       key={p.id}
-                      className="space-y-1.5 rounded-xl border border-[#D4A024] bg-[#FFF8E6] p-3 text-xs text-[#2B1F12]"
+                      className="space-y-1.5 rounded-xl border-2 border-[#DC2626] bg-[#FEF2F2] p-3 text-xs text-[#450A0A]"
                     >
                       {p.imageUrl && (
                         <img
                           src={p.imageUrl}
                           alt={p.name}
                           referrerPolicy="no-referrer"
-                          className="h-28 w-full rounded-lg border border-[#E5C97B] object-cover"
+                          className="h-28 w-full rounded-lg border border-[#DC2626]/40 object-cover"
                         />
                       )}
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <p className="font-bold text-[#7A231D]">
+                          <p className="font-bold text-[#7F1D1D]">
                             {language === 'en' && p.titleEn ? p.titleEn : p.name}
                           </p>
                           {p.titleEn && language === 'mr' && (
-                            <p className="text-[11px] text-[#8B6239]">{p.titleEn}</p>
+                            <p className="text-[11px] text-[#991B1B]">{p.titleEn}</p>
                           )}
                         </div>
                         <span
@@ -1026,19 +1124,19 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                           {PROGRAM_STATUS_META[p.status].shortLabel}
                         </span>
                       </div>
-                      <p className="font-medium text-[#133C75]">
+                      <p className="font-medium text-[#991B1B]">
                         {formatEventDateRangeMarathi(p.date, p.endDate)}
                       </p>
                       {(p.eventTime || p.location) && (
-                        <div className="flex flex-wrap gap-3 text-[11px] text-[#5C442C]">
+                        <div className="flex flex-wrap gap-3 text-[11px] text-[#7F1D1D]">
                           {p.eventTime && (
                             <span className="inline-flex items-center gap-1">
-                              <Clock className="h-3.5 w-3.5 text-[#D45E14]" /> {p.eventTime}
+                              <Clock className="h-3.5 w-3.5 text-[#DC2626]" /> {p.eventTime}
                             </span>
                           )}
                           {p.location && (
                             <span className="inline-flex items-center gap-1">
-                              <MapPin className="h-3.5 w-3.5 text-[#D45E14]" /> {p.location}
+                              <MapPin className="h-3.5 w-3.5 text-[#DC2626]" /> {p.location}
                             </span>
                           )}
                         </div>
@@ -1052,7 +1150,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                               setDetailDateKey(null);
                               onSelectProgramDetails(p);
                             }}
-                            className="rounded-lg bg-[#133C75] px-2.5 py-1 text-[11px] font-semibold text-white"
+                            className="rounded-lg bg-[#B91C1C] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#991B1B]"
                           >
                             {t.fullDetails}
                           </button>
@@ -1060,7 +1158,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                         <button
                           type="button"
                           onClick={() => onShareProgram(p)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#D4A024] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#7A231D]"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#DC2626] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#7F1D1D] hover:bg-[#FEE2E2]"
                         >
                           <Share2 className="h-3 w-3" /> {t.share}
                         </button>

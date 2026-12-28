@@ -73,6 +73,13 @@ export function getRouteHeaderTitle(pathname: string, lang: AppLanguage): string
         ? 'क्लाउड बैकअप और निर्यात'
         : 'Cloud Backup व Export';
   }
+  if (pathname === '/notifications') {
+    return lang === 'en'
+      ? 'Notifications'
+      : lang === 'hi'
+        ? 'सूचनाएं (Notifications)'
+        : 'सूचना (Notifications)';
+  }
   const tabKey = ROUTE_TAB_MAP[pathname];
   if (tabKey) return TAB_LABELS[tabKey][lang];
   return lang === 'en'

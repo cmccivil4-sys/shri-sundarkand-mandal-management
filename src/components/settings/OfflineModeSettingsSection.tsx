@@ -160,6 +160,8 @@ export const OfflineModeSettingsSection: React.FC<OfflineModeSettingsSectionProp
       language === 'en' ? 'Members' : language === 'hi' ? 'सदस्य सूची' : 'सभासद यादी',
     path_bookings:
       language === 'en' ? 'Path Bookings' : language === 'hi' ? 'पाठ बुकिंग' : 'पाठ बुकिंग',
+    notifications:
+      language === 'en' ? 'Notifications' : language === 'hi' ? 'सूचनाएँ' : 'सूचना',
     settings:
       language === 'en' ? 'Mandal Settings' : language === 'hi' ? 'मंडल सेटिंग्स' : 'मंडळ सेटिंग्ज',
     mandal_context:
@@ -167,8 +169,8 @@ export const OfflineModeSettingsSection: React.FC<OfflineModeSettingsSectionProp
   };
 
   const visibleKeys: OfflineCacheKey[] = isManager
-    ? ['transactions', 'programs', 'members', 'path_bookings', 'settings']
-    : ['programs', 'path_bookings', 'settings'];
+    ? ['transactions', 'programs', 'members', 'path_bookings', 'notifications', 'settings']
+    : ['programs', 'path_bookings', 'notifications', 'settings'];
 
   const handleSyncNow = async () => {
     if (!isOnline) {

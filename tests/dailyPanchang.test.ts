@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import { MARATHI_PANCHANG_ENTRIES, groupPanchangByDate } from '../src/utils/marathiCalendar.ts';
 import {
@@ -89,4 +91,25 @@ test('getHighlightKind prioritizes festivals, ekadashi, purnima, amavasya cleanl
   assert.equal(getHighlightKind(grouped.get('2027-01-25') ?? []), 'sankashti');
   assert.equal(getHighlightKind(grouped.get('2027-01-26') ?? []), 'holiday');
   assert.equal(getHighlightKind([]), null);
+});
+
+test('Panchang Darshika highlights booked paths and programs in red boxes and refreshes live', () => {
+  const calendarSrc = fs.readFileSync(
+    path.resolve('src/components/programs/TraditionalPanchangCalendar.tsx'),
+    'utf8'
+  );
+  assert.match(calendarSrc, /const bookedEntriesByDate = useMemo/);
+  assert.match(calendarSrc, /hasRedHighlightBox =/);
+  assert.match(calendarSrc, /!isBookingAware &&\s*\(showBookedHighlight \|\| hasProgramOnCell\)/);
+  assert.match(calendarSrc, /ring-2 ring-inset ring-\[#DC2626\]/);
+  assert.match(calendarSrc, /border-2 border-\[#DC2626\] bg-\[#FEF2F2\]/);
+  assert.match(calendarSrc, /dayBookedEntries\.slice\(0, 1\)\.map/);
+  assert.match(calendarSrc, /border border-\[#DC2626\] bg-\[#FEE2E2\]/);
+
+  const bookingServiceSrc = fs.readFileSync(
+    path.resolve('src/services/pathBookingService.ts'),
+    'utf8'
+  );
+  const emitCalls = bookingServiceSrc.match(/emitMandalEventsChanged\(\);/g) ?? [];
+  assert.ok(emitCalls.length >= 4, `Expected >=4 emitMandalEventsChanged() calls, got ${emitCalls.length}`);
 });
