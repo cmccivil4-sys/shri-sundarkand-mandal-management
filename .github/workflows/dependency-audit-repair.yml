@@ -18,7 +18,7 @@ jobs:
           bun-version: '1.4.5'
       - name: Add narrowly scoped transitive security overrides
         run: |
-          node --input-type=module -e "import fs from 'node:fs'; const p=JSON.parse(fs.readFileSync('package.json','utf8')); p.overrides={...(p.overrides||{}),glob:'13.0.7',minimatch:'11.0.8'}; fs.writeFileSync('package.json', JSON.stringify(p,null,2)+'\\n');"
+          node --input-type=module -e "import fs from 'node:fs'; const p=JSON.parse(fs.readFileSync('package.json','utf8')); p.overrides={...(p.overrides||{}),glob:'15.0.17',minimatch:'11.0.28'}; fs.writeFileSync('package.json', JSON.stringify(p,null,2)+'\\n');"
       - name: Regenerate lockfile using pinned safe versions
         run: bun install
       - name: Verify dependency audit
