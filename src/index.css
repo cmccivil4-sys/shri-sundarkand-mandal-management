@@ -146,24 +146,26 @@
 }
 
 
-/* Subtle devotional motion system: restrained lift, warm glow and gentle entrance. */
+/* Devotional motion system: visible, restrained feedback on touch and pointer devices. */
 @layer components {
   .mandal-motion-card {
     transition:
-      transform 220ms cubic-bezier(0.2, 0.75, 0.25, 1),
-      box-shadow 220ms ease,
-      border-color 220ms ease,
-      background-color 220ms ease;
+      transform 260ms cubic-bezier(0.2, 0.75, 0.25, 1),
+      box-shadow 260ms ease,
+      border-color 260ms ease,
+      background-color 260ms ease;
     transform: translateZ(0);
+    -webkit-tap-highlight-color: transparent;
   }
 
   .mandal-motion-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 24px -14px rgba(107, 29, 29, 0.28), 0 3px 8px -5px rgba(180, 115, 24, 0.2);
+    transform: translateY(-3px);
+    box-shadow: 0 12px 26px -13px rgba(107, 29, 29, 0.34), 0 4px 10px -5px rgba(180, 115, 24, 0.24);
   }
 
   .mandal-motion-card:active {
-    transform: translateY(0) scale(0.995);
+    transform: translateY(1px) scale(0.985);
+    box-shadow: 0 3px 9px -5px rgba(107, 29, 29, 0.28);
   }
 
   .mandal-motion-card:focus-visible {
@@ -172,7 +174,7 @@
   }
 
   .mandal-enter {
-    animation: mandal-card-enter 420ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+    animation: mandal-card-enter 620ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
   }
 
   .mandal-loading-pulse {
@@ -185,13 +187,21 @@
 }
 
 @keyframes mandal-card-enter {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes mandal-loading-breathe {
   0%, 100% { opacity: 0.62; }
   50% { opacity: 1; }
+}
+
+/* Touch screens do not have hover; keep the press response obvious on Android/iOS. */
+@media (hover: none) and (pointer: coarse) {
+  .mandal-motion-card:active {
+    transform: scale(0.975);
+    box-shadow: 0 6px 16px -8px rgba(107, 29, 29, 0.32);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
