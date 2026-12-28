@@ -113,14 +113,14 @@ const BhajanCollection: React.FC = () => {
               <div className="mt-2 flex flex-wrap gap-2 text-xs"><span className="rounded bg-amber-50 px-2 py-1">{doc.language}</span><span className="rounded bg-stone-100 px-2 py-1">{doc.category}</span><span className="rounded bg-stone-50 px-2 py-1">{formatBhajanFileSize(doc.fileSizeBytes)}</span></div></div>
             <div className="flex flex-wrap items-center gap-2 border-t pt-3">
               <button type="button" onClick={() => setActiveDoc(doc)} className="inline-flex items-center gap-1 rounded-lg bg-maroon px-3 py-2 text-xs text-white"><BookOpen className="h-4 w-4" />माहिती</button>
-              <button type="button" onClick={() => void download(doc)} className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-xs"><Download className="h-4 w-4" />डाउनलोड</button>
+              {canManage && <button type="button" onClick={() => void download(doc)} className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-xs"><Download className="h-4 w-4" />डाउनलोड</button>}
               {canManage && <button type="button" onClick={() => void remove(doc)} className="ml-auto inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 text-xs text-red-700"><Trash2 className="h-4 w-4" />हटवा</button>}
             </div>
           </article>)}</div>}
       </section>
 
       <Modal isOpen={Boolean(activeDoc)} onClose={() => setActiveDoc(null)} title={activeDoc?.title ?? 'भजन माहिती'}>
-        {activeDoc && <div className="space-y-3"><p className="text-sm text-stone-600">{activeDoc.language} · {activeDoc.category} · {activeDoc.fileName}</p><p className="whitespace-pre-line rounded-lg bg-cream p-4 text-sm leading-7">पहिली ओळ: {activeDoc.firstLine || 'माहिती उपलब्ध नाही.'}</p><button type="button" onClick={() => void download(activeDoc)} className="rounded-lg bg-maroon px-4 py-2 text-sm text-white">पूर्ण दस्तऐवज डाउनलोड करा</button></div>}
+        {activeDoc && <div className="space-y-3"><p className="text-sm text-stone-600">{activeDoc.language} · {activeDoc.category} · {activeDoc.fileName}</p><p className="whitespace-pre-line rounded-lg bg-cream p-4 text-sm leading-7">पहिली ओळ: {activeDoc.firstLine || 'माहिती उपलब्ध नाही.'}</p>{canManage && <button type="button" onClick={() => void download(activeDoc)} className="rounded-lg bg-maroon px-4 py-2 text-sm text-white">पूर्ण दस्तऐवज डाउनलोड करा</button>}</div>}
       </Modal>
 
       {canManage && <Modal isOpen={uploadOpen} onClose={() => !uploading && setUploadOpen(false)} title="नवीन भजन / दस्तऐवज अपलोड">
