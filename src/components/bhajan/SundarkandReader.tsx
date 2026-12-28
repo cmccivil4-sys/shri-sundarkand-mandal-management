@@ -125,7 +125,7 @@ export const SundarkandReader: React.FC<Props> = ({ canManageSource }) => {
         <summary className="cursor-pointer font-semibold text-maroon">मंजूर संहिता विभाग जोडा / अद्ययावत करा</summary>
         <form onSubmit={(e) => void saveSection(e)} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="text-sm">विभाग शीर्षक<input required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full rounded-lg border p-2" /></label>
-          <label className="text-sm">विभाग Key<input required maxLength={100} value={sectionKey} onChange={(e) => setSectionKey(e.target.value)} placeholder="उदा. doha-01" className="mt-1 w-full rounded-lg border p-2" /></label>
+          <label className="text-sm">विभाग Key<input required maxLength={100} value={sectionKey} onChange={(e) => setSectionKey(e.target.value)} placeholder={t('उदा. doha-01')} className="mt-1 w-full rounded-lg border p-2" /></label>
           <label className="text-sm">भाषा<input required maxLength={40} value={language} onChange={(e) => setLanguage(e.target.value)} className="mt-1 w-full rounded-lg border p-2" /></label>
           <label className="text-sm">स्रोत / आवृत्ती<input maxLength={200} value={sourceName} onChange={(e) => setSourceName(e.target.value)} className="mt-1 w-full rounded-lg border p-2" /></label>
           <label className="text-sm sm:col-span-2">स्रोत संदर्भ<input maxLength={500} value={sourceReference} onChange={(e) => setSourceReference(e.target.value)} className="mt-1 w-full rounded-lg border p-2" /></label>
