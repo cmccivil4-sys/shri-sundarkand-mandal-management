@@ -163,13 +163,11 @@ export const v2PathBookingService = {
         bookingType: slot.booking_type,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
-        ...(manager ? {
-          familyName: row.family_name,
-          mobile: row.mobile,
-          address: row.address,
-          specialInstructions: row.special_instructions,
-          adminNotes: row.admin_notes,
-        } : {}),
+        familyName: row.family_name,
+        mobile: row.mobile,
+        address: row.address,
+        specialInstructions: row.special_instructions,
+        adminNotes: row.admin_notes,
       }];
     });
   },
