@@ -776,7 +776,15 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "नवीन मंडळाचा पहिला Administrator नोंदवण्यासाठी आधी आपले खाते तयार करा व ईमेल OTP पडताळा. त्यानंतर Sign in केल्यावर मंडळाचे नाव व पत्ता नोंदवण्याचा फॉर्म दिसेल.": "नए मंडल का पहला Administrator पंजीकृत करने के लिए पहले अपना खाता बनाएँ और ईमेल OTP सत्यापित करें। इसके बाद Sign in करने पर मंडल का नाम और पता दर्ज करने का फ़ॉर्म दिखाई देगा।",
     "Admin/Login Accounts, Profiles, Admin व सभासद Roles, सभासद Directory, Mandal Settings, Invitations, PIN आणि Security Audit.": "Admin/Login खाते, प्रोफ़ाइल, Admin और सदस्य भूमिकाएँ, सदस्य निर्देशिका, Mandal Settings, Invitations, PIN और Security Audit.",
     "Transactions, Programs आणि Monthly Archives हटविण्यास प्रस्तावित. Receipt Counter आणि मंडळाची इतर मूलभूत माहिती सुरक्षित राहील.": "Transactions, Programs और Monthly Archives हटाने का प्रस्ताव है। Receipt Counter और मंडल की अन्य मूलभूत जानकारी सुरक्षित रहेगी।",
-    "कार्यक्रम —": "कार्यक्रम —",
+    "कार्यक्रम —": "कार्यक्रम —",    "Sign in": "साइन इन",
+    "Confirm Password": "पासवर्ड की पुष्टि करें",
+    "Mandal setup completed.": "मंडल सेटअप पूरा हुआ।",
+    "Sign up": "साइन अप",
+    "Reset email": "रीसेट ईमेल",
+    "Email verification": "ईमेल सत्यापन",
+    "Forgot Password": "पासवर्ड भूल गए?",
+    "Password reset": "पासवर्ड रीसेट",
+
   },
   en: {
     "नोंदणीची विनंती स्वीकारली. ईमेलवर आलेला 6 अंकी OTP टाकून खाते पडताळा.":"Registration request accepted. Verify your account using the 6-digit OTP sent to your email.",
@@ -1501,6 +1509,14 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     "Admin/Login Accounts, Profiles, Admin व सभासद Roles, सभासद Directory, Mandal Settings, Invitations, PIN आणि Security Audit.": "Admin/Login accounts, profiles, Admin and member roles, member directory, Mandal settings, invitations, PIN, and security audit.",
     "Transactions, Programs आणि Monthly Archives हटविण्यास प्रस्तावित. Receipt Counter आणि मंडळाची इतर मूलभूत माहिती सुरक्षित राहील.": "Transactions, Programs, and Monthly Archives are proposed for deletion. The Receipt Counter and other essential mandal information will remain safe.",
     "कार्यक्रम —": "Program —",
+    "Sign in": "Sign in",
+    "Confirm Password": "Confirm Password",
+    "Mandal setup completed.": "Mandal setup completed.",
+    "Sign up": "Sign up",
+    "Reset email": "Reset Email",
+    "Email verification": "Email verification",
+    "Forgot Password": "Forgot Password",
+    "Password reset": "Password reset",
 
   }
 };
