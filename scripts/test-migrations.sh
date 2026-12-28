@@ -114,6 +114,10 @@ assert_private_table_privilege_baseline() {
   # Minimal fixture for worker tables and the actual production grant migrations.
   psql --set=ON_ERROR_STOP=1 --dbname="$db" <<'SQL'
 CREATE TABLE IF NOT EXISTS public.birthday_notification_settings (mandal_id uuid PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS public.mandal_directory_members (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  mandal_id uuid NOT NULL REFERENCES public.mandals(id)
+);
 CREATE TABLE IF NOT EXISTS public.birthday_notification_logs (
   id uuid PRIMARY KEY,
   mandal_id uuid NOT NULL REFERENCES public.mandals(id)
