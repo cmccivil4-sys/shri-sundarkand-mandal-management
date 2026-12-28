@@ -141,7 +141,7 @@ export const SundarkandReader: React.FC<Props> = ({ canManageSource }) => {
           {sections.length ? 'शोधाशी जुळणारा विभाग नाही.' : 'मंडळ-मंजूर सुंदरकांड संहिता अद्याप उपलब्ध नाही. धार्मिक अचूकतेसाठी कोणताही मजकूर आपोआप तयार केलेला नाही.'}
         </div>
         : <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{filtered.map((section) => <article key={section.id} className="rounded-xl border border-gold-light bg-white p-4 space-y-3">
-          <div className="flex items-start justify-between gap-2"><div><h4 className="font-bold text-maroon"><span data-no-translate>{section.title}</span></h4><p className="text-xs text-stone-500">{section.language} · {section.source_name ? <span data-no-translate>{section.source_name}</span> : 'मंडळ संहिता'}</p></div>
+          <div className="flex items-start justify-between gap-2"><div><h4 className="font-bold text-maroon"><span data-no-translate>{section.title}</span></h4><p className="text-xs text-stone-500"><span data-no-translate>{section.language}</span> · {section.source_name ? <span data-no-translate>{section.source_name}</span> : 'मंडळ संहिता'}</p></div>
             <span className={section.is_approved ? 'rounded bg-emerald-50 px-2 py-1 text-xs text-emerald-800' : 'rounded bg-amber-50 px-2 py-1 text-xs text-amber-800'}>{section.is_approved ? 'मंजूर' : 'मसुदा'}</span></div>
           <p className="whitespace-pre-line text-sm leading-7 text-[#3B2111] line-clamp-4"><span data-no-translate>{section.content}</span></p>
           <div className="flex flex-wrap gap-2"><button type="button" onClick={() => setActive(section)} className="rounded-lg bg-maroon px-3 py-2 text-xs font-semibold text-white">वाचा</button>
@@ -151,7 +151,7 @@ export const SundarkandReader: React.FC<Props> = ({ canManageSource }) => {
       {active && <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3" onClick={() => setActive(null)}>
         <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-[#FFFCF5] p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-start justify-between gap-3"><div><h3 className="text-xl font-bold text-maroon"><span data-no-translate>{active.title}</span></h3>
-            <p className="text-xs text-stone-500">{active.language} · {active.source_name || active.source_reference ? <span data-no-translate>{active.source_name || ''}{active.source_reference ? ' · ' + active.source_reference : ''}</span> : 'मंडळ संहिता'}</p></div>
+            <p className="text-xs text-stone-500"><span data-no-translate>{active.language}</span> · {active.source_name || active.source_reference ? <span data-no-translate>{active.source_name || ''}{active.source_reference ? ' · ' + active.source_reference : ''}</span> : 'मंडळ संहिता'}</p></div>
             <button type="button" onClick={() => setActive(null)} aria-label="बंद करा" className="rounded-lg border px-3 py-1">✕</button></div>
           <div className="mt-4 whitespace-pre-wrap text-base leading-8 text-[#3B2111]" data-no-translate>{active.content}</div>
           <div className="mt-4"><button type="button" onClick={() => void toggleBookmark(active)} className="rounded-lg border px-3 py-2 text-sm">{bookmarks.includes(active.id) ? 'बुकमार्क काढा' : 'बुकमार्क करा'}</button></div>
