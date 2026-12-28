@@ -385,7 +385,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     'कोणत्याही जमा नोंदी आढळल्या नाहीत.':'No income entries found.',
     'कोणत्याही खर्च नोंदी आढळल्या नाहीत.':'No expense entries found.',
     'पावती':'रसीद',
-    'संपादित':'Edit',
+    'संपादित':'संपादन',
     'मंजुरीची प्रतीक्षा':'Awaiting approval',
     'रद्दीकरणाचे कारण आवश्यक आहे.':'A cancellation reason is required.',
     'मागे':'Back',
