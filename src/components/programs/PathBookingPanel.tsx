@@ -32,6 +32,12 @@ function timeLabel(value: string): string {
   return date.toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 }
 
+function isValidBookingDate(value: string, type: V2BookingType): boolean {
+  if (!value) return false;
+  const weekday = new Date(`${value}T12:00:00`).getDay();
+  return type === 'TEMPLE' ? weekday === 6 : weekday !== 6;
+}
+
 const statusLabel: Record<string, string> = {
   PENDING: 'मंजुरी प्रलंबित',
   APPROVED: 'मंजूर',
@@ -99,6 +105,7 @@ const PathBookingPanel: React.FC = () => {
   }, [slots, programEvents]);
 
   const manager = role !== null && isManager(role);
+  const slotDateValid = isValidBookingDate(slotDate, slotType);
 
   const submitBooking = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -183,15 +190,36 @@ const PathBookingPanel: React.FC = () => {
             <h4 className="font-semibold text-gray-800">नवीन पाठ बुकिंग वेळ उपलब्ध करा</h4>
           </div>
           <label className="text-sm text-gray-700">बुकिंग प्रकार
-            <select value={slotType} onChange={(e) => setSlotType(e.target.value as V2BookingType)} className="mt-1 w-full rounded-lg border bg-white p-2">
+            <select value={slotType} onChange={(e) => {
+              const nextType = e.target.value as V2BookingType;
+              setSlotType(nextType);
+              if (slotDate && !isValidBookingDate(slotDate, nextType)) {
+                setNotice({ kind: 'error', message: nextType === 'TEMPLE'
+                  ? 'मंदिर बुकिंगसाठी शनिवारची तारीख निवडा.'
+                  : 'घर/इतर ठिकाणच्या पाठासाठी शनिवारव्यतिरिक्त तारीख निवडा.' });
+              } else {
+                setNotice(null);
+              }
+            }} className="mt-1 w-full rounded-lg border bg-white p-2">
               <option value="TEMPLE">शनिवार मंदिर बुकिंग</option>
               <option value="HOME">घर येथे पाठ (इतर दिवस)</option>
               <option value="OTHER">इतर ठिकाणी पाठ (इतर दिवस)</option>
             </select>
           </label>
           <label className="text-sm text-gray-700">तारीख
-            <input type="date" required min={today} max={endDate} value={slotDate} onChange={(e) => setSlotDate(e.target.value)}
+            <input type="date" required min={today} max={endDate} value={slotDate} onChange={(e) => {
+              const nextDate = e.target.value;
+              setSlotDate(nextDate);
+              if (nextDate && !isValidBookingDate(nextDate, slotType)) {
+                setNotice({ kind: 'error', message: slotType === 'TEMPLE'
+                  ? 'मंदिर बुकिंगसाठी शनिवारची तारीख निवडा.'
+                  : 'घर/इतर ठिकाणच्या पाठासाठी शनिवारव्यतिरिक्त तारीख निवडा.' });
+              } else {
+                setNotice(null);
+              }
+            }}
               className="mt-1 w-full rounded-lg border bg-white p-2" />
+            <p className="mt-1 text-xs text-stone-600">{slotType === 'TEMPLE' ? 'मंदिर बुकिंग फक्त शनिवारी उपलब्ध आहे.' : 'घर/इतर ठिकाणचे पाठ बुकिंग शनिवारव्यतिरिक्त दिवशी उपलब्ध आहे.'}</p>
           </label>
           <label className="text-sm text-gray-700">सुरुवात
             <input type="time" required value={slotStart} onChange={(e) => setSlotStart(e.target.value)}
@@ -202,7 +230,7 @@ const PathBookingPanel: React.FC = () => {
               className="mt-1 w-full rounded-lg border bg-white p-2" />
           </label>
           <div className="flex items-end">
-            <button type="submit" disabled={saving || !slotDate}
+            <button type="submit" disabled={saving || !slotDateValid}
               className="w-full rounded-lg bg-forest px-3 py-2 font-medium text-white disabled:opacity-50">वेळ जोडा</button>
           </div>
         </form>
