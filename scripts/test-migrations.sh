@@ -110,21 +110,22 @@ assert_security_rpc_role_authorization() {
 
 assert_private_table_privilege_baseline() {
   local db="$1"
+
+  # Minimal fixture for worker tables and the actual production grant migrations.
   psql --set=ON_ERROR_STOP=1 --dbname="$db" <<'SQL'
--- Minimal fixture for the worker tables and their production migration grants.
 CREATE TABLE IF NOT EXISTS public.birthday_notification_settings (mandal_id uuid PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS public.birthday_notification_logs (
   id uuid PRIMARY KEY,
   mandal_id uuid NOT NULL REFERENCES public.mandals(id)
 );
-run_migration "$db" "20261224055051_v2_bhajan_upload_session_hardening.sql"
-run_migration "$db" "20261224055535_v2_birthday_sms_delivery_webhooks.sql"
-run_migration "$db" "20261224170000_v2_birthday_worker_service_grants.sql"
+SQL
+  run_migration "$db" "20261224055051_v2_bhajan_upload_session_hardening.sql"
+  run_migration "$db" "20261224055535_v2_birthday_sms_delivery_webhooks.sql"
+  run_migration "$db" "20261224170000_v2_birthday_worker_service_grants.sql"
 
+  psql --set=ON_ERROR_STOP=1 --dbname="$db" <<'SQL'
 CREATE TABLE IF NOT EXISTS public.admin_security_pin_events (id uuid PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS public.admin_security_pins (id uuid PRIMARY KEY);
-CREATE TABLE IF NOT EXISTS public.bhajan_library_upload_sessions (id uuid PRIMARY KEY);
-CREATE TABLE IF NOT EXISTS public.birthday_notification_sms_webhook_tokens (id uuid PRIMARY KEY);
 ALTER TABLE public.admin_security_pin_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admin_security_pins ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bhajan_library_upload_sessions ENABLE ROW LEVEL SECURITY;
