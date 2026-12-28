@@ -1,0 +1,29 @@
+name: Temporary Dependency Audit Repair
+
+on:
+  push:
+    branches:
+      - fix/restore-android-launcher-safe-zone
+
+permissions:
+  contents: read
+
+jobs:
+  repair:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Install locked dependencies
+        run: bun install
+      - name: Update vulnerable transitive dependencies within compatible ranges
+        run: bun audit fix
+      - name: Upload repaired lockfile for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit-repair-lockfile
+          path: bun.lock
+          if-no-files-found: error
+          retention-days: 2
