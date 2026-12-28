@@ -1650,6 +1650,8 @@ export const LanguageProvider: React.FC<{children:React.ReactNode}> = ({children
       Promise.resolve().then(async () => {
         const { error } = await supabase.auth.updateUser({ data: { preferred_language: preferred } });
         if (!error) writePreAuthLanguage(preferred);
+      }).catch(() => {
+        // The stored device preference will be retried when the user signs in again.
       });
     };
     const load = async () => {
