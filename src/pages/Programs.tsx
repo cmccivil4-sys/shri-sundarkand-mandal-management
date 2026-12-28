@@ -2,7 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   ArrowDownLeft,
+  ArrowDownWideNarrow,
   ArrowLeft,
+  ArrowRight,
+  ArrowUpNarrowWide,
   ArrowUpRight,
   Bell,
   Calendar,
@@ -16,15 +19,18 @@ import {
   Lock,
   MapPin,
   MessageCircle,
+  PlayCircle,
   Plus,
   RefreshCw,
   Repeat,
+  Search,
   Share2,
   Trash2,
   Wallet,
+  type LucideIcon,
 } from 'lucide-react';
 import { Modal } from '../components/common/Modal';
-import { SectionOverviewCard, SectionPageFrame } from '../components/common/SectionPageView';
+import { SectionPageFrame } from '../components/common/SectionPageView';
 import { IncomeForm } from '../components/income/IncomeForm';
 import { ExpenseForm } from '../components/expenses/ExpenseForm';
 import { ReceiptShareModal } from '../components/ledger/ReceiptShareModal';
@@ -83,6 +89,199 @@ import {
 } from '../utils/programPhotos';
 import { getRolePermissions } from '../utils/rolePermissions';
 import { isSafeExternalUrl } from '../utils/pathBooking';
+import { formatShortNoticeDate } from '../utils/notifications';
+
+interface ProgramStatusNoticeBoxProps {
+  id: string;
+  icon: LucideIcon;
+  title: string;
+  count: number;
+  countAriaLabel: string;
+  actionLabel: string;
+  onAction: () => void;
+  searchQuery: string;
+  onSearchChange: (val: string) => void;
+  sortOrder: 'soonest' | 'newest' | 'oldest';
+  onSortChange: (val: 'soonest' | 'newest' | 'oldest') => void;
+  sortOptions?: ReadonlyArray<{ value: 'soonest' | 'newest' | 'oldest'; label: string }>;
+  programs: Program[];
+  emptyText: string;
+  statusBadgeLabel: string;
+  statusBadgeClass: string;
+  onOpenDetail: (program: Program) => void;
+  onShare: (program: Program) => void;
+}
+
+const ProgramStatusNoticeBox: React.FC<ProgramStatusNoticeBoxProps> = ({
+  id,
+  icon: HeaderIcon,
+  title,
+  count,
+  countAriaLabel,
+  actionLabel,
+  onAction,
+  searchQuery,
+  onSearchChange,
+  sortOrder,
+  onSortChange,
+  sortOptions = [
+    { value: 'newest', label: 'नवीन आधी' },
+    { value: 'oldest', label: 'जुने आधी' },
+  ],
+  programs,
+  emptyText,
+  statusBadgeLabel,
+  statusBadgeClass,
+  onOpenDetail,
+  onShare,
+}) => {
+  const SortIcon = sortOrder === 'newest' ? ArrowDownWideNarrow : ArrowUpNarrowWide;
+
+  return (
+    <div
+      id={id}
+      className="flex h-full flex-col overflow-hidden rounded-2xl border-2 border-[#D7AD52] bg-white shadow-sm"
+    >
+      {/* Header strip matching reference screenshot */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5D8BF] bg-[#F5F2EC] px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <HeaderIcon className="h-5 w-5 shrink-0 text-[#9B2C2C]" aria-hidden="true" />
+          <h3 className="truncate text-base font-bold text-[#1F1A17] sm:text-lg">{title}</h3>
+          <span
+            className="rounded-md bg-[#7A231D] px-2 py-0.5 text-xs font-semibold tabular-nums text-[#FFF9EC]"
+            aria-label={countAriaLabel}
+          >
+            {count}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={onAction}
+          className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#D8C7A6] bg-white px-2.5 text-xs font-semibold text-[#70430D] transition hover:bg-[#FFFBF2]"
+        >
+          <span>{actionLabel}</span>
+          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Search + Sort Bar */}
+      <div className="border-b border-[#E8E0D2] bg-white px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+          <div className="relative min-w-0 flex-1">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B4E3B]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="कीवर्डने कार्यक्रम शोधा..."
+              aria-label={`${title} शोधा`}
+              className="w-full rounded-lg border border-[#C9B99B] bg-white py-2 pl-9 pr-3 text-xs text-[#2C1810] placeholder:text-[#7B6B58] focus:border-[#9B2C2C] focus:outline-none focus:ring-2 focus:ring-[#9B2C2C]/20 sm:text-sm"
+            />
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <SortIcon className="h-4 w-4 shrink-0 text-[#9B2C2C]" aria-hidden="true" />
+            <select
+              value={sortOrder}
+              onChange={(e) => onSortChange(e.target.value as 'soonest' | 'newest' | 'oldest')}
+              aria-label={`${title} क्रम`}
+              className="rounded-lg border border-[#C9B99B] bg-white px-2.5 py-2 text-xs font-medium text-[#2C1810] focus:border-[#9B2C2C] focus:outline-none focus:ring-2 focus:ring-[#9B2C2C]/20 sm:text-sm"
+            >
+              {sortOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Stacked Program Rows / Empty State */}
+      <div className="flex-1">
+        {programs.length === 0 ? (
+          <div className="px-4 py-8 text-center text-sm text-[#6B4E3B]">
+            <HeaderIcon className="mx-auto mb-2 h-6 w-6 text-gold" aria-hidden="true" />
+            <p>{searchQuery.trim() ? 'शोधानुसार कोणताही कार्यक्रम आढळला नाही.' : emptyText}</p>
+          </div>
+        ) : (
+          <div className="max-h-[400px] divide-y divide-[#E8E0D2] overflow-y-auto">
+            {programs.map((program) => (
+              <article
+                key={program.id}
+                onClick={() => onOpenDetail(program)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onOpenDetail(program);
+                  }
+                }}
+                className="cursor-pointer bg-white px-4 py-3.5 transition hover:bg-[#FFFBF2]"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold tabular-nums text-[#9B2C2C]">
+                      {formatShortNoticeDate(program.date)}
+                    </span>
+                    <span className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${statusBadgeClass}`}>
+                      {statusBadgeLabel}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onShare(program);
+                    }}
+                    aria-label={`${program.name} शेअर करा`}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#E5D3A8] bg-[#FFFBF2] px-2 py-0.5 text-[11px] font-semibold text-[#70430D] hover:bg-amber-100"
+                  >
+                    <Share2 className="h-3 w-3" aria-hidden="true" />
+                    <span>शेअर</span>
+                  </button>
+                </div>
+
+                <h4 className="mt-1.5 break-words text-sm font-semibold leading-snug text-[#2E2620]">
+                  {program.name}
+                </h4>
+
+                {(program.eventTime || program.location) && (
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#6B4E3B]">
+                    {program.eventTime && (
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3 w-3 text-[#C85A17]" aria-hidden="true" />
+                        {program.eventTime}
+                      </span>
+                    )}
+                    {program.location && (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3 w-3 text-[#C85A17]" aria-hidden="true" />
+                        {program.location}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {(program.abstract || program.description) && (
+                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#4F4237]">
+                    {program.abstract || program.description}
+                  </p>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
 
 const formatMoney = (value: number, symbol = '₹'): string =>
   `${symbol}${value.toLocaleString('mr-IN', { maximumFractionDigits: 2 })}`;
@@ -414,6 +613,12 @@ const Programs: React.FC = () => {
   }, [searchParams, viewMode]);
 
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [upcomingBoxQuery, setUpcomingBoxQuery] = useState('');
+  const [upcomingBoxSort, setUpcomingBoxSort] = useState<'soonest' | 'newest' | 'oldest'>('soonest');
+  const [runningBoxQuery, setRunningBoxQuery] = useState('');
+  const [runningBoxSort, setRunningBoxSort] = useState<'soonest' | 'newest' | 'oldest'>('newest');
+  const [closedBoxQuery, setClosedBoxQuery] = useState('');
+  const [closedBoxSort, setClosedBoxSort] = useState<'soonest' | 'newest' | 'oldest'>('newest');
 
   // Add/Edit modal state
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
@@ -540,8 +745,65 @@ const Programs: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [location.hash, loading, setSearchParams]);
 
+  // Normalize any legacy booking calendar URL (?calendar=SATURDAY_MANDIR|OTHER_DAY) to the single unified calendar
+  useEffect(() => {
+    const legacyCalendar = searchParams.get('calendar');
+    if (legacyCalendar !== 'SATURDAY_MANDIR' && legacyCalendar !== 'OTHER_DAY') return;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', 'panchang');
+        next.set(
+          'filter',
+          legacyCalendar === 'SATURDAY_MANDIR' ? 'BOOKING_SATURDAY' : 'BOOKING_OTHER'
+        );
+        next.delete('calendar');
+        next.delete('section');
+        return next;
+      },
+      { replace: true }
+    );
+  }, [searchParams, setSearchParams]);
+
   const grouped = useMemo(() => groupProgramsByStatus(programs), [programs]);
   const counts = useMemo(() => getProgramCounts(programs), [programs]);
+
+  const filterProgramsForBox = useCallback(
+    (list: Program[], query: string, sort: 'soonest' | 'newest' | 'oldest') => {
+      const q = query.trim().toLocaleLowerCase();
+      const matched = q
+        ? list.filter(
+            (p) =>
+              p.name.toLocaleLowerCase().includes(q) ||
+              (p.titleEn ?? '').toLocaleLowerCase().includes(q) ||
+              (p.location ?? '').toLocaleLowerCase().includes(q) ||
+              (p.description ?? '').toLocaleLowerCase().includes(q) ||
+              (p.abstract ?? '').toLocaleLowerCase().includes(q)
+          )
+        : list;
+      return [...matched].sort((a, b) =>
+        sort === 'newest'
+          ? b.date.localeCompare(a.date) || a.name.localeCompare(b.name, 'mr')
+          : a.date.localeCompare(b.date) || a.name.localeCompare(b.name, 'mr')
+      );
+    },
+    []
+  );
+
+  const visibleUpcomingBoxItems = useMemo(
+    () => filterProgramsForBox(grouped.upcoming, upcomingBoxQuery, upcomingBoxSort),
+    [grouped.upcoming, upcomingBoxQuery, upcomingBoxSort, filterProgramsForBox]
+  );
+
+  const visibleRunningBoxItems = useMemo(
+    () => filterProgramsForBox(grouped.running, runningBoxQuery, runningBoxSort),
+    [grouped.running, runningBoxQuery, runningBoxSort, filterProgramsForBox]
+  );
+
+  const visibleClosedBoxItems = useMemo(
+    () => filterProgramsForBox(grouped.closed, closedBoxQuery, closedBoxSort),
+    [grouped.closed, closedBoxQuery, closedBoxSort, filterProgramsForBox]
+  );
 
   const summariesByProgramId = useMemo(() => {
     const map = new Map<string, ProgramFinancialSummary>();
@@ -904,12 +1166,15 @@ const Programs: React.FC = () => {
       const next = new URLSearchParams(prev);
       next.delete('section');
       next.delete('calendar');
+      next.delete('filter');
       if (tab === 'booking') {
         next.set('tab', 'booking');
+        next.delete('ym');
       } else if (tab === 'panchang') {
         next.set('tab', 'panchang');
       } else {
         next.delete('tab');
+        next.delete('ym');
       }
       return next;
     });
@@ -987,7 +1252,7 @@ const Programs: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="inline-flex flex-wrap rounded-lg border border-gold-light bg-white p-0.5" role="tablist" aria-label="कार्यक्रम, पंचांग दिनदर्शिका व पाठ बुकिंग विभाग">
+          <div className="inline-flex flex-wrap rounded-lg border border-gold-light bg-white p-0.5" role="tablist" aria-label="कार्यक्रम व पंचांग दिनदर्शिका विभाग">
             <button
               type="button"
               role="tab"
@@ -1011,18 +1276,6 @@ const Programs: React.FC = () => {
             >
               <Calendar className="h-3.5 w-3.5" />
               <span>पंचांग दिनदर्शिका</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'booking'}
-              onClick={() => switchToTab('booking')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
-                viewMode === 'booking' ? 'bg-maroon text-[#FFF9EC]' : 'text-maroon hover:bg-cream-deep'
-              }`}
-            >
-              <CalendarDays className="h-3.5 w-3.5" />
-              <span>पाठ बुकिंग</span>
             </button>
           </div>
 
@@ -1068,8 +1321,8 @@ const Programs: React.FC = () => {
 
       {viewMode === 'booking' ? (
       <div className="space-y-4">
-        {!searchParams.get('calendar') && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D8C39A] bg-[#FBF8F1] px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D8C39A] bg-[#FBF8F1] px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => switchToTab('list')}
@@ -1078,11 +1331,19 @@ const Programs: React.FC = () => {
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>कार्यक्रम यादीवर परत जा</span>
             </button>
-            <span className="text-xs font-medium text-[#6B4F39]">
-              कार्यक्रम व्यवस्थापन / पाठ बुकिंग
-            </span>
+            <button
+              type="button"
+              onClick={() => switchToTab('panchang')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#133C75]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#133C75] transition hover:bg-[#EEF4FC]"
+            >
+              <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>पंचांग दिनदर्शिका</span>
+            </button>
           </div>
-        )}
+          <span className="text-xs font-medium text-[#6B4F39]">
+            कार्यक्रम व्यवस्थापन / पाठ बुकिंग
+          </span>
+        </div>
         <PathBookingPanel canManage={isAdmin} />
       </div>
       ) : viewMode === 'panchang' ? (
@@ -1097,10 +1358,34 @@ const Programs: React.FC = () => {
             <span>कार्यक्रम यादीवर परत जा</span>
           </button>
           <span className="text-xs font-medium text-[#6B4F39]">
-            कार्यक्रम व्यवस्थापन / पंचांग दिनदर्शिका
+            पंचांग, कार्यक्रम व पाठ बुकिंग — एकच एकत्रित दिनदर्शिका
           </span>
         </div>
         <EventCalendar programs={programs} onSelectProgram={openDetailModal} />
+
+        {/* Path Booking bar moved below the single unified calendar with booking note */}
+        <section
+          id="calendar-path-booking-footer"
+          className="flex flex-col gap-3 rounded-xl border-2 border-[#D4A024]/80 bg-[#FFF8E6] px-4 py-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-5"
+        >
+          <div className="space-y-1">
+            <p className="text-xs font-bold text-[#6D1F1B] sm:text-sm">
+              टीप: पाठ बुकिंग करण्यासाठी वरच्या दिनदर्शिकेतील उपलब्ध तारखेवर किंवा आपल्याला हव्या असलेल्या तारखेवर क्लिक करा.
+            </p>
+            <p className="text-[11px] text-[#5E4431] sm:text-xs">
+              शनिवारसाठी मंदिर सुंदरकांड बुकिंग आणि इतर दिवसांसाठी घरी किंवा इतर ठिकाणचे पाठ बुकिंग थेट दिनदर्शिकेतून करता येईल.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => switchToTab('booking')}
+            className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-maroon px-4 py-2 text-xs font-semibold whitespace-nowrap text-[#FFF9EC] shadow-sm transition hover:bg-[#5c1618] sm:text-sm"
+          >
+            <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>पाठ बुकिंग</span>
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          </button>
+        </section>
       </div>
       ) : loading ? (
         <div className="rounded-xl border border-gold-light bg-white p-8 text-center text-sm text-stone-500">
@@ -1162,50 +1447,74 @@ const Programs: React.FC = () => {
           )}
         </SectionPageFrame>
       ) : (
-        <div className="space-y-3">
-          {/* All sections collapsed on overview; each opens its own dedicated URL-synced page view */}
-          <SectionOverviewCard
+        <div className="space-y-4">
+          {/* Uncollapsed Upcoming Programs notice-board box */}
+          <ProgramStatusNoticeBox
             id="programs-upcoming"
+            icon={CalendarDays}
             title={PROGRAM_STATUS_META.PLANNED.sectionTitle}
-            subtitle="येथे जोडलेले कार्यक्रम Dashboard, मुख्य मराठी पंचांग दिनदर्शिका व बुकिंग कॅलेंडरमध्ये आपोआप समक्रमित होतात."
             count={grouped.upcoming.length}
-            icon={<span className="h-3 w-3 rounded-full bg-amber-500" aria-hidden="true" />}
-            borderClassName="border-amber-200/90 hover:border-amber-400"
-            bgClassName="bg-[#FFFDF7] hover:bg-amber-50/40"
-            countClassName="text-amber-800"
-            iconBoxClassName="border-amber-200 bg-white"
-            onClick={() => openSectionPage('upcoming')}
+            countAriaLabel={`एकूण ${grouped.upcoming.length} आगामी कार्यक्रम`}
+            actionLabel={isAdmin ? 'व्यवस्थापित करा' : 'सर्व पहा'}
+            onAction={() => openSectionPage('upcoming')}
+            searchQuery={upcomingBoxQuery}
+            onSearchChange={setUpcomingBoxQuery}
+            sortOrder={upcomingBoxSort}
+            onSortChange={setUpcomingBoxSort}
+            sortOptions={[
+              { value: 'soonest', label: 'लवकरच येणारे' },
+              { value: 'newest', label: 'नवीन आधी' },
+            ]}
+            programs={visibleUpcomingBoxItems}
+            emptyText={PROGRAM_STATUS_META.PLANNED.emptyText}
+            statusBadgeLabel="आगामी"
+            statusBadgeClass="border-amber-300 bg-amber-50 text-amber-900"
+            onOpenDetail={openDetailModal}
+            onShare={(p) => void handleShareProgram(p)}
           />
 
-          <SectionOverviewCard
-            id="programs-running"
-            title={PROGRAM_STATUS_META.ONGOING.sectionTitle}
-            subtitle={PROGRAM_STATUS_META.ONGOING.subtitle}
-            count={grouped.running.length}
-            icon={<span className="h-3 w-3 rounded-full bg-emerald-600" aria-hidden="true" />}
-            borderClassName="border-emerald-200/90 hover:border-emerald-400"
-            bgClassName="bg-[#F8FCF9] hover:bg-emerald-50/40"
-            countClassName="text-emerald-800"
-            iconBoxClassName="border-emerald-200 bg-white"
-            onClick={() => openSectionPage('running')}
-          />
+          {/* Two side-by-side notice-board boxes: सुरू असलेले कार्यक्रम | बंद झालेले कार्यक्रम */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-stretch">
+            <ProgramStatusNoticeBox
+              id="programs-running"
+              icon={PlayCircle}
+              title={PROGRAM_STATUS_META.ONGOING.sectionTitle}
+              count={grouped.running.length}
+              countAriaLabel={`एकूण ${grouped.running.length} सुरू असलेले कार्यक्रम`}
+              actionLabel={isAdmin ? 'व्यवस्थापित करा' : 'सर्व पहा'}
+              onAction={() => openSectionPage('running')}
+              searchQuery={runningBoxQuery}
+              onSearchChange={setRunningBoxQuery}
+              sortOrder={runningBoxSort}
+              onSortChange={setRunningBoxSort}
+              programs={visibleRunningBoxItems}
+              emptyText={PROGRAM_STATUS_META.ONGOING.emptyText}
+              statusBadgeLabel="सध्या सुरू"
+              statusBadgeClass="border-emerald-300 bg-emerald-50 text-emerald-900"
+              onOpenDetail={openDetailModal}
+              onShare={(p) => void handleShareProgram(p)}
+            />
 
-          <SectionOverviewCard
-            id="programs-closed-folder"
-            title={PROGRAM_STATUS_META.COMPLETED.sectionTitle}
-            subtitle={
-              isAdmin
-                ? PROGRAM_STATUS_META.COMPLETED.subtitle
-                : 'पूर्ण झालेले किंवा बंद केलेले कार्यक्रम.'
-            }
-            count={grouped.closed.length}
-            icon={<FolderClosed className="h-5 w-5 text-stone-700" aria-hidden="true" />}
-            borderClassName="border-stone-300 hover:border-stone-500"
-            bgClassName="bg-stone-50 hover:bg-stone-100"
-            countClassName="text-stone-600"
-            iconBoxClassName="border-stone-300 bg-white"
-            onClick={() => openSectionPage('closed')}
-          />
+            <ProgramStatusNoticeBox
+              id="programs-closed-folder"
+              icon={FolderClosed}
+              title={PROGRAM_STATUS_META.COMPLETED.sectionTitle}
+              count={grouped.closed.length}
+              countAriaLabel={`एकूण ${grouped.closed.length} बंद झालेले कार्यक्रम`}
+              actionLabel={isAdmin ? 'व्यवस्थापित करा' : 'सर्व पहा'}
+              onAction={() => openSectionPage('closed')}
+              searchQuery={closedBoxQuery}
+              onSearchChange={setClosedBoxQuery}
+              sortOrder={closedBoxSort}
+              onSortChange={setClosedBoxSort}
+              programs={visibleClosedBoxItems}
+              emptyText={PROGRAM_STATUS_META.COMPLETED.emptyText}
+              statusBadgeLabel="बंद झालेला"
+              statusBadgeClass="border-stone-300 bg-stone-100 text-stone-800"
+              onOpenDetail={openDetailModal}
+              onShare={(p) => void handleShareProgram(p)}
+            />
+          </div>
         </div>
       )}
 

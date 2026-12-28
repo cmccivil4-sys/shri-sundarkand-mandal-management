@@ -8,7 +8,15 @@ import {
   UserAccountRole,
 } from '../services/cloudUserAccountService';
 
-export const RegistrationApprovalPanel: React.FC = () => {
+interface RegistrationApprovalPanelProps {
+  actorRole?: UserAccountRole;
+  onDecisionComplete?: () => void | Promise<void>;
+}
+
+export const RegistrationApprovalPanel: React.FC<RegistrationApprovalPanelProps> = ({
+  actorRole,
+  onDecisionComplete,
+}) => {
   const [requests, setRequests] = useState<RegistrationApprovalRequest[]>([]);
   const [roles, setRoles] = useState<Record<string, Exclude<UserAccountRole, 'user'>>>({});
   const [loading, setLoading] = useState(true);
@@ -16,6 +24,7 @@ export const RegistrationApprovalPanel: React.FC = () => {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const { requirePin } = usePinVerification();
+  const isSubAdminActor = actorRole === 'sub_admin';
 
   const refresh = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
@@ -37,7 +46,10 @@ export const RegistrationApprovalPanel: React.FC = () => {
   }, [refresh]);
 
   const decide = async (request: RegistrationApprovalRequest, decision: 'approve' | 'reject') => {
-    const role = roles[request.user_id] ?? 'member';
+    if (busyId) return;
+    const role: Exclude<UserAccountRole, 'user'> = isSubAdminActor
+      ? 'member'
+      : roles[request.user_id] ?? 'member';
     const pinOk = await requirePin({
       actionLabel: decision === 'approve'
         ? `नवीन User मंजूर करा: ${request.full_name || request.email}`
@@ -51,6 +63,7 @@ export const RegistrationApprovalPanel: React.FC = () => {
       await decideRegistrationApproval(request.user_id, decision, decision === 'approve' ? role : undefined);
       setNotice(decision === 'approve' ? 'नोंदणी मंजूर झाली आणि निवडलेले पदनाम सक्रिय झाले.' : 'नोंदणी विनंती नाकारली.');
       await refresh(true);
+      await onDecisionComplete?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'मंजुरी प्रक्रिया अयशस्वी झाली.');
     } finally {
@@ -64,8 +77,14 @@ export const RegistrationApprovalPanel: React.FC = () => {
         <div className="flex items-center gap-2">
           <BellRing className="h-5 w-5 text-amber-800" />
           <div>
-            <h3 className="font-semibold text-gray-900">नवीन नोंदणी — Admin मंजुरी</h3>
-            <p className="text-xs text-gray-600">Email OTP पडताळणी झालेल्या नवीन खात्यांच्या मंजुरी विनंत्या</p>
+            <h3 className="font-semibold text-gray-900">
+              {isSubAdminActor ? 'नवीन नोंदणी मंजुरी' : 'नवीन नोंदणी — Admin मंजुरी'}
+            </h3>
+            <p className="text-xs text-gray-600">
+              {isSubAdminActor
+                ? 'Email OTP पडताळणी झालेल्या नवीन खात्यांना सभासद / Member म्हणून मंजूर किंवा नामंजूर करा.'
+                : 'Email OTP पडताळणी झालेल्या नवीन खात्यांच्या मंजुरी विनंत्या'}
+            </p>
           </div>
           {requests.length > 0 && (
             <span className="rounded-full bg-amber-700 px-2.5 py-0.5 text-xs font-bold text-white">{requests.length}</span>
@@ -94,19 +113,20 @@ export const RegistrationApprovalPanel: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <label className="sr-only" htmlFor={`approval-role-${request.user_id}`}>मंजूर पदनाम</label>
                 <select id={`approval-role-${request.user_id}`}
-                  value={roles[request.user_id] ?? 'member'}
+                  value={isSubAdminActor ? 'member' : roles[request.user_id] ?? 'member'}
+                  disabled={isSubAdminActor || Boolean(busyId)}
                   onChange={(event) => setRoles((current) => ({ ...current, [request.user_id]: event.target.value as Exclude<UserAccountRole, 'user'> }))}
-                  className="min-w-36 rounded-lg border px-3 py-2 text-sm">
+                  className="min-w-36 rounded-lg border px-3 py-2 text-sm disabled:bg-gray-50">
                   <option value="member">सभासद / Member</option>
-                  <option value="sub_admin">Co-Admin / Sub-Admin</option>
-                  <option value="admin">Admin</option>
+                  {!isSubAdminActor && <option value="sub_admin">Co-Admin / Sub-Admin</option>}
+                  {!isSubAdminActor && <option value="admin">Admin</option>}
                 </select>
-                <button type="button" disabled={busyId === request.user_id}
+                <button type="button" disabled={Boolean(busyId)}
                   onClick={() => void decide(request, 'approve')}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-green-700 px-3 py-2 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-50">
                   <CheckCircle2 className="h-4 w-4" /> {busyId === request.user_id ? 'प्रक्रिया…' : 'मंजूर करा'}
                 </button>
-                <button type="button" disabled={busyId === request.user_id}
+                <button type="button" disabled={Boolean(busyId)}
                   onClick={() => void decide(request, 'reject')}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
                   <XCircle className="h-4 w-4" /> नाकारा

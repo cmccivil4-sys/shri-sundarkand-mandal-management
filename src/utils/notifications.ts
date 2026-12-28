@@ -72,20 +72,28 @@ export function validateNotificationInput(input: NotificationInput): {
   return { valid: errors.length === 0, errors };
 }
 
-export function sortNotifications(items: ReadonlyArray<MandalNotification>): MandalNotification[] {
+export type NotificationSortOrder = 'newest' | 'oldest';
+
+export function sortNotifications(
+  items: ReadonlyArray<MandalNotification>,
+  sortOrder: NotificationSortOrder = 'newest'
+): MandalNotification[] {
   return [...items].sort((a, b) => {
     if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-    return b.createdAt.localeCompare(a.createdAt);
+    return sortOrder === 'oldest'
+      ? a.createdAt.localeCompare(b.createdAt)
+      : b.createdAt.localeCompare(a.createdAt);
   });
 }
 
 export function filterNotificationsByCategory(
   items: ReadonlyArray<MandalNotification>,
   category: NotificationCategory | 'ALL',
-  query = ''
+  query = '',
+  sortOrder: NotificationSortOrder = 'newest'
 ): MandalNotification[] {
   const normQuery = query.trim().toLocaleLowerCase();
-  return sortNotifications(items).filter((item) => {
+  return sortNotifications(items, sortOrder).filter((item) => {
     if (category !== 'ALL' && item.category !== category) return false;
     if (!normQuery) return true;
     return (
@@ -139,6 +147,20 @@ export function formatNotificationDate(iso: string, lang: AppLanguage = 'mr'): s
   } catch {
     return d.toISOString().slice(0, 16).replace('T', ' ');
   }
+}
+
+/** Formats an ISO date or YYYY-MM-DD key strictly as DD/MM/YYYY for compact notice-board rows. */
+export function formatShortNoticeDate(iso: string): string {
+  const dateOnly = iso.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dateOnly) {
+    return `${dateOnly[3]}/${dateOnly[2]}/${dateOnly[1]}`;
+  }
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}/${mm}/${yyyy}`;
 }
 
 export function getSeenNotificationIds(): string[] {

@@ -44,6 +44,8 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
   const [busy, setBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [modalError, setModalError] = useState('');
+  const [deleteError, setDeleteError] = useState('');
   const [pendingDelete, setPendingDelete] = useState<Member | null>(null);
   const { requirePin } = usePinVerification();
 
@@ -59,6 +61,7 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
   const openAdd = () => {
     setEditing(null);
     setForm(EMPTY_FORM);
+    setModalError('');
     setNotice(null);
     setModalOpen(true);
   };
@@ -75,40 +78,56 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
       active: member.active,
       notes: member.notes ?? '',
     });
+    setModalError('');
     setNotice(null);
     setModalOpen(true);
   };
 
+  const openDelete = (member: Member) => {
+    setDeleteError('');
+    setNotice(null);
+    setPendingDelete(member);
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canManage || !form.name.trim()) return;
+    if (!canManage || busy) return;
+    const trimmedName = form.name.trim();
+    if (!trimmedName) {
+      setModalError('कृपया सभासदाचे पूर्ण नाव प्रविष्ट करा.');
+      return;
+    }
+    const trimmedEmail = form.email.trim();
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setModalError('कृपया वैध ईमेल पत्ता प्रविष्ट करा किंवा हे फील्ड रिकामे ठेवा.');
+      return;
+    }
     setBusy(true);
+    setModalError('');
     setNotice(null);
     try {
       if (editing) {
-        await updateCloudMember(editing.id, form);
-        setNotice({ type: 'ok', text: `"${form.name.trim()}" यांची माहिती अद्यतनित झाली.` });
+        await updateCloudMember(editing.id, { ...form, name: trimmedName, email: trimmedEmail });
+        setNotice({ type: 'ok', text: `"${trimmedName}" यांची माहिती अद्यतनित झाली.` });
       } else {
-        await createCloudMember(form);
-        setNotice({ type: 'ok', text: `"${form.name.trim()}" यांचा निर्देशिकेत समावेश झाला.` });
+        await createCloudMember({ ...form, name: trimmedName, email: trimmedEmail });
+        setNotice({ type: 'ok', text: `"${trimmedName}" यांचा निर्देशिकेत समावेश झाला.` });
       }
       setModalOpen(false);
       await onRefresh();
     } catch (err) {
-      setNotice({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'सभासद माहिती जतन करता आली नाही.',
-      });
+      setModalError(err instanceof Error ? err.message : 'सभासद माहिती जतन करता आली नाही.');
     } finally {
       setBusy(false);
     }
   };
 
   const handleConfirmDelete = async () => {
-    if (!pendingDelete || !canDelete) return;
+    if (!pendingDelete || !canDelete || busy) return;
     const pinOk = await requirePin({ actionLabel: 'सभासद निर्देशिकेतून हटवा' });
     if (!pinOk) return;
     setBusy(true);
+    setDeleteError('');
     setNotice(null);
     try {
       await deleteCloudMember(pendingDelete.id, 'Removed from Member Directory');
@@ -116,10 +135,7 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
       setPendingDelete(null);
       await onRefresh();
     } catch (err) {
-      setNotice({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'सभासद हटवता आला नाही.',
-      });
+      setDeleteError(err instanceof Error ? err.message : 'सभासद हटवता आला नाही.');
     } finally {
       setBusy(false);
     }
@@ -276,7 +292,7 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
                     {canDelete && (
                       <button
                         type="button"
-                        onClick={() => setPendingDelete(m)}
+                        onClick={() => openDelete(m)}
                         className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700"
                       >
                         <Trash2 className="h-3 w-3" /> हटवा
@@ -334,7 +350,7 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
                           {canDelete && (
                             <button
                               type="button"
-                              onClick={() => setPendingDelete(m)}
+                              onClick={() => openDelete(m)}
                               className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
                             >
                               <Trash2 className="h-3.5 w-3.5" /> हटवा
@@ -354,13 +370,24 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
       {/* Add / Edit Modal */}
       <Modal
         isOpen={modalOpen}
-        onClose={() => !busy && setModalOpen(false)}
+        onClose={() => {
+          if (!busy) {
+            setModalOpen(false);
+            setModalError('');
+          }
+        }}
         title={editing ? 'सभासद माहिती संपादित करा' : 'नवीन सभासद जोडा'}
       >
-        <form onSubmit={(e) => void handleSave(e)} className="space-y-3.5">
+        <form noValidate onSubmit={(e) => void handleSave(e)} className="space-y-3.5">
+          {modalError && (
+            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+              {modalError}
+            </div>
+          )}
           <div>
-            <label className="mb-1 block text-xs sm:text-sm font-medium text-gray-700">पूर्ण नाव *</label>
+            <label htmlFor="member-dir-name" className="mb-1 block text-xs sm:text-sm font-medium text-gray-700">पूर्ण नाव *</label>
             <input
+              id="member-dir-name"
               type="text"
               required
               value={form.name}
@@ -370,8 +397,9 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs sm:text-sm font-medium text-gray-700">पद / जबाबदारी</label>
+              <label htmlFor="member-dir-role" className="mb-1 block text-xs sm:text-sm font-medium text-gray-700">पद / जबाबदारी</label>
               <input
+                id="member-dir-role"
                 type="text"
                 value={form.role}
                 onChange={(e) => setForm({ ...form, role: e.target.value })}
@@ -379,8 +407,9 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs sm:text-sm font-medium text-gray-700">मोबाईल क्रमांक</label>
+              <label htmlFor="member-dir-phone" className="mb-1 block text-xs sm:text-sm font-medium text-gray-700">मोबाईल क्रमांक</label>
               <input
+                id="member-dir-phone"
                 type="tel"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
@@ -388,8 +417,9 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs sm:text-sm font-medium text-gray-700">ईमेल</label>
+              <label htmlFor="member-dir-email" className="mb-1 block text-xs sm:text-sm font-medium text-gray-700">ईमेल</label>
               <input
+                id="member-dir-email"
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -397,8 +427,9 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs sm:text-sm font-medium text-gray-700">सदस्यता दिनांक</label>
+              <label htmlFor="member-dir-joined" className="mb-1 block text-xs sm:text-sm font-medium text-gray-700">सदस्यता दिनांक</label>
               <input
+                id="member-dir-joined"
                 type="date"
                 value={form.joinedDate}
                 onChange={(e) => setForm({ ...form, joinedDate: e.target.value })}
@@ -407,8 +438,9 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs sm:text-sm font-medium text-gray-700">पत्ता</label>
+            <label htmlFor="member-dir-address" className="mb-1 block text-xs sm:text-sm font-medium text-gray-700">पत्ता</label>
             <input
+              id="member-dir-address"
               type="text"
               value={form.address}
               onChange={(e) => setForm({ ...form, address: e.target.value })}
@@ -416,8 +448,9 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs sm:text-sm font-medium text-gray-700">नोंद (ऐच्छिक)</label>
+            <label htmlFor="member-dir-notes" className="mb-1 block text-xs sm:text-sm font-medium text-gray-700">नोंद (ऐच्छिक)</label>
             <textarea
+              id="member-dir-notes"
               rows={2}
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -436,7 +469,10 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
             <button
               type="button"
               disabled={busy}
-              onClick={() => setModalOpen(false)}
+              onClick={() => {
+                setModalOpen(false);
+                setModalError('');
+              }}
               className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700"
             >
               रद्द करा
@@ -455,7 +491,12 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
       {/* Admin-only Delete Confirmation */}
       <Modal
         isOpen={Boolean(pendingDelete)}
-        onClose={() => !busy && setPendingDelete(null)}
+        onClose={() => {
+          if (!busy) {
+            setPendingDelete(null);
+            setDeleteError('');
+          }
+        }}
         title="सभासद निर्देशिकेतून हटवा"
       >
         {pendingDelete && (
@@ -463,11 +504,19 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
             <p className="text-sm text-gray-800">
               &ldquo;<strong>{pendingDelete.name}</strong>&rdquo; यांना सभासद निर्देशिकेतून कायमचे हटवायचे आहे का?
             </p>
+            {deleteError && (
+              <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                {deleteError}
+              </div>
+            )}
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => setPendingDelete(null)}
+                onClick={() => {
+                  setPendingDelete(null);
+                  setDeleteError('');
+                }}
                 className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700"
               >
                 रद्द करा

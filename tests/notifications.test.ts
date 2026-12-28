@@ -7,6 +7,7 @@ import {
   countUnreadNotifications,
   filterNotificationsByCategory,
   formatNotificationDate,
+  formatShortNoticeDate,
   getNotificationCategoryMeta,
   getSeenNotificationIds,
   isNotificationCategory,
@@ -155,12 +156,17 @@ test('validateNotificationInput checks title, message, and category bounds', () 
   assert.equal(badCategory.valid, false);
 });
 
-test('sortNotifications puts pinned first and newest createdAt first without mutating input', () => {
+test('sortNotifications puts pinned first and supports newest and oldest ordering without mutating input', () => {
   const snapshotIds = SAMPLE_ITEMS.map((i) => i.id);
   const sorted = sortNotifications(SAMPLE_ITEMS);
   assert.deepEqual(
     sorted.map((i) => i.id),
     ['n2', 'n3', 'n1']
+  );
+  const sortedOldest = sortNotifications(SAMPLE_ITEMS, 'oldest');
+  assert.deepEqual(
+    sortedOldest.map((i) => i.id),
+    ['n2', 'n1', 'n3']
   );
   assert.deepEqual(
     SAMPLE_ITEMS.map((i) => i.id),
@@ -194,6 +200,9 @@ test('getNotificationCategoryMeta and formatNotificationDate localize labels cle
   assert.equal(formatNotificationDate('not-a-date', 'en'), 'not-a-date');
   const formatted = formatNotificationDate('2026-12-25T12:00:00.000Z', 'en');
   assert.ok(formatted.includes('2026'));
+  assert.equal(formatShortNoticeDate('2026-08-20'), '20/08/2026');
+  assert.match(formatShortNoticeDate('2026-08-20T05:30:00.000Z'), /^\d{2}\/08\/2026$/);
+  assert.equal(formatShortNoticeDate('invalid'), 'invalid');
 });
 
 test('seen notification tracking and unread counter work via localStorage', () => {
@@ -236,13 +245,26 @@ test('draft mandal_notifications SQL migration is transactional, non-destructive
   assert.match(testMigrationsScript, /20261228020000_mandal_notifications_draft\.sql/);
 });
 
-test('Dashboard, App, i18n, and offline sync wire Notifications without adding a 9th sidebar tab', () => {
+test('Dashboard renders Upcoming Events and Recent Notices as two separate boxes and wires Notifications cleanly', () => {
   const dashboardSrc = fs.readFileSync(path.resolve('src/pages/Dashboard.tsx'), 'utf8');
-  assert.match(dashboardSrc, /role="tablist"/);
-  assert.match(dashboardSrc, /id="dashboard-tab-events"/);
-  assert.match(dashboardSrc, /id="dashboard-tab-notifications"/);
+  assert.match(dashboardSrc, /lg:grid-cols-2/);
+  assert.match(dashboardSrc, /id="dashboard-box-events"/);
+  assert.match(dashboardSrc, /id="dashboard-box-notifications"/);
+  assert.doesNotMatch(dashboardSrc, /id="dashboard-box-running-programs"/);
+  assert.doesNotMatch(dashboardSrc, /id="dashboard-box-closed-programs"/);
   assert.match(dashboardSrc, /<NotificationsPanel/);
-  assert.match(dashboardSrc, /to="\/notifications"/);
+  assert.match(dashboardSrc, /<UpcomingEventsWidget/);
+  const upcomingWidgetSrc = fs.readFileSync(
+    path.resolve('src/components/dashboard/UpcomingEventsWidget.tsx'),
+    'utf8'
+  );
+  assert.match(upcomingWidgetSrc, /formatShortNoticeDate/);
+
+  const programsSrc = fs.readFileSync(path.resolve('src/pages/Programs.tsx'), 'utf8');
+  assert.match(programsSrc, /id="programs-running"/);
+  assert.match(programsSrc, /id="programs-closed-folder"/);
+  assert.match(programsSrc, /<ProgramStatusNoticeBox/);
+  assert.match(programsSrc, /lg:grid-cols-2 lg:items-stretch/);
 
   const appSrc = fs.readFileSync(path.resolve('src/App.tsx'), 'utf8');
   assert.match(appSrc, /import\('\.\/pages\/Notifications'\)/);
@@ -254,6 +276,9 @@ test('Dashboard, App, i18n, and offline sync wire Notifications without adding a
   );
   assert.match(panelSrc, /canManageNotifications\(role\)/);
   assert.match(panelSrc, /\{canManage &&/);
+  assert.match(panelSrc, /to="\/notifications"/);
+  assert.match(panelSrc, /formatShortNoticeDate/);
+  assert.match(panelSrc, /setSortOrder/);
 
   const i18nSrc = fs.readFileSync(path.resolve('src/utils/i18n.ts'), 'utf8');
   assert.match(i18nSrc, /\/notifications/);

@@ -184,6 +184,25 @@
   .mandal-spinner {
     box-shadow: 0 0 0 4px rgba(212, 175, 55, 0.1), 0 0 18px rgba(192, 132, 32, 0.14);
   }
+
+  /* Sliding page-turn calendar transitions */
+  .mandal-cal-page-next {
+    animation: mandal-cal-slide-next 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+  }
+
+  .mandal-cal-page-prev {
+    animation: mandal-cal-slide-prev 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+  }
+
+  .mandal-cal-title-next {
+    animation: mandal-cal-title-slide-next 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .mandal-cal-title-prev {
+    animation: mandal-cal-title-slide-prev 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
 }
 
 @keyframes mandal-card-enter {
@@ -194,6 +213,54 @@
 @keyframes mandal-loading-breathe {
   0%, 100% { opacity: 0.62; }
   50% { opacity: 1; }
+}
+
+@keyframes mandal-cal-slide-next {
+  from {
+    opacity: 0.15;
+    transform: translate3d(26%, 0, 0) scale(0.985);
+    box-shadow: -12px 0 28px -12px rgba(19, 60, 117, 0.25);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    box-shadow: 0 0 0 rgba(19, 60, 117, 0);
+  }
+}
+
+@keyframes mandal-cal-slide-prev {
+  from {
+    opacity: 0.15;
+    transform: translate3d(-26%, 0, 0) scale(0.985);
+    box-shadow: 12px 0 28px -12px rgba(19, 60, 117, 0.25);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    box-shadow: 0 0 0 rgba(19, 60, 117, 0);
+  }
+}
+
+@keyframes mandal-cal-title-slide-next {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes mandal-cal-title-slide-prev {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 /* Touch screens do not have hover; keep the press response obvious on Android/iOS. */
@@ -210,7 +277,11 @@
   .mandal-motion-card:active,
   .mandal-enter,
   .mandal-loading-pulse,
-  .mandal-spinner {
+  .mandal-spinner,
+  .mandal-cal-page-next,
+  .mandal-cal-page-prev,
+  .mandal-cal-title-next,
+  .mandal-cal-title-prev {
     animation: none !important;
     transition: none !important;
     transform: none !important;

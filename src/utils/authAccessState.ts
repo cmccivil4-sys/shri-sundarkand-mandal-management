@@ -37,3 +37,44 @@ export function resolveSignupApprovalNotice(status?: string | null): string {
   }
   return 'ईमेल पडताळणी यशस्वी. Admin कडे मंजुरीची विनंती पाठवली आहे. मंजुरी मिळाल्यानंतर कृपया Sign in करा.';
 }
+
+export const USER_DESIGNATION_WITHDRAWN_REASON = 'Account designation changed to user';
+
+export function isApprovedDashboardUserStatus(
+  status: AccessStatusResponse | null | undefined
+): status is AccessStatusResponse & { mandalId: string } {
+  return Boolean(
+    status &&
+      status.isActive === true &&
+      typeof status.mandalId === 'string' &&
+      status.mandalId.trim().length > 0
+  );
+}
+
+export function resolveMandalContextFromAccessStatus(
+  status: AccessStatusResponse | null | undefined
+): { mandalId: string; role: 'user' | 'member' | 'sub_admin' | 'admin' } | null {
+  if (!isApprovedDashboardUserStatus(status)) {
+    return null;
+  }
+  const role =
+    status.role === 'admin' ||
+    status.role === 'sub_admin' ||
+    status.role === 'member' ||
+    status.role === 'user'
+      ? status.role
+      : 'user';
+  return { mandalId: status.mandalId.trim(), role };
+}
+
+export function isApprovedUserApprovalRow(
+  row: { status?: string | null; rejection_reason?: string | null } | null | undefined
+): boolean {
+  if (!row) return false;
+  if (row.status === 'APPROVED') return true;
+  return (
+    row.status === 'WITHDRAWN' &&
+    row.rejection_reason === USER_DESIGNATION_WITHDRAWN_REASON
+  );
+}
+

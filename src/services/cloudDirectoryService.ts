@@ -18,14 +18,58 @@ const mapMember = (r: DirectoryRow): Member => ({
   joinedDate:r.joined_date ?? undefined, active:r.active, notes:r.notes ?? undefined,
   createdAt:r.created_at, updatedAt:r.updated_at
 });
+function formatDirectoryError(error: unknown, fallback: string): Error {
+  if (error instanceof Error) return error;
+  const raw =
+    error && typeof error === 'object' && 'message' in error && typeof (error as { message?: unknown }).message === 'string'
+      ? (error as { message: string }).message.trim()
+      : '';
+  const code =
+    error && typeof error === 'object' && 'code' in error && typeof (error as { code?: unknown }).code === 'string'
+      ? (error as { code: string }).code
+      : '';
+  const lower = raw.toLowerCase();
+
+  if (isLikelyNetworkError(error)) {
+    return new Error('सर्व्हरशी संपर्क होऊ शकला नाही. कृपया इंटरनेट कनेक्शन तपासून पुन्हा प्रयत्न करा.');
+  }
+  if (code === '42501' || lower.includes('row-level security') || lower.includes('access denied')) {
+    return new Error('या कृतीसाठी आवश्यक अधिकार नाहीत.');
+  }
+  if (code === 'PGRST116') {
+    return new Error('संबंधित सभासद किंवा मंडळ सदस्यत्व सापडले नाही.');
+  }
+  if (lower.includes('pin verification') || lower.includes('recent_user_pin') || lower.includes('fresh pin')) {
+    return new Error('ही कृती पूर्ण करण्यासाठी ताजी ६ अंकी PIN पडताळणी आवश्यक आहे.');
+  }
+  if (lower.includes('only the main administrator')) {
+    return new Error('फक्त मुख्य प्रशासक (Main Admin) सभासद कायमचे हटवू शकतात.');
+  }
+  if (lower.includes('directory member not found')) {
+    return new Error('हा सभासद निर्देशिकेत आढळला नाही. कृपया यादी रीफ्रेश करा.');
+  }
+  if (lower.includes('authentication required') || lower.includes('jwt expired') || lower.includes('please sign in')) {
+    return new Error('तुमचे लॉगिन सत्र संपले आहे. कृपया पुन्हा साइन इन करा.');
+  }
+  if (lower.includes('invalid input syntax') && lower.includes('date')) {
+    return new Error('कृपया वैध सदस्यता दिनांक निवडा.');
+  }
+  if (code === '23505' || lower.includes('duplicate key')) {
+    return new Error('हा सभासद किंवा संपर्क आधीपासूनच निर्देशिकेत नोंदलेला आहे.');
+  }
+  return new Error(raw || fallback);
+}
+
 async function context() {
-  if (!supabase) throw new Error('Supabase configuration is missing.');
+  if (!supabase) throw new Error('Supabase कॉन्फिगर केलेले नाही.');
   const {data:u,error:ue}=await supabase.auth.getUser();
-  if(ue || !u.user) throw new Error('Please sign in.');
+  if(ue || !u.user) throw new Error('कृपया पुन्हा साइन इन करा.');
   const {data:m,error:me}=await supabase.from('mandal_members').select('mandal_id')
-    .eq('user_id',u.user.id).eq('is_active',true).single();
-  if(me) throw me;
-  return {db:supabase,userId:u.user.id,mandalId:m.mandal_id};
+    .eq('user_id',u.user.id).eq('is_active',true).limit(2);
+  if(me) throw formatDirectoryError(me, 'मंडळ सदस्यत्व पडताळता आले नाही.');
+  if(!m || m.length === 0) throw new Error('या खात्यासाठी सक्रिय मंडळ सदस्यत्व आढळले नाही.');
+  if(m.length > 1) throw new Error('एकापेक्षा जास्त सक्रिय मंडळ सदस्यत्वे आढळली. कृपया मुख्य प्रशासकाशी संपर्क साधा.');
+  return {db:supabase,userId:u.user.id,mandalId:m[0].mandal_id};
 }
 export async function listCloudMembers():Promise<Member[]> {
   let mandalId: string | undefined;
@@ -54,23 +98,29 @@ export async function listCloudMembers():Promise<Member[]> {
       const cached = readOfflineCache<Member[]>('members', targetMandalId ? { mandalId: targetMandalId } : undefined);
       if (cached) return cached.data;
     }
-    throw err;
+    throw formatDirectoryError(err, 'सभासद निर्देशिका लोड करता आली नाही.');
   }
 }
 export async function createCloudMember(input:Omit<Member,'id'|'createdAt'|'updatedAt'>):Promise<Member> {
+  const trimmedName = input.name.trim();
+  if (!trimmedName) throw new Error('कृपया सभासदाचे पूर्ण नाव प्रविष्ट करा.');
   const {db,userId,mandalId}=await context();
   const {data,error}=await db.from('mandal_directory_members').insert({
-    mandal_id:mandalId,name:input.name.trim(),designation:input.role?.trim()||'सदस्य',
+    mandal_id:mandalId,name:trimmedName,designation:input.role?.trim()||'सदस्य',
     phone:input.phone?.trim()||null,email:input.email?.trim()||null,address:input.address?.trim()||null,
     joined_date:input.joinedDate||null,active:input.active,notes:input.notes?.trim()||null,created_by:userId
   }).select('*').single();
-  if(error) throw error;
+  if(error) throw formatDirectoryError(error, 'सभासद नोंद जतन करता आली नाही.');
   return mapMember(data as DirectoryRow);
 }
 export async function updateCloudMember(id:string,updates:Partial<Member>):Promise<Member> {
-  const {db,userId}=await context();
+  const {db,userId,mandalId}=await context();
   const patch:Record<string,unknown>={updated_by:userId};
-  if(updates.name!==undefined) patch.name=updates.name.trim();
+  if(updates.name!==undefined) {
+    const trimmedName = updates.name.trim();
+    if (!trimmedName) throw new Error('कृपया सभासदाचे पूर्ण नाव प्रविष्ट करा.');
+    patch.name=trimmedName;
+  }
   if(updates.role!==undefined) patch.designation=updates.role.trim()||'सदस्य';
   if(updates.phone!==undefined) patch.phone=updates.phone.trim()||null;
   if(updates.email!==undefined) patch.email=updates.email.trim()||null;
@@ -78,8 +128,14 @@ export async function updateCloudMember(id:string,updates:Partial<Member>):Promi
   if(updates.joinedDate!==undefined) patch.joined_date=updates.joinedDate||null;
   if(updates.active!==undefined) patch.active=updates.active;
   if(updates.notes!==undefined) patch.notes=updates.notes.trim()||null;
-  const {data,error}=await db.from('mandal_directory_members').update(patch).eq('id',id).select('*').single();
-  if(error) throw error;
+  const {data,error}=await db
+    .from('mandal_directory_members')
+    .update(patch)
+    .eq('id',id)
+    .eq('mandal_id',mandalId)
+    .select('*')
+    .single();
+  if(error) throw formatDirectoryError(error, 'सभासद माहिती अद्यतनित करता आली नाही.');
   return mapMember(data as DirectoryRow);
 }
 
@@ -106,6 +162,6 @@ export async function deleteCloudMember(id: string, reason?: string): Promise<vo
     }
     return;
   }
-  throw error;
+  throw formatDirectoryError(error, 'सभासद हटवता आला नाही.');
 }
 

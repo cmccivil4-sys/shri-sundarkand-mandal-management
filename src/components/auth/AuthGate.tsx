@@ -26,6 +26,7 @@ import {
   writeOfflineCache,
   type CachedMandalContext,
 } from '../../utils/offlineCache';
+import { clearInMemoryMandalContextCache } from '../../services/supabaseLedgerService';
 import {
   AlertCircle,
   ArrowRight,
@@ -236,11 +237,25 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       if (!statusError && statusData) {
         setMandalInitialized(Boolean(statusData.hasMandal));
         if (statusData.isActive && statusData.mandalId) {
+          const resolvedRole =
+            statusData.role === 'admin' ||
+            statusData.role === 'sub_admin' ||
+            statusData.role === 'member' ||
+            statusData.role === 'user'
+              ? statusData.role
+              : 'user';
+          writeOfflineCache<CachedMandalContext>(
+            'mandal_context',
+            { mandalId: statusData.mandalId, role: resolvedRole, userId },
+            { userId, mandalId: statusData.mandalId }
+          );
           setMembership({
             mandal_id: statusData.mandalId,
-            role: statusData.role,
+            role: resolvedRole,
             is_active: true,
           });
+        } else {
+          clearOfflineCache();
         }
       } else {
         setMandalInitialized(null);
@@ -292,7 +307,10 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       }
       setSession(nextSession);
       if (!nextSession || event === 'SIGNED_OUT') {
-        if (event === 'SIGNED_OUT') clearOfflineCache();
+        if (event === 'SIGNED_OUT') {
+          clearOfflineCache();
+          clearInMemoryMandalContextCache();
+        }
         clearRecoveryState();
         setMembership(null);
         setMandalInitialized(null);
@@ -560,6 +578,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         if (error) throw error;
       }
       clearOfflineCache();
+      clearInMemoryMandalContextCache();
       clearRecoveryState();
       setSession(null);
       setMembership(null);

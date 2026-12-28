@@ -113,3 +113,69 @@ test('Panchang Darshika highlights booked paths and programs in red boxes and re
   const emitCalls = bookingServiceSrc.match(/emitMandalEventsChanged\(\);/g) ?? [];
   assert.ok(emitCalls.length >= 4, `Expected >=4 emitMandalEventsChanged() calls, got ${emitCalls.length}`);
 });
+
+test('TraditionalPanchangCalendar animates month changes like sliding pages with touch swipe and reduced-motion support', () => {
+  const calendarSrc = fs.readFileSync(
+    path.resolve('src/components/programs/TraditionalPanchangCalendar.tsx'),
+    'utf8'
+  );
+  assert.match(calendarSrc, /mandal-cal-page-next/);
+  assert.match(calendarSrc, /mandal-cal-page-prev/);
+  assert.match(calendarSrc, /mandal-cal-title-next/);
+  assert.match(calendarSrc, /mandal-cal-title-prev/);
+  assert.match(calendarSrc, /onTouchStart=\{handleTouchStart\}/);
+  assert.match(calendarSrc, /onTouchEnd=\{handleTouchEnd\}/);
+  assert.match(calendarSrc, /key=\{`grid-\$\{viewYear\}-\$\{viewMonth\}`\}/);
+  assert.match(calendarSrc, /key=\{`list-\$\{viewYear\}-\$\{viewMonth\}`\}/);
+
+  const cssSrc = fs.readFileSync(path.resolve('src/index.css'), 'utf8');
+  assert.match(cssSrc, /@keyframes mandal-cal-slide-next/);
+  assert.match(cssSrc, /@keyframes mandal-cal-slide-prev/);
+  assert.match(cssSrc, /prefers-reduced-motion: reduce[\s\S]*\.mandal-cal-page-next/);
+});
+
+test('Single unified calendar handles Panchang, Programs, and both Path Booking types with zero duplicate calendars', () => {
+  assert.equal(
+    fs.existsSync(path.resolve('src/components/programs/ConnectedCalendarSwitcher.tsx')),
+    false
+  );
+  assert.equal(
+    fs.existsSync(path.resolve('src/components/programs/DevotionalBookingCalendar.tsx')),
+    false
+  );
+
+  const programsSrc = fs.readFileSync(path.resolve('src/pages/Programs.tsx'), 'utf8');
+  assert.doesNotMatch(programsSrc, /ConnectedCalendarSwitcher/);
+  assert.match(programsSrc, /<EventCalendar/);
+  assert.match(programsSrc, /legacyCalendar/);
+  assert.doesNotMatch(programsSrc, /role="tab"[\s\S]{0,200}aria-selected=\{viewMode === 'booking'\}/);
+  assert.match(programsSrc, /id="calendar-path-booking-footer"/);
+  assert.match(
+    programsSrc,
+    /उपलब्ध तारखेवर किंवा आपल्याला हव्या असलेल्या तारखेवर क्लिक करा/
+  );
+
+  const bookingPanelSrc = fs.readFileSync(
+    path.resolve('src/components/programs/PathBookingPanel.tsx'),
+    'utf8'
+  );
+  assert.doesNotMatch(bookingPanelSrc, /ConnectedCalendarSwitcher/);
+  assert.doesNotMatch(bookingPanelSrc, /DevotionalBookingCalendar/);
+  assert.match(bookingPanelSrc, /openUnifiedCalendar\('SATURDAY_MANDIR'\)/);
+  assert.match(bookingPanelSrc, /openUnifiedCalendar\('OTHER_DAY'\)/);
+
+  const eventCalSrc = fs.readFileSync(
+    path.resolve('src/components/programs/EventCalendar.tsx'),
+    'utf8'
+  );
+  assert.match(eventCalSrc, /parseCalendarYearMonth/);
+  assert.match(eventCalSrc, /formatCalendarYearMonth/);
+  assert.match(eventCalSrc, /<PathBookingFormModals/);
+  assert.match(eventCalSrc, /onOpenBookingCalendar=/);
+
+  const calSrc = fs.readFileSync(
+    path.resolve('src/components/programs/TraditionalPanchangCalendar.tsx'),
+    'utf8'
+  );
+  assert.match(calSrc, /isUnifiedBookingOpenCell/);
+});

@@ -787,3 +787,23 @@ export const CALENDAR_UI_STRINGS: Record<CalendarLanguage, CalendarUiStrings> = 
     pradoshBadge: 'Pradosh',
   },
 };
+
+export function parseCalendarYearMonth(
+  raw: string | null,
+  fallback: Date
+): { year: number; month: number } {
+  if (raw && /^\d{4}-\d{2}$/.test(raw)) {
+    const [yStr, mStr] = raw.split('-');
+    const year = Number(yStr);
+    const month = Number(mStr) - 1;
+    if (Number.isInteger(year) && year >= 2020 && year <= 2035 && month >= 0 && month <= 11) {
+      return { year, month };
+    }
+  }
+  return { year: fallback.getFullYear(), month: fallback.getMonth() };
+}
+
+export function formatCalendarYearMonth(year: number, month: number): string {
+  return `${year}-${String(month + 1).padStart(2, '0')}`;
+}
+

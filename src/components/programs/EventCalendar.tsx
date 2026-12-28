@@ -1,8 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { CalendarCheck2, Info, X } from 'lucide-react';
 import { TraditionalPanchangCalendar } from './TraditionalPanchangCalendar';
+import { BookingReceiptBanner, PathBookingFormModals } from './PathBookingFormModals';
 import {
   CALENDAR_UI_STRINGS,
+  formatCalendarYearMonth,
   getDailyPanchangInfo,
+  parseCalendarYearMonth,
   type CalendarLanguage,
 } from '../../utils/dailyPanchang';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -35,48 +40,106 @@ interface EventCalendarProps {
   onSelectProgram: (program: Program) => void;
 }
 
+const parseInitialCategory = (raw: string | null): UnifiedCalendarCategory | 'ALL' => {
+  if (raw === 'SATURDAY_MANDIR' || raw === 'BOOKING_SATURDAY') return 'BOOKING_SATURDAY';
+  if (raw === 'OTHER_DAY' || raw === 'BOOKING_OTHER') return 'BOOKING_OTHER';
+  if (raw === 'MANDAL_PROGRAM') return 'MANDAL_PROGRAM';
+  return 'ALL';
+};
+
 export const EventCalendar: React.FC<EventCalendarProps> = ({ programs, onSelectProgram }) => {
   const now = useMemo(() => new Date(), []);
   const todayKey = useMemo(() => getLocalTodayDateKey(now), [now]);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialPeriod = useMemo(
+    () => parseCalendarYearMonth(searchParams.get('ym'), now),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
 
-  const [viewYear, setViewYear] = useState(now.getFullYear());
-  const [viewMonth, setViewMonth] = useState(now.getMonth());
+  const [viewYear, setViewYear] = useState(initialPeriod.year);
+  const [viewMonth, setViewMonth] = useState(initialPeriod.month);
+
+  useEffect(() => {
+    const ym = formatCalendarYearMonth(viewYear, viewMonth);
+    if (searchParams.get('ym') === ym) return;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('ym', ym);
+        return next;
+      },
+      { replace: true }
+    );
+  }, [viewYear, viewMonth, searchParams, setSearchParams]);
+
   const { language: appLanguage, setLanguage: setAppLanguage } = useLanguage();
   const language: CalendarLanguage = getCalendarLanguageForApp(appLanguage);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeCategory, setActiveCategory] = useState<UnifiedCalendarCategory | 'ALL'>('ALL');
+  const [activeCategory, setActiveCategory] = useState<UnifiedCalendarCategory | 'ALL'>(() =>
+    parseInitialCategory(searchParams.get('filter') ?? searchParams.get('calendar'))
+  );
   const [shareNote, setShareNote] = useState('');
+
+  // Sync category if user arrives via a deep link / PathBookingPanel button with ?filter=
+  const urlFilterParam = searchParams.get('filter');
+  useEffect(() => {
+    if (!urlFilterParam) return;
+    const mapped = parseInitialCategory(urlFilterParam);
+    setActiveCategory(mapped);
+  }, [urlFilterParam]);
 
   const handleLanguageChange = (next: CalendarLanguage) => {
     setAppLanguage(next);
   };
 
+  const handleCategoryChange = (nextCat: UnifiedCalendarCategory | 'ALL') => {
+    setActiveCategory(nextCat);
+    if (searchParams.has('filter')) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (nextCat === 'ALL') next.delete('filter');
+          else next.set('filter', nextCat);
+          return next;
+        },
+        { replace: true }
+      );
+    }
+  };
+
   const ui = CALENDAR_UI_STRINGS[language];
 
-  // Shared bookings & approved availability (read-only view without starting a booking)
+  // Shared bookings & approved availability (read & book directly inside the single calendar)
   const [bookings, setBookings] = useState<PathBookingRequest[]>([]);
   const [availability, setAvailability] = useState<BookingAvailabilitySlot[]>([]);
+  const [backendConnected, setBackendConnected] = useState(true);
+  const [bookingFormState, setBookingFormState] = useState<{
+    mode: PathBookingType;
+    dateKey: string;
+  } | null>(null);
+  const [bookingNotice, setBookingNotice] = useState<string | null>(null);
+  const [latestReceiptBooking, setLatestReceiptBooking] = useState<PathBookingRequest | null>(null);
+
+  const loadSlots = useCallback(async () => {
+    try {
+      const res = await pathBookingService.listBookings();
+      setBookings(res.items);
+      setAvailability(res.availability);
+      setBackendConnected(res.backendConnected);
+    } catch {
+      // Keep calendar resilient even when bookings relation isn't applied yet
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-    const loadSlots = async () => {
-      try {
-        const res = await pathBookingService.listBookings();
-        if (!active) return;
-        setBookings(res.items);
-        setAvailability(res.availability);
-      } catch {
-        // Keep calendar resilient even when bookings relation isn't applied yet
-      }
-    };
     void loadSlots();
     const handler = () => void loadSlots();
     window.addEventListener(MANDAL_EVENTS_CHANGED_EVENT, handler);
     return () => {
-      active = false;
       window.removeEventListener(MANDAL_EVENTS_CHANGED_EVENT, handler);
     };
-  }, []);
+  }, [loadSlots]);
 
   const cells = useMemo(() => buildMonthCalendarGrid(viewYear, viewMonth), [viewYear, viewMonth]);
   const rangeStart = cells[0]?.dateKey ?? `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-01`;
@@ -144,7 +207,11 @@ export const EventCalendar: React.FC<EventCalendarProps> = ({ programs, onSelect
   );
 
   const monthFilteredBookingSlots = useMemo(() => {
-    if (activeCategory !== 'ALL' && activeCategory !== 'BOOKING_SATURDAY' && activeCategory !== 'BOOKING_OTHER') {
+    if (
+      activeCategory !== 'ALL' &&
+      activeCategory !== 'BOOKING_SATURDAY' &&
+      activeCategory !== 'BOOKING_OTHER'
+    ) {
       return [];
     }
     const targetType: PathBookingType | null =
@@ -241,33 +308,115 @@ export const EventCalendar: React.FC<EventCalendarProps> = ({ programs, onSelect
     }
   };
 
+  const isBookingFilterActive =
+    activeCategory === 'BOOKING_SATURDAY' || activeCategory === 'BOOKING_OTHER';
+
   return (
-    <TraditionalPanchangCalendar
-      viewYear={viewYear}
-      viewMonth={viewMonth}
-      todayKey={todayKey}
-      cells={cells}
-      marathiMonthSpans={marathiMonthSpans}
-      programsByDate={programsByDate}
-      panchangByDate={panchangByDate}
-      monthPrograms={monthPrograms}
-      monthPanchangList={monthPanchangList}
-      searchQuery={searchQuery}
-      onSearchChange={setSearchQuery}
-      activeCategory={activeCategory}
-      onCategoryChange={setActiveCategory}
-      language={language}
-      onLanguageChange={handleLanguageChange}
-      onPrevMonth={goPrevMonth}
-      onNextMonth={goNextMonth}
-      onToday={goToday}
-      onJumpYear={jumpToYear}
-      shareNote={shareNote}
-      onShareProgram={(p) => void handleShareProgram(p)}
-      onSelectProgramDetails={onSelectProgram}
-      bookings={bookings}
-      availability={availability}
-      monthFilteredBookingSlots={monthFilteredBookingSlots}
-    />
+    <div id="shared-marathi-calendar" className="space-y-3.5">
+      {!backendConnected && isBookingFilterActive && (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+          <p className="leading-relaxed">
+            <strong>Preview मोड:</strong> नवीन <code>path_bookings</code> SQL मायग्रेशन Supabase वर लागू झाल्यानंतर सर्व बुकिंग विनंत्या कायमस्वरूपी जतन होतील.
+          </p>
+        </div>
+      )}
+
+      {bookingNotice && (
+        <div
+          role="status"
+          className="flex items-start justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900"
+        >
+          <span>{bookingNotice}</span>
+          <button
+            type="button"
+            onClick={() => setBookingNotice(null)}
+            aria-label="सूचना बंद करा"
+            className="shrink-0 opacity-70 hover:opacity-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {latestReceiptBooking && (
+        <BookingReceiptBanner
+          booking={latestReceiptBooking}
+          onDismiss={() => setLatestReceiptBooking(null)}
+          onCopied={(text) => setBookingNotice(text)}
+        />
+      )}
+
+      {isBookingFilterActive && (
+        <div
+          role="note"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#D45E14] bg-gradient-to-r from-[#FFF3DF] via-[#FFF9EC] to-[#FFF3DF] px-3.5 py-2.5 text-[#5C2307] shadow-sm"
+        >
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#D45E14] text-white">
+              <CalendarCheck2 className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-xs font-extrabold sm:text-sm">{ui.bookingInstruction}</p>
+              <p className="text-[11px] font-medium text-[#7A3F14]">
+                {activeCategory === 'BOOKING_SATURDAY' ? ui.saturdayRule : ui.otherDayRule}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleCategoryChange('ALL')}
+            className="rounded-md bg-[#133C75] px-2.5 py-1 text-[11px] font-semibold text-[#FFE59A] transition hover:bg-[#0C2C59]"
+          >
+            {ui.allFilter}
+          </button>
+        </div>
+      )}
+
+      <TraditionalPanchangCalendar
+        viewYear={viewYear}
+        viewMonth={viewMonth}
+        todayKey={todayKey}
+        cells={cells}
+        marathiMonthSpans={marathiMonthSpans}
+        programsByDate={programsByDate}
+        panchangByDate={panchangByDate}
+        monthPrograms={monthPrograms}
+        monthPanchangList={monthPanchangList}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        activeCategory={activeCategory}
+        onCategoryChange={handleCategoryChange}
+        language={language}
+        onLanguageChange={handleLanguageChange}
+        onPrevMonth={goPrevMonth}
+        onNextMonth={goNextMonth}
+        onToday={goToday}
+        onJumpYear={jumpToYear}
+        shareNote={shareNote}
+        onShareProgram={(p) => void handleShareProgram(p)}
+        onSelectProgramDetails={onSelectProgram}
+        bookings={bookings}
+        availability={availability}
+        monthFilteredBookingSlots={monthFilteredBookingSlots}
+        onOpenBookingCalendar={(dateKey, bookingType) => {
+          setBookingNotice(null);
+          setBookingFormState({ mode: bookingType, dateKey });
+        }}
+      />
+
+      <PathBookingFormModals
+        activeMode={bookingFormState?.mode ?? null}
+        selectedDate={bookingFormState?.dateKey ?? ''}
+        todayKey={todayKey}
+        bookings={bookings}
+        onClose={() => setBookingFormState(null)}
+        onSuccess={(created, message) => {
+          setLatestReceiptBooking(created);
+          setBookingNotice(message);
+          void loadSlots();
+        }}
+      />
+    </div>
   );
 };

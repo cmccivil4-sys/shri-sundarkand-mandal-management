@@ -63,6 +63,42 @@ export async function listCloudUserAccounts(): Promise<CloudUserAccount[]> {
   return data?.accounts ?? [];
 }
 
+function formatRoleRpcError(error: unknown, fallback: string): Error {
+  if (error instanceof Error) return error;
+  const raw =
+    error && typeof error === 'object' && 'message' in error && typeof (error as { message?: unknown }).message === 'string'
+      ? (error as { message: string }).message.trim()
+      : '';
+  const code =
+    error && typeof error === 'object' && 'code' in error && typeof (error as { code?: unknown }).code === 'string'
+      ? (error as { code: string }).code
+      : '';
+  const lower = raw.toLowerCase();
+
+  if (code === 'PGRST202' || lower.includes('could not find the function')) {
+    return new Error('सर्व्हरवर User Account भूमिका बदलण्याची सुविधा (migration) अद्याप अद्ययावत नाही.');
+  }
+  if (lower.includes('only the admin')) {
+    return new Error('फक्त Admin हे Admin किंवा Co-Admin पदनाम बदलू शकतात.');
+  }
+  if (lower.includes('last active admin')) {
+    return new Error('शेवटच्या सक्रिय Admin चे पदनाम बदलता येत नाही.');
+  }
+  if (lower.includes('access denied')) {
+    return new Error('ही भूमिका बदलण्यासाठी आपल्याला आवश्यक अधिकार नाहीत.');
+  }
+  if (lower.includes('authentication required') || lower.includes('jwt expired') || lower.includes('please sign in')) {
+    return new Error('तुमचे लॉगिन सत्र संपले आहे. कृपया पुन्हा साइन इन करा.');
+  }
+  if (lower.includes('valid different target account')) {
+    return new Error('स्वतःचे पदनाम बदलता येत नाही.');
+  }
+  if (lower.includes('user account not found')) {
+    return new Error('निवडलेले वापरकर्ता खाते सापडले नाही. कृपया यादी रीफ्रेश करा.');
+  }
+  return new Error(raw || fallback);
+}
+
 export async function setCloudUserAccountRole(userId: string, role: UserAccountRole): Promise<void> {
   const { mandalId } = await accountManagerContext();
   const { error } = await client().rpc('set_mandal_user_account_role', {
@@ -70,7 +106,7 @@ export async function setCloudUserAccountRole(userId: string, role: UserAccountR
     p_target_user_id: userId,
     p_role: role,
   });
-  if (error) throw error;
+  if (error) throw formatRoleRpcError(error, 'Designation बदलता आले नाही.');
 }
 
 export async function removeCloudUserAccount(userId: string, reason: string): Promise<{ auditWarning: boolean }> {
@@ -85,7 +121,9 @@ export async function removeCloudUserAccount(userId: string, reason: string): Pr
 
 export async function getCurrentUserAccountId(): Promise<string> {
   const { data, error } = await client().auth.getUser();
-  if (error || !data.user) throw error ?? new Error('Please sign in.');
+  if (error || !data.user) {
+    throw formatRoleRpcError(error, 'तुमचे लॉगिन सत्र संपले आहे. कृपया पुन्हा साइन इन करा.');
+  }
   return data.user.id;
 }
 

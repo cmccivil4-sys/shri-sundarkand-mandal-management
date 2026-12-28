@@ -2,6 +2,11 @@ import { supabase } from '../lib/supabase';
 import type { AccountingDepartment, AccountingScope, PaymentMode, IncomeTransaction, ExpenseTransaction } from '../types/Transaction';
 import { isAccountingDepartment } from '../utils/departments';
 import {
+  resolveMandalContextFromAccessStatus,
+  type AccessStatusResponse,
+} from '../utils/authAccessState';
+import {
+  clearOfflineCache,
   isBrowserOffline,
   isLikelyNetworkError,
   readOfflineCache,
@@ -24,6 +29,66 @@ export type LedgerRow = {
 function client() {
   if (!supabase) throw new Error('Supabase is not configured.');
   return supabase;
+}
+
+const USER_STATUS_CACHE_TTL_MS = 15_000;
+const inFlightUserAccessChecks = new Map<string, Promise<{ mandalId: string; role: 'admin' | 'sub_admin' | 'member' | 'user' }>>();
+const recentUserAccessCache = new Map<string, { ctx: { mandalId: string; role: 'admin' | 'sub_admin' | 'member' | 'user' }; expiresAt: number }>();
+
+export function clearInMemoryMandalContextCache(): void {
+  inFlightUserAccessChecks.clear();
+  recentUserAccessCache.clear();
+}
+
+async function resolveApprovedUserAccessContext(
+  userId: string
+): Promise<{ mandalId: string; role: 'admin' | 'sub_admin' | 'member' | 'user' }> {
+  const now = Date.now();
+  const cachedMem = recentUserAccessCache.get(userId);
+  if (cachedMem && cachedMem.expiresAt > now) {
+    return cachedMem.ctx;
+  }
+
+  const existing = inFlightUserAccessChecks.get(userId);
+  if (existing) return existing;
+
+  const task = (async () => {
+    const db = client();
+    const { data: sessionData } = await db.auth.getSession().catch(() => ({ data: { session: null } }));
+    const accessToken = sessionData.session?.access_token;
+    const { data: statusData, error: statusError } = await db.functions.invoke<AccessStatusResponse>(
+      'manage-user-accounts',
+      {
+        body: { action: 'my_access_status' },
+        ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
+      }
+    );
+
+    if (statusError) {
+      if (isLikelyNetworkError(statusError)) {
+        const offlineCached = readOfflineCache<CachedMandalContext>('mandal_context', { userId });
+        if (offlineCached) return { mandalId: offlineCached.data.mandalId, role: offlineCached.data.role };
+      }
+      throw statusError;
+    }
+
+    const resolved = resolveMandalContextFromAccessStatus(statusData);
+    if (!resolved) {
+      recentUserAccessCache.delete(userId);
+      clearOfflineCache();
+      throw new Error('या खात्यासाठी मंडळ प्रवेश मंजूर नाही.');
+    }
+
+    const cachedCtx: CachedMandalContext = { mandalId: resolved.mandalId, role: resolved.role, userId };
+    writeOfflineCache('mandal_context', cachedCtx, { userId, mandalId: resolved.mandalId });
+    recentUserAccessCache.set(userId, { ctx: resolved, expiresAt: Date.now() + USER_STATUS_CACHE_TTL_MS });
+    return resolved;
+  })().finally(() => {
+    inFlightUserAccessChecks.delete(userId);
+  });
+
+  inFlightUserAccessChecks.set(userId, task);
+  return task;
 }
 
 async function fallbackMandalContext(): Promise<{ mandalId: string; role: 'admin' | 'sub_admin' | 'member' | 'user' } | null> {
@@ -49,10 +114,11 @@ export async function getActiveMandalContext(): Promise<{ mandalId: string; role
         const cached = await fallbackMandalContext();
         if (cached) return cached;
       }
+      clearInMemoryMandalContextCache();
       throw new Error('Please sign in.');
     }
     const { data, error } = await db.from('mandal_members').select('mandal_id, role')
-      .eq('user_id', userData.user.id).eq('is_active', true).single();
+      .eq('user_id', userData.user.id).eq('is_active', true).maybeSingle();
     if (error) {
       if (isLikelyNetworkError(error)) {
         const cached = readOfflineCache<CachedMandalContext>('mandal_context', { userId: userData.user.id });
@@ -60,6 +126,10 @@ export async function getActiveMandalContext(): Promise<{ mandalId: string; role
       }
       throw error;
     }
+    if (!data) {
+      return await resolveApprovedUserAccessContext(userData.user.id);
+    }
+    recentUserAccessCache.delete(userData.user.id);
     const role =
       data.role === 'admin'
         ? 'admin'

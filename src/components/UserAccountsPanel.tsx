@@ -45,9 +45,13 @@ type MenuAnchor = {
 
 interface UserAccountsPanelProps {
   embedded?: boolean;
+  actorRole?: UserAccountRole;
 }
 
-export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded = false }) => {
+export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({
+  embedded = false,
+  actorRole,
+}) => {
   const [accounts, setAccounts] = useState<CloudUserAccount[]>([]);
   const [currentUserId, setCurrentUserId] = useState('');
   const [search, setSearch] = useState('');
@@ -118,6 +122,10 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
 
   const activeCount = useMemo(() => accounts.filter((account) => account.is_active).length, [accounts]);
   const activeAdminCount = useMemo(() => countActiveAdmins(accounts), [accounts]);
+  const effectiveActorRole = useMemo<UserAccountRole | undefined>(() => {
+    if (actorRole) return actorRole;
+    return accounts.find((account) => account.user_id === currentUserId)?.role;
+  }, [actorRole, accounts, currentUserId]);
 
   const openActionMenu = (event: React.MouseEvent<HTMLButtonElement>, userId: string) => {
     if (menuAnchor?.userId === userId) {
@@ -126,7 +134,7 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
     }
     const rect = event.currentTarget.getBoundingClientRect();
     const menuWidth = 224;
-    const estimatedHeight = 220;
+    const estimatedHeight = effectiveActorRole === 'sub_admin' ? 140 : 220;
     const left = Math.max(12, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12));
     const top =
       rect.bottom + estimatedHeight > window.innerHeight - 12
@@ -137,15 +145,21 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
 
   const openRoleConfirmModal = (account: CloudUserAccount, targetRole: UserAccountRole) => {
     setMenuAnchor(null);
-    if (targetRole === account.role) return;
+    const guard = getAccountActionGuard(account, currentUserId, activeAdminCount, effectiveActorRole);
+    if (!guard.canChangeRole || targetRole === account.role) return;
+    if (effectiveActorRole === 'sub_admin' && (targetRole === 'admin' || targetRole === 'sub_admin')) return;
     setModalError('');
+    setNotice(null);
     setConfirmAction({ kind: 'role', account, targetRole });
   };
 
   const openRemoveConfirmModal = (account: CloudUserAccount) => {
     setMenuAnchor(null);
+    const guard = getAccountActionGuard(account, currentUserId, activeAdminCount, effectiveActorRole);
+    if (!guard.canRemove) return;
     setRemovalReason('');
     setModalError('');
+    setNotice(null);
     setConfirmAction({ kind: 'remove', account });
   };
 
@@ -181,7 +195,6 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Designation बदलता आले नाही.';
         setModalError(message);
-        setNotice({ type: 'error', text: message });
       } finally {
         setBusyId(null);
       }
@@ -214,7 +227,6 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
     } catch (error) {
       const message = error instanceof Error ? error.message : 'User Account हटवता आले नाही.';
       setModalError(message);
-      setNotice({ type: 'error', text: message });
     } finally {
       setBusyId(null);
     }
@@ -224,7 +236,7 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
     ? accounts.find((account) => account.user_id === menuAnchor.userId) ?? null
     : null;
   const menuGuard = menuAccount
-    ? getAccountActionGuard(menuAccount, currentUserId, activeAdminCount)
+    ? getAccountActionGuard(menuAccount, currentUserId, activeAdminCount, effectiveActorRole)
     : null;
 
   return (
@@ -232,8 +244,13 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
       id={embedded ? undefined : 'user-accounts'}
       className={embedded ? 'overflow-hidden' : 'rounded-xl border bg-white shadow-sm overflow-hidden'}
     >
-      <RegistrationApprovalPanel />
-      <div className={`${embedded ? 'pb-4' : 'p-5'} border-b space-y-3`}>
+      <div className={embedded ? '' : 'px-5 pt-5'}>
+        <RegistrationApprovalPanel
+          actorRole={effectiveActorRole}
+          onDecisionComplete={() => void loadAccounts(true, true)}
+        />
+      </div>
+      <div className={`${embedded ? 'pb-4' : 'px-5 pb-5'} border-b space-y-3`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           {!embedded ? (
             <div>
@@ -242,12 +259,12 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
                 <span>User Accounts</span>
               </h3>
               <p className="mt-1 text-sm text-gray-500">
-                ॲपवर नोंदणी केलेली सर्व खाती. Admin आणि Sub-Admin यांना समान व्यवस्थापन अधिकार आहेत.
+                Admin सर्व खाती व्यवस्थापित करू शकतात; Sub-Admin फक्त Member व User खाती व्यवस्थापित करू शकतात.
               </p>
             </div>
           ) : (
             <p className="text-sm text-gray-500">
-              Admin आणि Sub-Admin यांना समान व्यवस्थापन अधिकार आहेत.
+              Admin सर्व खाती व्यवस्थापित करू शकतात; Sub-Admin फक्त Member व User खाती व्यवस्थापित करू शकतात.
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
@@ -256,7 +273,7 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
             </span>
             <button
               type="button"
-              onClick={() => void loadAccounts(true, true)}
+              onClick={() => void loadAccounts(true, false)}
               disabled={refreshing || loading}
               className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm hover:bg-gray-50 disabled:opacity-50"
             >
@@ -340,7 +357,7 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {filteredAccounts.map((account, index) => {
-                  const guard = getAccountActionGuard(account, currentUserId, activeAdminCount);
+                  const guard = getAccountActionGuard(account, currentUserId, activeAdminCount, effectiveActorRole);
                   const isBusy = busyId === account.user_id;
                   return (
                     <tr key={account.user_id} className="hover:bg-gray-50/60">
@@ -349,7 +366,12 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
                         <div className="font-medium text-gray-900">
                           {account.full_name || 'नाव उपलब्ध नाही'}
                         </div>
-                        <div className="font-mono text-[11px] text-gray-400 whitespace-nowrap">{account.user_id}</div>
+                        <div
+                          className="max-w-[200px] truncate font-mono text-[11px] text-gray-400"
+                          title={account.user_id}
+                        >
+                          {account.user_id}
+                        </div>
                         {!account.email_confirmed && (
                           <span className="mt-1 inline-block rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11.5px] font-medium text-amber-800">
                             Email verification pending
@@ -409,7 +431,7 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
           {/* Mobile Card Layout */}
           <div className="md:hidden divide-y divide-gray-100">
             {filteredAccounts.map((account, index) => {
-              const guard = getAccountActionGuard(account, currentUserId, activeAdminCount);
+              const guard = getAccountActionGuard(account, currentUserId, activeAdminCount, effectiveActorRole);
               const isBusy = busyId === account.user_id;
               return (
                 <div key={account.user_id} className="p-4 space-y-3">
@@ -420,7 +442,12 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
                         {account.full_name || 'नाव उपलब्ध नाही'}
                       </div>
                       <div className="text-xs text-gray-600 break-all">{account.email}</div>
-                      <div className="text-[11px] font-mono text-gray-400 break-all mt-0.5">{account.user_id}</div>
+                      <div
+                        className="mt-0.5 max-w-full truncate font-mono text-[11px] text-gray-400"
+                        title={account.user_id}
+                      >
+                        {account.user_id}
+                      </div>
                     </div>
                     <span
                       className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
@@ -491,7 +518,7 @@ export const UserAccountsPanel: React.FC<UserAccountsPanelProps> = ({ embedded =
             <UserCog className="h-3.5 w-3.5 text-forest" />
             <span>Change Designation</span>
           </div>
-          {getDesignationTransitions(menuAccount.role).map((option) => (
+          {getDesignationTransitions(menuAccount.role, effectiveActorRole).map((option) => (
             <button
               key={option.role}
               type="button"

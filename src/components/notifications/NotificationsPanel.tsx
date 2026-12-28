@@ -12,6 +12,9 @@ import {
   AlertCircle,
   ArrowRight,
   RefreshCw,
+  Megaphone,
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { notificationService } from '../../services/notificationService';
@@ -22,11 +25,13 @@ import {
   canManageNotifications,
   filterNotificationsByCategory,
   formatNotificationDate,
+  formatShortNoticeDate,
   getNotificationCategoryMeta,
   markNotificationsSeen,
   validateNotificationInput,
   type MandalNotification,
   type NotificationCategory,
+  type NotificationSortOrder,
 } from '../../utils/notifications';
 import type { AppRole } from '../../utils/rolePermissions';
 
@@ -34,13 +39,15 @@ interface NotificationsPanelProps {
   role: AppRole | null;
   compact?: boolean;
   maxCompactItems?: number;
+  unreadCount?: number;
   onCountChange?: (totalCount: number) => void;
 }
 
 export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
   role,
   compact = false,
-  maxCompactItems = 4,
+  maxCompactItems = 6,
+  unreadCount = 0,
   onCountChange,
 }) => {
   const { language } = useLanguage();
@@ -53,6 +60,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
   const [notice, setNotice] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<NotificationCategory | 'ALL'>('ALL');
   const [query, setQuery] = useState('');
+  const [sortOrder, setSortOrder] = useState<NotificationSortOrder>('newest');
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MandalNotification | null>(null);
@@ -168,6 +176,24 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
           ? 'क्या यह सूचना हटाना चाहते हैं?'
           : 'ही सूचना हटवायची आहे का?',
     byPrefix: language === 'en' ? 'Posted by' : language === 'hi' ? 'प्रेषक' : 'सूचनाकर्ता',
+    heading:
+      language === 'en'
+        ? 'Recent Notices'
+        : language === 'hi'
+          ? 'हालिया सूचनाएं'
+          : 'अलीकडील सूचना',
+    keywordPlaceholder:
+      language === 'en'
+        ? 'Search updates by keyword...'
+        : language === 'hi'
+          ? 'कीवर्ड से सूचना खोजें...'
+          : 'कीवर्डने सूचना शोधा...',
+    newestFirst:
+      language === 'en' ? 'Newest First' : language === 'hi' ? 'नवीनतम पहले' : 'नवीन आधी',
+    oldestFirst:
+      language === 'en' ? 'Oldest First' : language === 'hi' ? 'पुराने पहले' : 'जुने आधी',
+    viewAllShort:
+      language === 'en' ? 'View All' : language === 'hi' ? 'सभी देखें' : 'सर्व पहा',
   };
 
   const load = useCallback(async () => {
@@ -199,8 +225,8 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
   }, [load]);
 
   const filteredItems = useMemo(
-    () => filterNotificationsByCategory(items, categoryFilter, query),
-    [items, categoryFilter, query]
+    () => filterNotificationsByCategory(items, categoryFilter, query, sortOrder),
+    [items, categoryFilter, query, sortOrder]
   );
 
   const visibleItems = compact ? filteredItems.slice(0, maxCompactItems) : filteredItems;
@@ -292,241 +318,353 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
     }
   };
 
-  return (
-    <div data-no-translate className="space-y-3">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          {!canManage && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-gold-light bg-white/85 px-2 py-0.5 text-[11px] font-semibold text-[#6B4E3B]">
-              <Bell className="h-3 w-3 text-forest" aria-hidden="true" />
-              {t.readOnlyTag}
-            </span>
-          )}
-          {!compact && (
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8B6239]"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t.searchPlaceholder}
-                className="rounded-lg border border-gold-light bg-white py-1.5 pl-8 pr-3 text-xs text-[#2C1810] focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold-light/60 sm:text-sm"
-              />
-            </div>
-          )}
-        </div>
+  const SortIcon = sortOrder === 'newest' ? ArrowDownWideNarrow : ArrowUpNarrowWide;
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void load()}
-            aria-label="सूचना रिफ्रेश करा"
-            className="inline-flex items-center justify-center rounded-lg border border-gold-light bg-white/90 p-1.5 text-[#70430D] transition hover:bg-white"
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-          {canManage && (
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-maroon px-3 py-1.5 text-xs font-semibold text-[#FFF9EC] shadow-sm transition hover:bg-maroon-dark sm:text-sm"
-            >
-              <Plus className="h-4 w-4 text-gold-light" aria-hidden="true" />
-              <span>{t.createBtn}</span>
-            </button>
-          )}
-          {compact && (
-            <Link
-              to="/notifications"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#D7AD52] bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-[#70430D] transition hover:bg-white"
-            >
-              <span>{t.viewAll}</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          )}
-        </div>
+  const searchAndSortBar = (
+    <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+      <div className="relative min-w-0 flex-1">
+        <Search
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B4E3B]"
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t.keywordPlaceholder}
+          aria-label={t.keywordPlaceholder}
+          className="h-10 w-full rounded-lg border border-[#C9B99B] bg-white pl-9 pr-3 text-xs text-[#2C1810] placeholder:text-[#7B6B58] focus:border-[#9B2C2C] focus:outline-none focus:ring-2 focus:ring-[#9B2C2C]/20 sm:text-sm"
+        />
       </div>
 
-      {/* Category filters on full page */}
-      {!compact && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setCategoryFilter('ALL')}
-            className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
-              categoryFilter === 'ALL'
-                ? 'bg-maroon text-[#FFF9EC]'
-                : 'border border-gold-light bg-white text-[#5C4030] hover:bg-cream'
+      <div className="flex shrink-0 items-center gap-1.5">
+        <SortIcon className="h-4 w-4 shrink-0 text-[#9B2C2C]" aria-hidden="true" />
+        <select
+          value={sortOrder}
+          onChange={(e) => setSortOrder(e.target.value as NotificationSortOrder)}
+          aria-label={language === 'en' ? 'Sort notifications' : 'सूचना क्रम'}
+          className="h-10 min-w-[136px] rounded-lg border border-[#C9B99B] bg-white px-2.5 text-xs font-medium text-[#2C1810] focus:border-[#9B2C2C] focus:outline-none focus:ring-2 focus:ring-[#9B2C2C]/20 sm:text-sm"
+        >
+          <option value="newest">{t.newestFirst}</option>
+          <option value="oldest">{t.oldestFirst}</option>
+        </select>
+      </div>
+    </div>
+  );
+
+  const noticesList = loading ? (
+    <div className="flex flex-1 items-center justify-center px-4 py-8 text-sm text-[#6B4E3B]">
+      {t.loading}
+    </div>
+  ) : visibleItems.length === 0 ? (
+    <div className="flex flex-1 flex-col items-center justify-center px-4 py-10 text-center text-sm text-[#6B4E3B]">
+      <Bell className="mb-2 h-6 w-6 text-gold" aria-hidden="true" />
+      <p>{t.empty}</p>
+    </div>
+  ) : (
+    <div
+      className={`divide-y divide-[#E8E0D2] ${
+        compact ? 'max-h-[400px] overflow-y-auto' : 'rounded-xl border border-[#E2D5BE] bg-white'
+      }`}
+    >
+      {visibleItems.map((item) => {
+        const catMeta = getNotificationCategoryMeta(item.category, language);
+        return (
+          <article
+            key={item.id}
+            className={`px-4 py-3.5 transition hover:bg-[#FFFBF2] ${
+              item.pinned ? 'bg-[#FFFDF2]' : 'bg-white'
             }`}
           >
-            {t.allLabel} ({items.length})
-          </button>
-          {NOTIFICATION_CATEGORIES.map((cat) => {
-            const meta = getNotificationCategoryMeta(cat, language);
-            const count = items.filter((i) => i.category === cat).length;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategoryFilter(cat)}
-                className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
-                  categoryFilter === cat
-                    ? 'bg-maroon text-[#FFF9EC]'
-                    : 'border border-gold-light bg-white text-[#5C4030] hover:bg-cream'
-                }`}
-              >
-                {meta.label} ({count})
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {!backendConnected && canManage && !loading && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-1.5 text-[11px] text-amber-900">
-          {t.previewHint}
-        </p>
-      )}
-
-      {notice && (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-          <span>{notice}</span>
-        </div>
-      )}
-
-      {error && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
-        >
-          <AlertCircle className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {loading ? (
-        <p className="py-4 text-sm text-[#6B4E3B]">{t.loading}</p>
-      ) : visibleItems.length === 0 ? (
-        <div className="rounded-xl border border-gold-light/70 bg-white/85 px-4 py-6 text-center text-sm text-[#6B4E3B]">
-          <Bell className="mx-auto mb-2 h-6 w-6 text-gold" aria-hidden="true" />
-          <p>{t.empty}</p>
-        </div>
-      ) : (
-        <div className={`grid gap-3 ${compact ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'}`}>
-          {visibleItems.map((item) => {
-            const catMeta = getNotificationCategoryMeta(item.category, language);
-            return (
-              <article
-                key={item.id}
-                className={`rounded-xl border bg-white/95 p-3.5 shadow-sm transition sm:p-4 ${
-                  item.pinned
-                    ? 'border-[#C89B3C] ring-1 ring-[#E8CC84]/50'
-                    : 'border-[#E5C77E]/80'
-                }`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {item.pinned && (
-                        <span className="inline-flex items-center gap-1 rounded border border-gold bg-[#F7EED6] px-1.5 py-0.5 text-[10px] font-bold text-maroon">
-                          <Pin className="h-3 w-3" aria-hidden="true" />
-                          {t.pinnedBadge}
-                        </span>
-                      )}
-                      <span
-                        className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${catMeta.badgeClass}`}
-                      >
-                        {catMeta.label}
-                      </span>
-                    </div>
-                    <h4 className="break-words text-sm font-bold leading-snug text-[#512D16] sm:text-base">
-                      {item.title}
-                    </h4>
-                  </div>
-
-                  {canManage && (
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => void handleTogglePin(item)}
-                        aria-label={item.pinned ? 'पिन काढा' : 'सूचना पिन करा'}
-                        title={item.pinned ? 'पिन काढा' : 'सूचना पिन करा'}
-                        className="rounded-lg border border-stone-200 bg-white p-1.5 text-[#70430D] transition hover:bg-cream"
-                      >
-                        {item.pinned ? (
-                          <PinOff className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <Pin className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(item)}
-                        aria-label="सूचना संपादित करा"
-                        title="संपादित करा"
-                        className="rounded-lg border border-stone-200 bg-white p-1.5 text-forest transition hover:bg-cream"
-                      >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleDelete(item)}
-                        aria-label="सूचना हटवा"
-                        title="हटवा"
-                        className="rounded-lg border border-rose-200 bg-white p-1.5 text-rose-700 transition hover:bg-rose-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <p className={`mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-[#3D2518] ${compact ? 'line-clamp-3' : ''}`}>
-                  {item.message}
-                </p>
-
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2 text-[11px] text-[#7A5638]">
-                  <span>
-                    {formatNotificationDate(item.createdAt, language)}
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold tabular-nums text-[#9B2C2C]">
+                  {formatShortNoticeDate(item.createdAt)}
+                </span>
+                {item.pinned && (
+                  <span className="inline-flex items-center gap-0.5 rounded border border-gold bg-[#F7EED6] px-1.5 py-0.5 text-[10px] font-bold text-maroon">
+                    <Pin className="h-2.5 w-2.5" aria-hidden="true" />
+                    {t.pinnedBadge}
                   </span>
-                  {item.createdByName && (
-                    <span>
-                      {t.byPrefix}: <strong className="text-maroon">{item.createdByName}</strong>
-                      {item.createdByRole === 'admin'
-                        ? ' (Admin)'
-                        : item.createdByRole === 'sub_admin'
-                          ? ' (Co-Admin)'
-                          : ''}
-                    </span>
-                  )}
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
+                )}
+                <span
+                  className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${catMeta.badgeClass}`}
+                >
+                  {catMeta.label}
+                </span>
+              </div>
 
-      {compact && filteredItems.length > maxCompactItems && (
-        <div className="pt-1 text-right">
-          <Link
-            to="/notifications"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-maroon hover:underline"
-          >
-            <span>
-              +{filteredItems.length - maxCompactItems}{' '}
-              {language === 'en' ? 'more notifications' : language === 'hi' ? 'और सूचनाएं' : 'अधिक सूचना पहा'}
-            </span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        </div>
+              {canManage && (
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleTogglePin(item)}
+                    aria-label={item.pinned ? 'पिन काढा' : 'सूचना पिन करा'}
+                    title={item.pinned ? 'पिन काढा' : 'सूचना पिन करा'}
+                    className="rounded-md border border-stone-200 bg-white p-1 text-[#70430D] transition hover:bg-cream"
+                  >
+                    {item.pinned ? (
+                      <PinOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(item)}
+                    aria-label="सूचना संपादित करा"
+                    title="संपादित करा"
+                    className="rounded-md border border-stone-200 bg-white p-1 text-forest transition hover:bg-cream"
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDelete(item)}
+                    aria-label="सूचना हटवा"
+                    title="हटवा"
+                    className="rounded-md border border-rose-200 bg-white p-1 text-rose-700 transition hover:bg-rose-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <h4 className="mt-1.5 break-words text-sm font-semibold leading-snug text-[#2E2620]">
+              {item.title}
+            </h4>
+
+            <p
+              className={`mt-1 whitespace-pre-line break-words text-xs leading-relaxed text-[#4F4237] sm:text-[13px] ${
+                compact ? 'line-clamp-3' : ''
+              }`}
+            >
+              {item.message}
+            </p>
+
+            {!compact && (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7A5638]">
+                <span>{formatNotificationDate(item.createdAt, language)}</span>
+                {item.createdByName && (
+                  <span>
+                    {t.byPrefix}: <strong className="text-maroon">{item.createdByName}</strong>
+                    {item.createdByRole === 'admin'
+                      ? ' (Admin)'
+                      : item.createdByRole === 'sub_admin'
+                        ? ' (Co-Admin)'
+                        : ''}
+                  </span>
+                )}
+              </div>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <div
+      data-no-translate
+      className={
+        compact
+          ? 'flex h-full flex-col overflow-hidden rounded-2xl border-2 border-[#D7AD52] bg-white shadow-sm'
+          : 'space-y-3'
+      }
+    >
+      {compact ? (
+        <>
+          {/* Notice-board Header Strip */}
+          <div className="flex min-h-[58px] flex-wrap items-center justify-between gap-2 border-b border-[#E5D8BF] bg-[#F5F2EC] px-4 py-2.5 sm:flex-nowrap">
+            <div className="flex min-w-0 items-center gap-2">
+              <Megaphone className="h-5 w-5 shrink-0 text-[#9B2C2C]" aria-hidden="true" />
+              <h3 className="truncate whitespace-nowrap text-base font-bold text-[#1F1A17] sm:text-lg">
+                {t.heading}
+              </h3>
+              <span
+                className={`min-w-[24px] shrink-0 rounded-md px-2 py-0.5 text-center text-xs font-semibold tabular-nums ${
+                  unreadCount > 0 ? 'bg-rose-600 text-white' : 'bg-[#7A231D] text-[#FFF9EC]'
+                }`}
+                aria-label={
+                  unreadCount > 0
+                    ? `${unreadCount} नवीन सूचना`
+                    : `एकूण ${items.length} सूचना`
+                }
+              >
+                {unreadCount > 0 ? unreadCount : items.length}
+              </span>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => void load()}
+                aria-label="सूचना रिफ्रेश करा"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#D8C7A6] bg-white text-[#70430D] transition hover:bg-[#FFFBF2]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={openCreateModal}
+                  title={t.createBtn}
+                  className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-maroon px-2.5 text-xs font-semibold text-[#FFF9EC] transition hover:bg-maroon-dark"
+                >
+                  <Plus className="h-3.5 w-3.5 shrink-0 text-gold-light" aria-hidden="true" />
+                  <span className="hidden sm:inline">{language === 'en' ? 'Add' : 'नवीन'}</span>
+                </button>
+              )}
+              <Link
+                to="/notifications"
+                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#D8C7A6] bg-white px-2.5 text-xs font-semibold text-[#70430D] transition hover:bg-[#FFFBF2]"
+              >
+                <span>{t.viewAllShort}</span>
+                <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+
+          {/* Search + Sort Bar */}
+          <div className="border-b border-[#E8E0D2] bg-white px-4 py-3">{searchAndSortBar}</div>
+
+          {notice && (
+            <div
+              role="status"
+              className="flex items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-medium text-emerald-900"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+              <span>{notice}</span>
+            </div>
+          )}
+          {error && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 border-b border-red-200 bg-red-50 px-4 py-2 text-xs font-medium text-red-800"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* Stacked Notice Rows */}
+          <div className="flex flex-1 flex-col">{noticesList}</div>
+
+          {filteredItems.length > maxCompactItems && (
+            <div className="border-t border-[#E8E0D2] bg-[#FAF8F4] px-4 py-2 text-right">
+              <Link
+                to="/notifications"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-maroon hover:underline"
+              >
+                <span>
+                  +{filteredItems.length - maxCompactItems}{' '}
+                  {language === 'en'
+                    ? 'more notifications'
+                    : language === 'hi'
+                      ? 'और सूचनाएं'
+                      : 'अधिक सूचना पहा'}
+                </span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {/* Full-page Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {!canManage && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-gold-light bg-white/85 px-2 py-1 text-xs font-semibold text-[#6B4E3B]">
+                  <Bell className="h-3.5 w-3.5 text-forest" aria-hidden="true" />
+                  {t.readOnlyTag}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void load()}
+                aria-label="सूचना रिफ्रेश करा"
+                className="inline-flex items-center justify-center rounded-lg border border-gold-light bg-white/90 p-2 text-[#70430D] transition hover:bg-white"
+              >
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              </button>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={openCreateModal}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-maroon px-3 py-1.5 text-xs font-semibold text-[#FFF9EC] shadow-sm transition hover:bg-maroon-dark sm:text-sm"
+                >
+                  <Plus className="h-4 w-4 text-gold-light" aria-hidden="true" />
+                  <span>{t.createBtn}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {searchAndSortBar}
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCategoryFilter('ALL')}
+              className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                categoryFilter === 'ALL'
+                  ? 'bg-maroon text-[#FFF9EC]'
+                  : 'border border-gold-light bg-white text-[#5C4030] hover:bg-cream'
+              }`}
+            >
+              {t.allLabel} ({items.length})
+            </button>
+            {NOTIFICATION_CATEGORIES.map((cat) => {
+              const meta = getNotificationCategoryMeta(cat, language);
+              const count = items.filter((i) => i.category === cat).length;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat)}
+                  className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                    categoryFilter === cat
+                      ? 'bg-maroon text-[#FFF9EC]'
+                      : 'border border-gold-light bg-white text-[#5C4030] hover:bg-cream'
+                  }`}
+                >
+                  {meta.label} ({count})
+                </button>
+              );
+            })}
+          </div>
+
+          {!backendConnected && canManage && !loading && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-1.5 text-[11px] text-amber-900">
+              {t.previewHint}
+            </p>
+          )}
+          {notice && (
+            <div
+              role="status"
+              className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+              <span>{notice}</span>
+            </div>
+          )}
+          {error && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {noticesList}
+        </>
       )}
 
       {/* Create / Edit Modal (strictly rendered only for Admin / Co-Admin) */}
@@ -536,17 +674,18 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
           onClose={() => setModalOpen(false)}
           title={editingItem ? t.editTitle : t.createTitle}
         >
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form noValidate onSubmit={handleSubmit} className="space-y-4">
             {formError && (
               <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
                 {formError}
               </p>
             )}
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#3D2518]">
+              <label htmlFor="notif-form-title" className="mb-1 block text-xs font-semibold text-[#3D2518]">
                 {t.titleLabel}
               </label>
               <input
+                id="notif-form-title"
                 type="text"
                 required
                 maxLength={120}
@@ -558,10 +697,11 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#3D2518]">
+              <label htmlFor="notif-form-category" className="mb-1 block text-xs font-semibold text-[#3D2518]">
                 {t.categoryLabel}
               </label>
               <select
+                id="notif-form-category"
                 value={formCategory}
                 onChange={(e) => setFormCategory(e.target.value as NotificationCategory)}
                 className="w-full rounded-lg border border-gold-light bg-white px-3 py-2 text-sm focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold-light/60"
@@ -575,10 +715,11 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#3D2518]">
+              <label htmlFor="notif-form-message" className="mb-1 block text-xs font-semibold text-[#3D2518]">
                 {t.messageLabel}
               </label>
               <textarea
+                id="notif-form-message"
                 required
                 rows={4}
                 maxLength={2000}

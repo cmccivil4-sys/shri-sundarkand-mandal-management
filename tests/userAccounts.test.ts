@@ -120,3 +120,56 @@ test('getDesignationTransitions excludes current role and labels promotions for 
     { role: 'user', label: 'Change to User' },
   ]);
 });
+
+test('sub_admin actorRole restricts Admin/Sub-Admin account actions and role transitions', () => {
+  const twoAdmins: CloudUserAccount[] = [
+    SAMPLE_ACCOUNTS[0],
+    {
+      ...SAMPLE_ACCOUNTS[0],
+      user_id: 'u-admin-2',
+      email: 'admin2@mandal.org',
+    },
+    SAMPLE_ACCOUNTS[1],
+    {
+      ...SAMPLE_ACCOUNTS[1],
+      user_id: 'u-sub-2',
+      email: 'sub2@mandal.org',
+    },
+    SAMPLE_ACCOUNTS[2],
+    SAMPLE_ACCOUNTS[3],
+  ];
+  const activeAdmins = countActiveAdmins(twoAdmins);
+  assert.equal(activeAdmins, 2);
+
+  // Sub-Admin cannot modify or remove Admin or another Sub-Admin
+  const adminGuardForSubAdmin = getAccountActionGuard(twoAdmins[0], 'u-sub-1', activeAdmins, 'sub_admin');
+  assert.equal(adminGuardForSubAdmin.canChangeRole, false);
+  assert.equal(adminGuardForSubAdmin.canRemove, false);
+
+  const peerSubAdminGuard = getAccountActionGuard(twoAdmins[3], 'u-sub-1', activeAdmins, 'sub_admin');
+  assert.equal(peerSubAdminGuard.canChangeRole, false);
+  assert.equal(peerSubAdminGuard.canRemove, false);
+
+  // Sub-Admin can still manage Member and User accounts
+  const memberGuard = getAccountActionGuard(twoAdmins[4], 'u-sub-1', activeAdmins, 'sub_admin');
+  assert.equal(memberGuard.canChangeRole, true);
+  assert.equal(memberGuard.canRemove, true);
+
+  // Admin can modify another Admin and Sub-Admin when >=2 active admins exist
+  const adminGuardForAdmin = getAccountActionGuard(twoAdmins[1], 'u-admin-1', activeAdmins, 'admin');
+  assert.equal(adminGuardForAdmin.canChangeRole, true);
+  assert.equal(adminGuardForAdmin.canRemove, true);
+
+  // Sub-Admin transitions exclude Admin and Sub-Admin targets
+  assert.deepEqual(getDesignationTransitions('user', 'sub_admin'), [
+    { role: 'member', label: 'Promote to Member' },
+  ]);
+  assert.deepEqual(getDesignationTransitions('member', 'sub_admin'), [
+    { role: 'user', label: 'Change to User' },
+  ]);
+  assert.deepEqual(getDesignationTransitions('user', 'admin'), [
+    { role: 'member', label: 'Promote to Member' },
+    { role: 'sub_admin', label: 'Promote to Sub-Admin' },
+    { role: 'admin', label: 'Promote to Admin' },
+  ]);
+});

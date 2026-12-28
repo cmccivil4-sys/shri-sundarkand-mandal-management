@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Users, Mail, Copy, Check, Ban, RefreshCw, AlertTriangle, BookUser, Cake, FileText, ArrowRight } from 'lucide-react';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import {
@@ -54,7 +54,8 @@ async function copyTextToClipboard(text: string): Promise<void> {
 
 const Members: React.FC = () => {
   const location = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isSubAdmin, setIsSubAdmin] = useState(false);
@@ -74,20 +75,35 @@ const Members: React.FC = () => {
   const [directoryLoading, setDirectoryLoading] = useState(false);
   const [directoryError, setDirectoryError] = useState('');
   const [mandalSettings, setMandalSettings] = useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
+  const copiedTimerRef = useRef<number | null>(null);
   const { requirePin } = usePinVerification();
 
   const rawSection = searchParams.get('section');
   const activeSection: MembersSectionKey | null = isMembersSectionKey(rawSection) ? rawSection : null;
 
-  const openSection = useCallback((section: MembersSectionKey | null) => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (section) next.set('section', section);
-      else next.delete('section');
-      return next;
-    });
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
+
+  const openSection = useCallback((section: MembersSectionKey | null, replace = false) => {
+    const next = new URLSearchParams(searchParams);
+    if (section) next.set('section', section);
+    else next.delete('section');
+    const searchString = next.toString();
+    navigate(
+      {
+        pathname: location.pathname,
+        search: searchString ? `?${searchString}` : '',
+        hash: '',
+      },
+      { replace }
+    );
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [setSearchParams]);
+  }, [location.pathname, navigate, searchParams]);
 
   const refreshDirectory = useCallback(async () => {
     setDirectoryLoading(true);
@@ -170,12 +186,16 @@ const Members: React.FC = () => {
   }, [refreshDirectory]);
 
   useEffect(() => {
-    if (!location.hash) return;
+    if (loading || !location.hash) return;
     const id = location.hash.replace(/^#/, '');
     if (id === 'invite' || id === 'invite-member') {
-      openSection('invite');
+      openSection(isAdmin ? 'invite' : null, true);
     } else if (id === 'user-accounts') {
-      openSection('accounts');
+      openSection('accounts', true);
+    } else if (id === 'member-directory') {
+      openSection('directory', true);
+    } else if (id === 'member-birthdays') {
+      openSection('birthdays', true);
     }
   }, [location.hash, isAdmin, loading, openSection]);
 
@@ -227,7 +247,13 @@ const Members: React.FC = () => {
     try {
       await copyTextToClipboard(inviteLink);
       setInviteCopied(true);
-      window.setTimeout(() => setInviteCopied(false), 2000);
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        setInviteCopied(false);
+        copiedTimerRef.current = null;
+      }, 2000);
     } catch {
       setCopyError('लिंक कॉपी करता आली नाही. कृपया वरील बॉक्समधील लिंक मॅन्युअली कॉपी करा.');
     }
@@ -290,7 +316,10 @@ const Members: React.FC = () => {
           onBack={() => openSection(null)}
           onSelectTab={(k) => openSection(k)}
         >
-          <UserAccountsPanel embedded />
+          <UserAccountsPanel
+            embedded
+            actorRole={isAdmin ? 'admin' : isSubAdmin ? 'sub_admin' : undefined}
+          />
         </SectionPageFrame>
       ) : resolvedSection === 'invite' && isAdmin ? (
         <SectionPageFrame

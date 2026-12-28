@@ -38,13 +38,21 @@ export function isLastActiveAdmin(account: CloudUserAccount, activeAdminCount: n
 export function getAccountActionGuard(
   account: CloudUserAccount,
   currentUserId: string,
-  activeAdminCount: number
+  activeAdminCount: number,
+  actorRole?: UserAccountRole
 ): AccountActionGuard {
   if (account.user_id === currentUserId) {
     return {
       canChangeRole: false,
       canRemove: false,
       reason: 'स्वतःची भूमिका बदलता किंवा खाते हटवता येणार नाही',
+    };
+  }
+  if (actorRole === 'sub_admin' && (account.role === 'admin' || account.role === 'sub_admin')) {
+    return {
+      canChangeRole: false,
+      canRemove: false,
+      reason: 'फक्त Admin हे Admin / Sub-Admin खाते बदलू किंवा हटवू शकतात',
     };
   }
   if (isLastActiveAdmin(account, activeAdminCount)) {
@@ -84,11 +92,15 @@ export function filterAndSortUserAccounts(
     });
 }
 
-export function getDesignationTransitions(currentRole: UserAccountRole): {
+export function getDesignationTransitions(
+  currentRole: UserAccountRole,
+  actorRole?: UserAccountRole
+): {
   role: UserAccountRole;
   label: string;
 }[] {
-  const ordered: UserAccountRole[] = ['member', 'sub_admin', 'admin', 'user'];
+  const ordered: UserAccountRole[] =
+    actorRole === 'sub_admin' ? ['member', 'user'] : ['member', 'sub_admin', 'admin', 'user'];
   return ordered
     .filter((role) => role !== currentRole)
     .map((role) => ({

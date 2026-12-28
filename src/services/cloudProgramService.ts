@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { Program } from '../types/Transaction';
+import { getActiveMandalContext } from './supabaseLedgerService';
 import { validateProgramPhotoFile } from '../utils/programPhotos';
 import { validateProgramUpdateGuard } from '../utils/programs';
 import { emitMandalEventsChanged } from '../utils/eventCalendarSync';
@@ -56,34 +57,12 @@ function isMissingColumnError(error: unknown): boolean {
 
 async function context() {
   if (!supabase) throw new Error('Supabase configuration is missing.');
-  const { data: u, error: ue } = await supabase.auth.getUser();
+  const [{ data: u, error: ue }, ctx] = await Promise.all([
+    supabase.auth.getUser(),
+    getActiveMandalContext(),
+  ]);
   if (ue || !u.user) throw new Error('Please sign in.');
-  const { data: m, error: me } = await supabase
-    .from('mandal_members')
-    .select('mandal_id')
-    .eq('user_id', u.user.id)
-    .eq('is_active', true)
-    .maybeSingle();
-
-  if (m?.mandal_id) {
-    return { db: supabase, mandalId: m.mandal_id as string, userId: u.user.id };
-  }
-
-  // Fallback for approved 'user' role reading PUBLIC events in calendar without member row
-  const { data: req, error: reqErr } = await supabase
-    .from('registration_approval_requests')
-    .select('mandal_id')
-    .eq('user_id', u.user.id)
-    .eq('status', 'APPROVED')
-    .order('reviewed_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (req?.mandal_id) {
-    return { db: supabase, mandalId: req.mandal_id as string, userId: u.user.id };
-  }
-
-  throw me || reqErr || new Error('Mandal access not found.');
+  return { db: supabase, mandalId: ctx.mandalId, userId: u.user.id };
 }
 
 export async function listCloudPrograms(): Promise<Program[]> {
