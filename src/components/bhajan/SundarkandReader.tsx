@@ -30,7 +30,7 @@ interface WakeLockSentinelLike {
 const SECTION_LABELS: Record<'ALL' | SundarkandVerse['section'], string> = {
   ALL: 'सर्व',
   SHLOKA: 'श्लोक',
-  DOHA: 'दोहा',
+  DOHA: 'दोहा / सोरठा',
   CHAUPAI: 'चौपाई',
   CHHAND: 'छंद',
 };
@@ -203,8 +203,8 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
             </p>
             {source && (
               <p className="mt-1 text-[11px] text-stone-500">
-                पाठस्रोत: IIT Kanpur Ramcharitmanas संग्रह; प्रकाशित आवृत्त्यांमध्ये किरकोळ वर्तनीभेद संभवतात.
-                {' '}<a href="https://nityapaath.com/sundarkand/" target="_blank" rel="noreferrer" className="underline underline-offset-2">संदर्भ</a>
+                पाठस्रोत: IIT Kanpur Ramcharitmanas संग्रह. पाठभेद व वर्तनी आवृत्तीनुसार बदलू शकतात.
+                {' '}<a href="https://www.ramcharitmanas.iitk.ac.in/" target="_blank" rel="noreferrer" className="underline underline-offset-2">IIT Kanpur स्रोत</a>
               </p>
             )}
           </div>
@@ -261,11 +261,7 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
               type="button"
               disabled
               aria-pressed={true}
-              className={`inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition ${
-                prefs.offlineReady
-                  ? 'border-emerald-400 bg-emerald-50 text-emerald-900'
-                  : 'border-gold-light bg-white text-maroon hover:bg-cream-deep'
-              }`}
+              className="inline-flex h-9 items-center gap-1 rounded-lg border border-emerald-400 bg-emerald-50 px-2.5 text-xs font-medium text-emerald-900"
             >
               <DownloadCloud className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">ऑफलाइन उपलब्ध</span>
@@ -381,7 +377,7 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
             {!backendConnected && (
               <p className="text-[11.5px] text-stone-500">
                 वाचन प्राधान्ये (अक्षर आकार: {prefs.fontSize}px, ऑफलाइन स्थिती:{' '}
-                {prefs.offlineReady ? 'सक्रिय' : 'बंद'}) या उपकरणावर सुरक्षितपणे जतन राहतात.
+                सक्रिय) या उपकरणावर सुरक्षितपणे जतन राहतात.
                 {canManageSource && ' प्रशासक / Co-Admin मंजूर संहिता backend जोडणीनंतर अद्यतनित करू शकतील.'}
               </p>
             )}
