@@ -6,6 +6,7 @@ import '@fontsource/noto-sans-devanagari/500.css';
 import '@fontsource/noto-sans-devanagari/600.css';
 import '@fontsource/noto-sans-devanagari/700.css';
 import App from './App';
+import { AppLifecyclePersistence } from './components/common/AppLifecyclePersistence';
 import { LanguageProvider } from './contexts/LanguageContext';
 import { registerSW } from 'virtual:pwa-register';
 import './index.css';
@@ -22,6 +23,7 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <BrowserRouter>
+      <AppLifecyclePersistence />
       <LanguageProvider>
         <App />
       </LanguageProvider>

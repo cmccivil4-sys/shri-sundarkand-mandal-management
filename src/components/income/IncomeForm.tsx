@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { Program, IncomeTransaction, PaymentMode, AccountingScope, AccountingDepartment, MandalSettings } from '../../types/Transaction';
 import { listCloudPrograms } from '../../services/cloudProgramService';
@@ -8,6 +8,7 @@ import { ReceiptShareModal } from '../ledger/ReceiptShareModal';
 import { canShareOfficialReceipt } from '../../utils/receiptShare';
 import { ACCOUNTING_DEPARTMENTS, inferDepartmentFromCategoryAndScope, resolveTransactionDepartment } from '../../utils/departments';
 import { usePinVerification } from '../../contexts/PinVerificationContext';
+import { useAccountingDraft } from '../../hooks/useAccountingDraft';
 
 interface Props { onSuccess?: () => void; editTransaction?: IncomeTransaction; onCancelEdit?: () => void; defaultDate?: string; fixedProgramId?: string; fixedProgramName?: string; lockScope?: AccountingScope; }
 const categories = ['देणगी','पूजा देणगी','महाप्रसाद देणगी','हरिपाठ देणगी','वर्गणी','दानपेटी','सदस्य योगदान','कार्यक्रम देणगी','व्याज','इतर जमा'];
@@ -40,11 +41,21 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
   const [lastSavedRow,setLastSavedRow]=useState<LedgerRow|null>(null);
   const [shareModalOpen,setShareModalOpen]=useState(false);
   const {requirePin}=usePinVerification();
+  const draftRestoredRef=useRef(false);
+  const draftContextKey=[editTransaction?.id??'new',effectiveLockScope??'flexible',lockedProgramId].join(':');
+  const draftValue={date,category,description,payer,amount,paymentMode,scope,department,deptTouched,programId,referenceNumber,notes,receiptRequired};
+  const draft=useAccountingDraft('income',draftContextKey,draftValue,(saved)=>{
+    draftRestoredRef.current=true;
+    setDate(saved.date);setCategory(saved.category);setDescription(saved.description);setPayer(saved.payer);
+    setAmount(saved.amount);setPaymentMode(saved.paymentMode);setScope(saved.scope);setDepartment(saved.department);
+    setDeptTouched(saved.deptTouched);setProgramId(saved.programId);setReferenceNumber(saved.referenceNumber);
+    setNotes(saved.notes);setReceiptRequired(saved.receiptRequired);
+  });
 
   useEffect(()=>{ let active=true;
     Promise.all([listCloudPrograms(),getCloudSettings().catch(()=>CLOUD_DEFAULT_SETTINGS)]).then(([p,s])=>{
       if(!active)return; setPrograms(p);setDefaults(s);
-      if(!editTransaction){
+      if(!editTransaction&&!draftRestoredRef.current){
         setPaymentMode(s.defaultPaymentMode);
         if(effectiveLockScope==='PROGRAM'){setScope('PROGRAM');setProgramId(lockedProgramId);}
         else if(effectiveLockScope==='REGULAR'){setScope('REGULAR');setProgramId('');}
@@ -64,6 +75,8 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
     if(next.length){setErrors(next);return;}
     const pinOk=await requirePin({actionLabel:editTransaction?'जमा नोंद अद्यतनित करा':'नवीन जमा नोंद जोडा'});
     if(!pinOk)return;
+    if(draft.status==='uncertain'&&!window.confirm('मागील सादरीकरणाची स्थिती निश्चित नाही. आधी जमा नोंदींच्या यादीत तपासणी केली आहे का? तपासणी केल्यानंतरच पुन्हा प्रयत्न करा.'))return;
+    draft.beginSubmission();
     setSaving(true);setErrors([]);setDeptNotice('');setLastSavedRow(null);
     try{
       const payload={date,category,description,amount:Number(amount),paymentMode,scope,department,programId:scope==='PROGRAM'?programId:undefined,notes:notes||undefined,payer:payer||undefined,referenceNumber:referenceNumber||undefined,receiptRequired};
@@ -77,6 +90,7 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
         savedId=savedRow.id;
         setLastSavedRow(savedRow);
       }
+      draft.clearDraft();
       const deptRes = await assignTransactionDepartment(savedId, department).catch(() => ({
         applied: false,
         migrationPending: true,
@@ -95,11 +109,14 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
       setProgramId(effectiveLockScope === 'PROGRAM' ? lockedProgramId : '');
       setReferenceNumber('');setNotes('');setReceiptRequired(false);
       onSuccess?.();onCancelEdit?.();
-    }catch(e){setErrors([e instanceof Error?e.message:'जमा नोंद जतन करता आली नाही.']);}
+    }catch(e){draft.markSubmissionUncertain();setErrors([e instanceof Error?e.message:'जमा नोंद जतन करता आली नाही.']);}
     finally{setSaving(false);}
   };
 
+  if(!draft.ready)return <div role="status" className="rounded-lg border border-gold-light bg-white p-4 text-sm text-maroon">मागील फॉर्म माहिती पुनर्संचयित होत आहे…</div>;
+
   return <><form onSubmit={submit} className="bg-white p-4 rounded shadow-sm space-y-4">
+    {draft.status==='uncertain'&&<p role="alert" className="rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">मागील जमा नोंद सादर करताना अॅप बंद झाले असावे. दुबार नोंद टाळण्यासाठी पुन्हा सादर करण्यापूर्वी जमा नोंदींच्या यादीत तपासा.</p>}
     {errors.length>0&&<div className="bg-red-100 text-red-800 p-2 rounded" role="alert"><ul className="list-disc list-inside">{errors.map((x,i)=><li key={i}>{x}</li>)}</ul></div>}
     {deptNotice&&<p role="status" className="rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">{deptNotice}</p>}
     {!editTransaction&&lastSavedRow&&canShareOfficialReceipt(lastSavedRow)&&(
