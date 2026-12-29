@@ -6,6 +6,7 @@ import {
   APP_LANGUAGE_OPTIONS,
   TAB_LABELS,
   getCalendarLanguageForApp,
+  getPreferredAppLanguage,
   getRouteHeaderTitle,
   normalizeAppLanguage,
   translateUiText,
@@ -21,6 +22,21 @@ test('supports Marathi, Hindi, and English options and normalizes unknown values
   assert.equal(normalizeAppLanguage('en'), 'en');
   assert.equal(normalizeAppLanguage('fr'), 'mr');
   assert.equal(normalizeAppLanguage(null), 'mr');
+});
+
+test('loads per-user language metadata and defaults existing users to Marathi', () => {
+  assert.equal(getPreferredAppLanguage({ preferred_language: 'mr' }), 'mr');
+  assert.equal(getPreferredAppLanguage({ preferred_language: 'hi' }), 'hi');
+  assert.equal(getPreferredAppLanguage({ preferred_language: 'en' }), 'en');
+  assert.equal(getPreferredAppLanguage({ preferred_language: 'fr' }), 'mr');
+  assert.equal(getPreferredAppLanguage({}), 'mr');
+  assert.equal(getPreferredAppLanguage(null), 'mr');
+
+  const context = fs.readFileSync(path.resolve('src/contexts/LanguageContext.tsx'), 'utf8');
+  assert.ok(context.includes('preferred_language'));
+  assert.ok(context.includes('supabaseClient.auth.updateUser'));
+  assert.ok(context.includes("event === 'SIGNED_IN'"));
+  assert.ok(context.includes("event === 'SIGNED_OUT'"));
 });
 
 test('maps app language to calendar language cleanly', () => {
@@ -69,6 +85,10 @@ test('translateUiText translates Marathi phrases accurately and preserves whites
   assert.equal(translateUiText('अर्जदार / कुटुंबाचे नाव *', 'en'), 'Applicant / Family Name *');
   assert.equal(translateUiText('मंजूर', 'en'), 'Approved');
   assert.equal(translateUiText('सुरू असलेले कार्यक्रम', 'hi'), 'जारी कार्यक्रम');
+  assert.equal(translateUiText('दिनदर्शिका', 'en'), 'Dindarshika');
+  assert.equal(translateUiText('दिनदर्शिका', 'hi'), 'दिनदर्शिका');
+  assert.equal(translateUiText('दिनदर्शिका व तिथी', 'en'), 'Dindarshika & Tithi');
+
 
   // Untranslated user data / numbers / emails pass through unchanged
   assert.equal(translateUiText('cmccivil4@gmail.com', 'en'), 'cmccivil4@gmail.com');

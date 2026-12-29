@@ -12,9 +12,11 @@ import {
   LANGUAGE_UI_STRINGS,
   normalizeAppLanguage,
   translateUiText,
+  getPreferredAppLanguage,
   type AppLanguage,
 } from '../utils/i18n';
 import { CALENDAR_LANG_STORAGE_KEY } from '../utils/dailyPanchang';
+import { supabase } from '../lib/supabase';
 
 interface LanguageContextValue {
   language: AppLanguage;
@@ -66,6 +68,43 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   languageRef.current = language;
 
+  const applyAuthenticatedLanguage = useCallback((metadata: unknown) => {
+    const normalized = getPreferredAppLanguage(metadata);
+    setLanguageState(normalized);
+    try {
+      window.localStorage.setItem(APP_LANGUAGE_STORAGE_KEY, normalized);
+      window.localStorage.setItem(CALENDAR_LANG_STORAGE_KEY, normalized === 'en' ? 'en' : 'mr');
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  useEffect(() => {
+    const supabaseClient = supabase;
+    if (!supabaseClient) return;
+    let active = true;
+
+    void supabaseClient.auth.getUser().then(({ data, error }) => {
+      if (!active || error || !data.user) return;
+      applyAuthenticatedLanguage(data.user.user_metadata);
+    }).catch(() => {
+      // Keep the locally saved language if the auth lookup is temporarily unavailable.
+    });
+
+    const { data: { subscription } } = supabaseClient.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        applyAuthenticatedLanguage({ preferred_language: 'mr' });
+      } else if (session && (event === 'SIGNED_IN' || event === 'USER_UPDATED')) {
+        applyAuthenticatedLanguage(session.user.user_metadata);
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [applyAuthenticatedLanguage]);
+
   const setLanguage = useCallback((next: AppLanguage) => {
     const normalized = normalizeAppLanguage(next);
     setLanguageState(normalized);
@@ -74,6 +113,18 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       window.localStorage.setItem(CALENDAR_LANG_STORAGE_KEY, normalized === 'en' ? 'en' : 'mr');
     } catch {
       // Ignore storage access errors
+    }
+
+    const supabaseClient = supabase;
+    if (supabaseClient) {
+      void supabaseClient.auth.getUser().then(({ data, error }) => {
+        if (error || !data.user) return;
+        return supabaseClient.auth.updateUser({ data: { preferred_language: normalized } });
+      }).then((result) => {
+        if (result?.error) console.warn('[Language] Could not save user preference:', result.error.message);
+      }).catch((error) => {
+        console.warn('[Language] Could not save user preference:', error);
+      });
     }
   }, []);
 
