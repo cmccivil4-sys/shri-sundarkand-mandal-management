@@ -3,23 +3,37 @@ import {
   BookOpen,
   DownloadCloud,
   FileText,
+  Flame,
+  Image as ImageIcon,
   Info,
+  LayoutGrid,
+  Pencil,
   Plus,
+  Rows3,
+  Save,
+  ScrollText,
   Search,
+  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { Modal } from '../components/common/Modal';
 import { SundarkandReader } from '../components/bhajan/SundarkandReader';
+import { BhajanCoverEditor } from '../components/bhajan/BhajanCoverEditor';
 import { bhajanCollectionService } from '../services/bhajanCollectionService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { getRolePermissions } from '../utils/rolePermissions';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import {
+  DEFAULT_BHAJAN_COLLECTION_COVER,
   filterBhajanDocuments,
   formatBhajanFileSize,
+  getBhajanCoverThemeMeta,
+  isSafeCoverImageUrl,
   validateBhajanFile,
   type BhajanCategory,
+  type BhajanCollectionCover,
+  type BhajanCoverTheme,
   type BhajanDocument,
   type BhajanLanguage,
 } from '../utils/bhajan';
@@ -44,10 +58,33 @@ const BhajanCollection: React.FC = () => {
   const debouncedQuery = useDebouncedValue(query, 300);
   const [languageFilter, setLanguageFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [viewMode, setViewMode] = useState<'icon' | 'card'>('icon');
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Bhajan Sangrah main cover page state
+  const [collectionCover, setCollectionCover] = useState<BhajanCollectionCover>(() =>
+    bhajanCollectionService.getCollectionCover(),
+  );
+  const [coverModalOpen, setCoverModalOpen] = useState(false);
+  const [coverDraftTitle, setCoverDraftTitle] = useState('');
+  const [coverDraftSubtitle, setCoverDraftSubtitle] = useState('');
+  const [coverDraftTheme, setCoverDraftTheme] = useState<BhajanCoverTheme>('cream');
+  const [coverDraftImageUrl, setCoverDraftImageUrl] = useState<string | undefined>(undefined);
 
   // Reader modal for Unicode text
   const [activeDoc, setActiveDoc] = useState<BhajanDocument | null>(null);
+
+  // Edit Bhajan modal (Admin / Co-Admin only)
+  const [editingDoc, setEditingDoc] = useState<BhajanDocument | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editFirstLine, setEditFirstLine] = useState('');
+  const [editLanguage, setEditLanguage] = useState<BhajanLanguage>('मराठी');
+  const [editCategory, setEditCategory] = useState<BhajanCategory>('भजन');
+  const [editUnicodeText, setEditUnicodeText] = useState('');
+  const [editCoverTheme, setEditCoverTheme] = useState<BhajanCoverTheme>('cream');
+  const [editCoverImageUrl, setEditCoverImageUrl] = useState<string | undefined>(undefined);
+  const [editError, setEditError] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
 
   // Upload modal (Admin / Co-Admin only)
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -56,6 +93,8 @@ const BhajanCollection: React.FC = () => {
   const [language, setLanguage] = useState<BhajanLanguage>('मराठी');
   const [category, setCategory] = useState<BhajanCategory>('भजन');
   const [unicodeText, setUnicodeText] = useState('');
+  const [uploadCoverTheme, setUploadCoverTheme] = useState<BhajanCoverTheme>('cream');
+  const [uploadCoverImageUrl, setUploadCoverImageUrl] = useState<string | undefined>(undefined);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadError, setUploadError] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -95,9 +134,82 @@ const BhajanCollection: React.FC = () => {
     setLanguage('मराठी');
     setCategory('भजन');
     setUnicodeText('');
+    setUploadCoverTheme('cream');
+    setUploadCoverImageUrl(undefined);
     setSelectedFile(null);
     setUploadError('');
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const openCoverEditor = () => {
+    if (!canManage) return;
+    setCoverDraftTitle(collectionCover.title);
+    setCoverDraftSubtitle(collectionCover.subtitle);
+    setCoverDraftTheme(collectionCover.theme);
+    setCoverDraftImageUrl(collectionCover.imageUrl);
+    setCoverModalOpen(true);
+  };
+
+  const handleSaveCollectionCover = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canManage) return;
+    const updated = bhajanCollectionService.saveCollectionCover({
+      title: coverDraftTitle,
+      subtitle: coverDraftSubtitle,
+      theme: coverDraftTheme,
+      imageUrl: coverDraftImageUrl,
+    });
+    setCollectionCover(updated);
+    setCoverModalOpen(false);
+    setNotice({ type: 'ok', text: 'भजन संग्रहाचे मुखपृष्ठ अद्ययावत केले.' });
+  };
+
+  const handleResetCollectionCover = () => {
+    setCoverDraftTitle(DEFAULT_BHAJAN_COLLECTION_COVER.title);
+    setCoverDraftSubtitle(DEFAULT_BHAJAN_COLLECTION_COVER.subtitle);
+    setCoverDraftTheme(DEFAULT_BHAJAN_COLLECTION_COVER.theme);
+    setCoverDraftImageUrl(undefined);
+  };
+
+  const openEditDoc = (doc: BhajanDocument) => {
+    if (!canManage) return;
+    setEditingDoc(doc);
+    setEditTitle(doc.title);
+    setEditFirstLine(doc.firstLine);
+    setEditLanguage(doc.language);
+    setEditCategory(doc.category);
+    setEditUnicodeText(doc.unicodeText ?? '');
+    setEditCoverTheme(doc.coverTheme ?? 'cream');
+    setEditCoverImageUrl(doc.coverImageUrl);
+    setEditError('');
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canManage || !editingDoc) return;
+    setEditError('');
+    setSavingEdit(true);
+    try {
+      const updated = await bhajanCollectionService.updateDocument(editingDoc.id, {
+        title: editTitle,
+        firstLine: editFirstLine,
+        language: editLanguage,
+        category: editCategory,
+        unicodeText: editUnicodeText,
+        coverTheme: editCoverTheme,
+        coverImageUrl: editCoverImageUrl,
+      });
+      setNotice({ type: 'ok', text: `"${updated.title}" यशस्वीरित्या अद्ययावत केले.` });
+      if (activeDoc?.id === updated.id) {
+        setActiveDoc(updated);
+      }
+      setEditingDoc(null);
+      await loadAll();
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'भजन अद्ययावत करता आले नाही.');
+    } finally {
+      setSavingEdit(false);
+    }
   };
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
@@ -123,10 +235,12 @@ const BhajanCollection: React.FC = () => {
         category,
         unicodeText,
         file: selectedFile,
+        coverTheme: uploadCoverTheme,
+        coverImageUrl: uploadCoverImageUrl,
       });
       setNotice({
         type: 'ok',
-        text: `"${created.title}" भजन संग्रह यादीत (Frontend Preview) जोडले गेले.`,
+        text: `"${created.title}" भजन संग्रह यादीत जोडले गेले.`,
       });
       resetUploadForm();
       setUploadOpen(false);
@@ -166,33 +280,89 @@ const BhajanCollection: React.FC = () => {
     });
   };
 
+  const mainCoverTheme = getBhajanCoverThemeMeta(collectionCover.theme);
+  const mainCoverHasImage = isSafeCoverImageUrl(collectionCover.imageUrl);
+
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-3 rounded-xl border border-gold-light bg-cream px-4 py-4 sm:flex-row sm:items-center sm:px-5">
-        <div className="min-w-0">
-          <h2 className="page-title text-maroon flex items-center gap-2">
-            <BookOpen className="h-5 w-5 sm:h-6 sm:w-6 text-forest shrink-0" />
-            <span>भजन संग्रह</span>
-          </h2>
-          <p className="mt-1 body-copy text-[#6B4E3B]">
-            सुंदरकांड वाचक, भजन-आरती संग्रह, पहिली ओळ/भाषा/वर्गानुसार शोध व ऑफलाइन वाचन सुविधा.
-          </p>
-        </div>
-
-        {canManage && (
-          <button
-            type="button"
-            onClick={() => {
-              resetUploadForm();
-              setUploadOpen(true);
-            }}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-maroon px-4 py-2 text-sm font-medium text-[#FFF9EC] shadow-sm hover:bg-[#5c1618] transition"
-          >
-            <Plus className="h-4 w-4" />
-            <span>नवीन भजन / फाइल जोडा</span>
-          </button>
+      {/* Editable Bhajan Sangrah Cover Page Banner */}
+      <div
+        className={`relative overflow-hidden rounded-2xl border px-4 py-5 shadow-sm sm:px-6 sm:py-6 ${
+          mainCoverHasImage ? 'border-[#D7AD52] bg-[#3B1810]' : mainCoverTheme.bannerClass
+        }`}
+      >
+        {mainCoverHasImage && (
+          <>
+            <img
+              src={collectionCover.imageUrl}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-r from-[#2D0E0E]/85 via-[#4A1A13]/65 to-[#2D0E0E]/45"
+            />
+          </>
         )}
+
+        <div className="relative z-10 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="min-w-0">
+            <h2
+              className={`page-title flex items-center gap-2 ${
+                mainCoverHasImage ? 'text-[#FFF9EC]' : mainCoverTheme.textClass
+              }`}
+            >
+              <BookOpen
+                className={`h-5 w-5 sm:h-6 sm:w-6 shrink-0 ${
+                  mainCoverHasImage || collectionCover.theme !== 'cream'
+                    ? 'text-[#FFE59A]'
+                    : 'text-forest'
+                }`}
+              />
+              <span className="break-words">{collectionCover.title}</span>
+            </h2>
+            <p
+              className={`mt-1 body-copy ${
+                mainCoverHasImage ? 'text-[#FDECC8]' : mainCoverTheme.subTextClass
+              }`}
+            >
+              {collectionCover.subtitle}
+            </p>
+          </div>
+
+          {canManage && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={openCoverEditor}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold shadow-sm transition ${
+                  mainCoverHasImage || collectionCover.theme !== 'cream'
+                    ? 'border-[#F5D37A]/80 bg-white/15 text-[#FFF9EC] hover:bg-white/25'
+                    : 'border-[#D7AD52] bg-[#FFFBF2] text-[#7A231D] hover:bg-amber-100'
+                }`}
+              >
+                <ImageIcon className="h-4 w-4" aria-hidden="true" />
+                <span>मुखपृष्ठ संपादित करा</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  resetUploadForm();
+                  setUploadOpen(true);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs sm:text-sm font-medium shadow-sm transition ${
+                  mainCoverHasImage || collectionCover.theme !== 'cream'
+                    ? 'bg-[#FFE59A] text-[#5C1618] hover:bg-[#F7D774]'
+                    : 'bg-maroon text-[#FFF9EC] hover:bg-[#5c1618]'
+                }`}
+              >
+                <Plus className="h-4 w-4" />
+                <span>नवीन भजन / फाइल जोडा</span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Prominent Sundarkand Reader section INSIDE Bhajan Collection (NOT a 9th tab) */}
@@ -205,9 +375,45 @@ const BhajanCollection: React.FC = () => {
             <FileText className="h-5 w-5 text-forest shrink-0" />
             <span>भजन, आरती व स्तोत्र दस्तऐवज</span>
           </h3>
-          <span className="text-xs font-medium text-stone-500 tabular-nums">
-            एकूण: {filteredDocs.length}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-stone-500 tabular-nums">
+              एकूण: {filteredDocs.length}
+            </span>
+            <div
+              role="group"
+              aria-label="दस्तऐवज दृश्य प्रकार"
+              className="inline-flex rounded-lg border border-gold-light bg-white p-0.5 shadow-sm"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode('icon')}
+                aria-pressed={viewMode === 'icon'}
+                title="लहान आयकॉन दृश्य"
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition ${
+                  viewMode === 'icon'
+                    ? 'bg-maroon text-[#FFF9EC]'
+                    : 'text-[#6B4E3B] hover:bg-cream'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">आयकॉन</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('card')}
+                aria-pressed={viewMode === 'card'}
+                title="तपशीलवार कार्ड दृश्य"
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition ${
+                  viewMode === 'card'
+                    ? 'bg-maroon text-[#FFF9EC]'
+                    : 'text-[#6B4E3B] hover:bg-cream'
+                }`}
+              >
+                <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">कार्ड</span>
+              </button>
+            </div>
+          </div>
         </div>
 
         {!backendConnected && (
@@ -275,16 +481,38 @@ const BhajanCollection: React.FC = () => {
 
         {/* Document Cards */}
         {loading ? (
-          <div role="status" aria-label="भजन संग्रह लोड होत आहे" className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }, (_, index) => (
-              <div key={index} aria-hidden="true" className="space-y-3 rounded-xl border border-gold-light/70 bg-white p-4">
-                <div className="h-5 w-2/3 animate-pulse rounded bg-stone-200" />
-                <div className="h-4 w-full animate-pulse rounded bg-stone-100" />
-                <div className="h-4 w-1/2 animate-pulse rounded bg-stone-100" />
-                <div className="mt-4 h-8 w-24 animate-pulse rounded-lg bg-amber-100" />
-              </div>
-            ))}
-          </div>
+          viewMode === 'icon' ? (
+            <div
+              role="status"
+              aria-label="भजन संग्रह लोड होत आहे"
+              className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+            >
+              {Array.from({ length: 8 }, (_, index) => (
+                <div
+                  key={index}
+                  aria-hidden="true"
+                  className="overflow-hidden rounded-xl border border-gold-light/70 bg-white"
+                >
+                  <div className="h-20 w-full animate-pulse bg-amber-100/70" />
+                  <div className="space-y-1.5 p-2.5">
+                    <div className="h-3.5 w-4/5 animate-pulse rounded bg-stone-200" />
+                    <div className="h-2.5 w-1/2 animate-pulse rounded bg-stone-100" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div role="status" aria-label="भजन संग्रह लोड होत आहे" className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 6 }, (_, index) => (
+                <div key={index} aria-hidden="true" className="space-y-3 rounded-xl border border-gold-light/70 bg-white p-4">
+                  <div className="h-5 w-2/3 animate-pulse rounded bg-stone-200" />
+                  <div className="h-4 w-full animate-pulse rounded bg-stone-100" />
+                  <div className="h-4 w-1/2 animate-pulse rounded bg-stone-100" />
+                  <div className="mt-4 h-8 w-24 animate-pulse rounded-lg bg-amber-100" />
+                </div>
+              ))}
+            </div>
+          )
         ) : filteredDocs.length === 0 ? (
           <div className="rounded-xl border border-dashed border-gold-light bg-white px-4 py-10 text-center space-y-1.5">
             <FileText className="mx-auto h-8 w-8 text-stone-400" aria-hidden="true" />
@@ -299,69 +527,257 @@ const BhajanCollection: React.FC = () => {
                 : 'मंडळ प्रशासकांनी दस्तऐवज जोडल्यानंतर येथे वाचण्यासाठी व ऑफलाइन जतन करण्यासाठी उपलब्ध होतील.'}
             </p>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
-            {filteredDocs.map((doc) => (
-              <article
-                key={doc.id}
-                className="flex flex-col justify-between rounded-xl border border-gold-light/80 bg-white p-4 shadow-sm space-y-3"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <h4 className="font-bold text-maroon break-words">{doc.title}</h4>
-                    <span className="shrink-0 rounded-md border border-stone-200 bg-cream px-2 py-0.5 text-[11px] font-semibold text-maroon">
-                      {doc.fileType}
-                    </span>
-                  </div>
-                  <p className="text-sm text-[#6B4E3B] line-clamp-2">&ldquo;{doc.firstLine}&rdquo;</p>
-                  <div className="flex flex-wrap gap-1.5 text-[11.5px]">
-                    <span className="rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-amber-900">
-                      {doc.language}
-                    </span>
-                    <span className="rounded bg-stone-100 px-2 py-0.5 text-stone-700">
-                      {doc.category}
-                    </span>
-                    <span className="rounded bg-stone-50 px-2 py-0.5 text-stone-500 tabular-nums">
-                      {formatBhajanFileSize(doc.fileSizeBytes)}
-                    </span>
-                  </div>
-                </div>
+        ) : viewMode === 'icon' ? (
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+            {filteredDocs.map((doc) => {
+              const hasCoverImage = isSafeCoverImageUrl(doc.coverImageUrl);
+              const themeMeta = getBhajanCoverThemeMeta(doc.coverTheme);
+              const CategoryIcon =
+                doc.category === 'आरती'
+                  ? Flame
+                  : doc.category === 'स्तोत्र' || doc.category === 'चालिसा'
+                    ? ScrollText
+                    : doc.category === 'सुंदरकांड संदर्भ'
+                      ? Sparkles
+                      : BookOpen;
 
-                <div className="flex flex-wrap items-center gap-2 border-t border-stone-100 pt-2.5">
+              return (
+                <article
+                  key={doc.id}
+                  className="group flex flex-col overflow-hidden rounded-xl border border-gold-light/85 bg-white shadow-sm transition hover:border-maroon/45 hover:shadow-md"
+                >
                   <button
                     type="button"
                     onClick={() => setActiveDoc(doc)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-maroon px-3 py-1.5 text-xs font-medium text-[#FFF9EC] hover:bg-[#5c1618]"
+                    className="flex flex-1 flex-col text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-maroon"
                   >
-                    <BookOpen className="h-3.5 w-3.5" />
-                    <span>वाचा</span>
+                    <div
+                      className={`relative flex h-20 w-full items-center justify-center overflow-hidden border-b border-gold-light/50 sm:h-24 ${
+                        hasCoverImage
+                          ? 'bg-[#3B1810]'
+                          : `bg-gradient-to-br ${themeMeta.cardStripClass}`
+                      }`}
+                    >
+                      {hasCoverImage ? (
+                        <>
+                          <img
+                            src={doc.coverImageUrl}
+                            alt={`${doc.title} मुखपृष्ठ`}
+                            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                          />
+                          <div
+                            aria-hidden="true"
+                            className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/15"
+                          />
+                        </>
+                      ) : (
+                        <span
+                          className={`flex h-10 w-10 items-center justify-center rounded-xl border shadow-sm transition duration-200 group-hover:scale-105 ${
+                            !doc.coverTheme || doc.coverTheme === 'cream'
+                              ? 'border-[#D7AD52]/70 bg-white/80 text-maroon'
+                              : 'border-white/25 bg-white/15 text-[#FFE59A]'
+                          }`}
+                        >
+                          <CategoryIcon className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                      )}
+
+                      <span
+                        className={`absolute right-1.5 top-1.5 max-w-[80%] truncate rounded px-1.5 py-0.5 text-[9.5px] font-semibold leading-tight ${
+                          hasCoverImage
+                            ? 'bg-black/55 text-[#FFF9EC] backdrop-blur-sm'
+                            : !doc.coverTheme || doc.coverTheme === 'cream'
+                              ? 'bg-white/85 text-maroon'
+                              : 'bg-black/25 text-[#FFF9EC]'
+                        }`}
+                      >
+                        {doc.category}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-1 flex-col justify-between p-2.5">
+                      <h4 className="line-clamp-2 text-xs font-bold leading-snug text-maroon">
+                        {doc.title}
+                      </h4>
+                      <p className="mt-1 truncate text-[10.5px] text-[#6B4E3B]">
+                        {doc.language} · {doc.isBuiltIn ? 'वाचन' : doc.fileType}
+                      </p>
+                    </div>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleToggleOffline(doc)}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
-                      doc.offlineAvailable
-                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                        : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-50'
-                    }`}
-                  >
-                    <DownloadCloud className="h-3.5 w-3.5" />
-                    <span>{doc.offlineAvailable ? 'ऑफलाइन सज्ज' : 'ऑफलाइन'}</span>
-                  </button>
-                  {canManage && (
+
+                  <div className="flex items-center justify-between gap-1 border-t border-stone-100 bg-[#FFFCF5] px-2 py-1.5">
                     <button
                       type="button"
-                      onClick={() => void handleDelete(doc)}
-                      aria-label={`${doc.title} हटवा`}
-                      className="ml-auto inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+                      onClick={() => void handleToggleOffline(doc)}
+                      title={doc.offlineAvailable ? 'ऑफलाइन सज्ज' : 'ऑफलाइन जतन करा'}
+                      aria-label={
+                        doc.offlineAvailable
+                          ? `${doc.title} ऑफलाइन सज्ज`
+                          : `${doc.title} ऑफलाइन जतन करा`
+                      }
+                      className={`inline-flex h-7 w-7 items-center justify-center rounded-md border transition ${
+                        doc.offlineAvailable
+                          ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                          : 'border-stone-200 bg-white text-stone-500 hover:bg-stone-100'
+                      }`}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>हटवा</span>
+                      <DownloadCloud className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
+
+                    <div className="flex items-center gap-1">
+                      {canManage && (
+                        <button
+                          type="button"
+                          onClick={() => openEditDoc(doc)}
+                          title="संपादित करा"
+                          aria-label={`${doc.title} संपादित करा`}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#D7AD52] bg-[#FFFBF2] text-[#7A231D] transition hover:bg-amber-100"
+                        >
+                          <Pencil className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      )}
+                      {canManage && !doc.isBuiltIn && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(doc)}
+                          title="हटवा"
+                          aria-label={`${doc.title} हटवा`}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-red-200 bg-red-50 text-red-700 transition hover:bg-red-100"
+                        >
+                          <Trash2 className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+            {filteredDocs.map((doc) => {
+              const hasCoverImage = isSafeCoverImageUrl(doc.coverImageUrl);
+              const hasCustomTheme = Boolean(doc.coverTheme && doc.coverTheme !== 'cream');
+              const themeMeta = getBhajanCoverThemeMeta(doc.coverTheme);
+              return (
+                <article
+                  key={doc.id}
+                  className="flex flex-col justify-between overflow-hidden rounded-xl border border-gold-light/80 bg-white shadow-sm"
+                >
+                  {(hasCoverImage || hasCustomTheme) && (
+                    <div
+                      className={`relative h-28 w-full overflow-hidden border-b border-gold-light/60 ${
+                        hasCoverImage
+                          ? 'bg-[#3B1810]'
+                          : `bg-gradient-to-r ${themeMeta.cardStripClass}`
+                      }`}
+                    >
+                      {hasCoverImage ? (
+                        <>
+                          <img
+                            src={doc.coverImageUrl}
+                            alt={`${doc.title} मुखपृष्ठ`}
+                            className="h-full w-full object-cover"
+                          />
+                          <div
+                            aria-hidden="true"
+                            className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent"
+                          />
+                        </>
+                      ) : null}
+                      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-3.5 py-2.5">
+                        <span
+                          className={`truncate text-sm font-bold ${
+                            hasCoverImage ? 'text-[#FFF9EC]' : ''
+                          }`}
+                        >
+                          {doc.title}
+                        </span>
+                        <span
+                          className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                            hasCoverImage
+                              ? 'bg-black/45 text-[#FFE59A] backdrop-blur-sm'
+                              : 'bg-white/25 text-current'
+                          }`}
+                        >
+                          {doc.category}
+                        </span>
+                      </div>
+                    </div>
                   )}
-                </div>
-              </article>
-            ))}
+
+                  <div className="flex flex-1 flex-col justify-between p-4 space-y-3">
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <h4 className="font-bold text-maroon break-words">{doc.title}</h4>
+                        <span className="shrink-0 rounded-md border border-stone-200 bg-cream px-2 py-0.5 text-[11px] font-semibold text-maroon">
+                          {doc.isBuiltIn ? 'अंगभूत' : doc.fileType}
+                        </span>
+                      </div>
+                      <p className="text-sm text-[#6B4E3B] line-clamp-2">&ldquo;{doc.firstLine}&rdquo;</p>
+                      <div className="flex flex-wrap gap-1.5 text-[11.5px]">
+                        <span className="rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-amber-900">
+                          {doc.language}
+                        </span>
+                        <span className="rounded bg-stone-100 px-2 py-0.5 text-stone-700">
+                          {doc.category}
+                        </span>
+                        {!doc.isBuiltIn && (
+                          <span className="rounded bg-stone-50 px-2 py-0.5 text-stone-500 tabular-nums">
+                            {formatBhajanFileSize(doc.fileSizeBytes)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 border-t border-stone-100 pt-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setActiveDoc(doc)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-maroon px-3 py-1.5 text-xs font-medium text-[#FFF9EC] hover:bg-[#5c1618]"
+                      >
+                        <BookOpen className="h-3.5 w-3.5" />
+                        <span>वाचा</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleOffline(doc)}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
+                          doc.offlineAvailable
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                            : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-50'
+                        }`}
+                      >
+                        <DownloadCloud className="h-3.5 w-3.5" />
+                        <span>{doc.offlineAvailable ? 'ऑफलाइन सज्ज' : 'ऑफलाइन'}</span>
+                      </button>
+                      {canManage && (
+                        <button
+                          type="button"
+                          onClick={() => openEditDoc(doc)}
+                          aria-label={`${doc.title} संपादित करा`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#D7AD52] bg-[#FFFBF2] px-2.5 py-1.5 text-xs font-medium text-[#7A231D] hover:bg-amber-100"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span>संपादित करा</span>
+                        </button>
+                      )}
+                      {canManage && !doc.isBuiltIn && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(doc)}
+                          aria-label={`${doc.title} हटवा`}
+                          className="ml-auto inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>हटवा</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </section>
@@ -375,14 +791,73 @@ const BhajanCollection: React.FC = () => {
       >
         {activeDoc && (
           <div className="space-y-4">
-            <div className="flex flex-wrap gap-2 text-xs text-stone-600">
-              <span className="rounded bg-cream border border-gold-light px-2 py-0.5 font-medium text-maroon">
-                {activeDoc.language}
-              </span>
-              <span className="rounded bg-stone-100 px-2 py-0.5">{activeDoc.category}</span>
-              <span className="rounded bg-stone-100 px-2 py-0.5 tabular-nums">
-                {activeDoc.fileName} ({formatBhajanFileSize(activeDoc.fileSizeBytes)})
-              </span>
+            {(isSafeCoverImageUrl(activeDoc.coverImageUrl) ||
+              (activeDoc.coverTheme && activeDoc.coverTheme !== 'cream')) && (
+              <div
+                className={`relative overflow-hidden rounded-xl border px-4 py-5 ${
+                  isSafeCoverImageUrl(activeDoc.coverImageUrl)
+                    ? 'border-[#D7AD52] bg-[#3B1810]'
+                    : getBhajanCoverThemeMeta(activeDoc.coverTheme).bannerClass
+                }`}
+              >
+                {isSafeCoverImageUrl(activeDoc.coverImageUrl) && (
+                  <>
+                    <img
+                      src={activeDoc.coverImageUrl}
+                      alt={`${activeDoc.title} मुखपृष्ठ`}
+                      className="absolute inset-0 h-full w-full object-cover"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-gradient-to-r from-[#2D0E0E]/85 via-[#4A1A13]/60 to-transparent"
+                    />
+                  </>
+                )}
+                <div className="relative z-10">
+                  <p
+                    className={`text-lg font-bold ${
+                      isSafeCoverImageUrl(activeDoc.coverImageUrl)
+                        ? 'text-[#FFF9EC]'
+                        : getBhajanCoverThemeMeta(activeDoc.coverTheme).textClass
+                    }`}
+                  >
+                    {activeDoc.title}
+                  </p>
+                  <p
+                    className={`mt-0.5 text-xs ${
+                      isSafeCoverImageUrl(activeDoc.coverImageUrl)
+                        ? 'text-[#FDECC8]'
+                        : getBhajanCoverThemeMeta(activeDoc.coverTheme).subTextClass
+                    }`}
+                  >
+                    {activeDoc.firstLine}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2 text-xs text-stone-600">
+                <span className="rounded bg-cream border border-gold-light px-2 py-0.5 font-medium text-maroon">
+                  {activeDoc.language}
+                </span>
+                <span className="rounded bg-stone-100 px-2 py-0.5">{activeDoc.category}</span>
+                {!activeDoc.isBuiltIn && (
+                  <span className="rounded bg-stone-100 px-2 py-0.5 tabular-nums">
+                    {activeDoc.fileName} ({formatBhajanFileSize(activeDoc.fileSizeBytes)})
+                  </span>
+                )}
+              </div>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => openEditDoc(activeDoc)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#D7AD52] bg-[#FFFBF2] px-3 py-1.5 text-xs font-semibold text-[#7A231D] hover:bg-amber-100"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  <span>संपादित करा / मुखपृष्ठ</span>
+                </button>
+              )}
             </div>
             {activeDoc.unicodeText ? (
               <div className="rounded-xl border border-gold-light/70 bg-[#FFFCF5] p-4 whitespace-pre-line text-base leading-relaxed text-[#3B2111]">
@@ -399,6 +874,194 @@ const BhajanCollection: React.FC = () => {
           </div>
         )}
       </Modal>
+
+      {/* Admin / Co-Admin Bhajan Sangrah Main Cover Page Edit Modal */}
+      {canManage && (
+        <Modal
+          isOpen={coverModalOpen}
+          onClose={() => setCoverModalOpen(false)}
+          title="भजन संग्रह मुखपृष्ठ संपादित करा"
+          maxWidthClass="max-w-2xl"
+        >
+          <form onSubmit={handleSaveCollectionCover} className="space-y-4">
+            <div className="grid grid-cols-1 gap-3">
+              <div>
+                <label className="mb-1 block text-xs sm:text-sm font-medium text-stone-700">
+                  मुखपृष्ठ शीर्षक
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={coverDraftTitle}
+                  onChange={(e) => setCoverDraftTitle(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                  placeholder="भजन संग्रह"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs sm:text-sm font-medium text-stone-700">
+                  मुखपृष्ठ उपशीर्षक / माहिती
+                </label>
+                <textarea
+                  rows={2}
+                  value={coverDraftSubtitle}
+                  onChange={(e) => setCoverDraftSubtitle(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                  placeholder="भजन, आरती, स्तोत्र आणि सुंदरकांड वाचन..."
+                />
+              </div>
+            </div>
+
+            <BhajanCoverEditor
+              previewTitle={coverDraftTitle}
+              previewSubtitle={coverDraftSubtitle}
+              theme={coverDraftTheme}
+              imageUrl={coverDraftImageUrl}
+              onThemeChange={setCoverDraftTheme}
+              onImageUrlChange={setCoverDraftImageUrl}
+              onResetAll={handleResetCollectionCover}
+            />
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCoverModalOpen(false)}
+                className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700"
+              >
+                रद्द करा
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-maroon px-4 py-2 text-sm font-medium text-[#FFF9EC] hover:bg-[#5c1618]"
+              >
+                <Save className="h-4 w-4" />
+                <span>मुखपृष्ठ जतन करा</span>
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Admin / Co-Admin Edit Bhajan + Cover Modal */}
+      {canManage && editingDoc && (
+        <Modal
+          isOpen={Boolean(editingDoc)}
+          onClose={() => !savingEdit && setEditingDoc(null)}
+          title={`संपादित करा: ${editingDoc.title}`}
+          maxWidthClass="max-w-2xl"
+        >
+          <form onSubmit={(e) => void handleEditSubmit(e)} className="space-y-4">
+            {editError && (
+              <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs sm:text-sm text-red-700">
+                {editError}
+              </p>
+            )}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs sm:text-sm font-medium text-stone-700">
+                  शीर्षक *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs sm:text-sm font-medium text-stone-700">
+                  पहिली ओळ *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editFirstLine}
+                  onChange={(e) => setEditFirstLine(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs sm:text-sm font-medium text-stone-700">भाषा</label>
+                <select
+                  value={editLanguage}
+                  onChange={(e) => setEditLanguage(e.target.value as BhajanLanguage)}
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                >
+                  {LANGUAGES.map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs sm:text-sm font-medium text-stone-700">वर्ग</label>
+                <select
+                  value={editCategory}
+                  onChange={(e) => setEditCategory(e.target.value as BhajanCategory)}
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs sm:text-sm font-medium text-stone-700">
+                  संपूर्ण Unicode मजकूर
+                </label>
+                <textarea
+                  rows={6}
+                  value={editUnicodeText}
+                  onChange={(e) => setEditUnicodeText(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm leading-relaxed"
+                  placeholder="मंजूर मराठी/हिंदी/संस्कृत Unicode मजकूर..."
+                />
+              </div>
+            </div>
+
+            <BhajanCoverEditor
+              previewTitle={editTitle}
+              previewSubtitle={editFirstLine}
+              theme={editCoverTheme}
+              imageUrl={editCoverImageUrl}
+              onThemeChange={setEditCoverTheme}
+              onImageUrlChange={setEditCoverImageUrl}
+              onResetAll={() => {
+                setEditCoverTheme('cream');
+                setEditCoverImageUrl(undefined);
+              }}
+            />
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={savingEdit}
+                onClick={() => setEditingDoc(null)}
+                className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700"
+              >
+                रद्द करा
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-maroon px-4 py-2 text-sm font-medium text-[#FFF9EC] hover:bg-[#5c1618] disabled:opacity-50"
+              >
+                <Save className="h-4 w-4" />
+                <span>{savingEdit ? 'जतन होत आहे…' : 'बदल जतन करा'}</span>
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
       {/* Admin / Co-Admin Upload Modal */}
       {canManage && (
@@ -517,6 +1180,17 @@ const BhajanCollection: React.FC = () => {
                   onChange={(e) => setUnicodeText(e.target.value)}
                   className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
                   placeholder="मंजूर मराठी/हिंदी/संस्कृत Unicode मजकूर येथे पेस्ट करा…"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <BhajanCoverEditor
+                  previewTitle={title}
+                  previewSubtitle={firstLine}
+                  theme={uploadCoverTheme}
+                  imageUrl={uploadCoverImageUrl}
+                  onThemeChange={setUploadCoverTheme}
+                  onImageUrlChange={setUploadCoverImageUrl}
                 />
               </div>
             </div>
