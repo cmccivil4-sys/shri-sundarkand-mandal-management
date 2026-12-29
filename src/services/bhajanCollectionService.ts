@@ -1,5 +1,6 @@
 import {
   DEFAULT_BHAJAN_COLLECTION_COVER,
+  applyBhajanOrder,
   isSafeCoverImageUrl,
   validateBhajanFile,
   type BhajanCategory,
@@ -40,11 +41,17 @@ export interface BhajanCollectionAdapter {
   getCollectionCover(): BhajanCollectionCover;
   saveCollectionCover(cover: BhajanCollectionCover): BhajanCollectionCover;
   resetCollectionCover(): BhajanCollectionCover;
+  getFavoriteIds(): string[];
+  saveFavoriteIds(ids: string[]): string[];
+  getOrderIds(): string[];
+  saveOrderIds(ids: string[]): string[];
 }
 
 const EDITS_STORAGE_KEY = 'bhajan_collection_edits_v1';
 const COVER_STORAGE_KEY = 'bhajan_collection_cover_v1';
 const CUSTOM_DOCS_STORAGE_KEY = 'bhajan_collection_custom_docs_v1';
+const FAVORITES_STORAGE_KEY = 'bhajan_collection_favorites_v1';
+const ORDER_STORAGE_KEY = 'bhajan_collection_order_v1';
 
 type BhajanOverrideMap = Record<string, Partial<BhajanUpdateInput>>;
 
@@ -69,6 +76,19 @@ function writeJsonStorage<T>(key: string, value: T): void {
   }
 }
 
+function sanitizeIdList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item === 'string' && item.trim() && !seen.has(item)) {
+      seen.add(item);
+      out.push(item);
+    }
+  }
+  return out;
+}
+
 function sanitizeCoverImage(url?: string): string | undefined {
   if (!url) return undefined;
   const trimmed = url.trim();
@@ -88,7 +108,7 @@ function loadCustomDocs(): BhajanDocument[] {
 /**
  * Isolated frontend-only adapter for Bhajan Collection.
  * Seeded with public-domain Marathi, Hindi, and Sanskrit devotional lyrics.
- * Edits and cover page preferences persist in browser storage until remote
+ * Edits, favorites, sequence order, and cover page preferences persist in browser storage until remote
  * backend storage is connected.
  */
 let memoryOverrides: BhajanOverrideMap = loadOverrides();
@@ -121,8 +141,10 @@ export const bhajanCollectionService: BhajanCollectionAdapter = {
       ...applyOverride(doc),
       offlineAvailable: offlinePreferences.has(doc.id),
     }));
+    const savedOrder = sanitizeIdList(readJsonStorage<unknown>(ORDER_STORAGE_KEY, []));
+    const ordered = applyBhajanOrder(merged, savedOrder);
     return {
-      items: merged,
+      items: ordered,
       backendConnected: false,
     };
   },
@@ -217,6 +239,10 @@ export const bhajanCollectionService: BhajanCollectionAdapter = {
       memoryOverrides = nextOverrides;
       writeJsonStorage(EDITS_STORAGE_KEY, memoryOverrides);
     }
+    const favs = sanitizeIdList(readJsonStorage<unknown>(FAVORITES_STORAGE_KEY, [])).filter((x) => x !== id);
+    writeJsonStorage(FAVORITES_STORAGE_KEY, favs);
+    const order = sanitizeIdList(readJsonStorage<unknown>(ORDER_STORAGE_KEY, [])).filter((x) => x !== id);
+    writeJsonStorage(ORDER_STORAGE_KEY, order);
     offlinePreferences.delete(id);
   },
 
@@ -262,5 +288,25 @@ export const bhajanCollectionService: BhajanCollectionAdapter = {
       // Ignore
     }
     return defaults;
+  },
+
+  getFavoriteIds(): string[] {
+    return sanitizeIdList(readJsonStorage<unknown>(FAVORITES_STORAGE_KEY, []));
+  },
+
+  saveFavoriteIds(ids: string[]): string[] {
+    const clean = sanitizeIdList(ids);
+    writeJsonStorage(FAVORITES_STORAGE_KEY, clean);
+    return clean;
+  },
+
+  getOrderIds(): string[] {
+    return sanitizeIdList(readJsonStorage<unknown>(ORDER_STORAGE_KEY, []));
+  },
+
+  saveOrderIds(ids: string[]): string[] {
+    const clean = sanitizeIdList(ids);
+    writeJsonStorage(ORDER_STORAGE_KEY, clean);
+    return clean;
   },
 };

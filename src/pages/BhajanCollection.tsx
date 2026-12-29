@@ -1,9 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowUpDown,
   BookOpen,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   DownloadCloud,
   FileText,
   Flame,
+  Heart,
   Image as ImageIcon,
   Info,
   LayoutGrid,
@@ -26,10 +33,13 @@ import { getRolePermissions } from '../utils/rolePermissions';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import {
   DEFAULT_BHAJAN_COLLECTION_COVER,
+  applyBhajanOrder,
   filterBhajanDocuments,
   formatBhajanFileSize,
   getBhajanCoverThemeMeta,
   isSafeCoverImageUrl,
+  moveItemId,
+  shiftItemId,
   validateBhajanFile,
   type BhajanCategory,
   type BhajanCollectionCover,
@@ -60,6 +70,21 @@ const BhajanCollection: React.FC = () => {
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [viewMode, setViewMode] = useState<'icon' | 'card'>('icon');
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Favorites folder & long-press custom sequence state
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() =>
+    bhajanCollectionService.getFavoriteIds(),
+  );
+  const [favoritesOpen, setFavoritesOpen] = useState(true);
+  const [reorderScope, setReorderScope] = useState<'favorites' | 'all' | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+
+  const longPressTimerRef = useRef<number | null>(null);
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressClickRef = useRef(false);
+  const draggingRef = useRef<{ scope: 'favorites' | 'all'; id: string } | null>(null);
+  const documentsRef = useRef<BhajanDocument[]>([]);
+  const favoriteIdsRef = useRef<string[]>(favoriteIds);
 
   // Bhajan Sangrah main cover page state
   const [collectionCover, setCollectionCover] = useState<BhajanCollectionCover>(() =>
@@ -99,6 +124,144 @@ const BhajanCollection: React.FC = () => {
   const [uploadError, setUploadError] = useState('');
   const [uploading, setUploading] = useState(false);
 
+  useEffect(() => {
+    documentsRef.current = documents;
+  }, [documents]);
+
+  useEffect(() => {
+    favoriteIdsRef.current = favoriteIds;
+  }, [favoriteIds]);
+
+  const clearLongPressTimer = useCallback(() => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }, []);
+
+  const applyReorder = useCallback(
+    (scope: 'favorites' | 'all', sourceId: string, targetId: string) => {
+      if (sourceId === targetId) return;
+      if (scope === 'favorites') {
+        const current = favoriteIdsRef.current;
+        const next = moveItemId(current, sourceId, targetId);
+        if (next === current) return;
+        const saved = bhajanCollectionService.saveFavoriteIds(next);
+        favoriteIdsRef.current = saved;
+        setFavoriteIds(saved);
+        return;
+      }
+      const currentIds = documentsRef.current.map((d) => d.id);
+      const nextIds = moveItemId(currentIds, sourceId, targetId);
+      if (nextIds === currentIds) return;
+      bhajanCollectionService.saveOrderIds(nextIds);
+      setDocuments((prev) => applyBhajanOrder(prev, nextIds));
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const handleWindowPointerMove = (e: PointerEvent) => {
+      const start = pointerStartRef.current;
+      const activeDrag = draggingRef.current;
+
+      if (!activeDrag) {
+        if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) {
+          clearLongPressTimer();
+          pointerStartRef.current = null;
+        }
+        return;
+      }
+
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const targetTile = el?.closest<HTMLElement>('[data-bhajan-order-id][data-order-scope]');
+      if (!targetTile) return;
+      const targetScope = targetTile.dataset.orderScope;
+      const targetId = targetTile.dataset.bhajanOrderId;
+      if (targetScope === activeDrag.scope && targetId && targetId !== activeDrag.id) {
+        applyReorder(activeDrag.scope, activeDrag.id, targetId);
+      }
+    };
+
+    const handleWindowTouchMove = (e: TouchEvent) => {
+      if (draggingRef.current) {
+        e.preventDefault();
+      }
+    };
+
+    const finishPointerInteraction = () => {
+      clearLongPressTimer();
+      pointerStartRef.current = null;
+      if (draggingRef.current) {
+        draggingRef.current = null;
+        setDraggingId(null);
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 120);
+      }
+    };
+
+    window.addEventListener('pointermove', handleWindowPointerMove);
+    window.addEventListener('pointerup', finishPointerInteraction);
+    window.addEventListener('pointercancel', finishPointerInteraction);
+    window.addEventListener('touchmove', handleWindowTouchMove, { passive: false });
+
+    return () => {
+      clearLongPressTimer();
+      window.removeEventListener('pointermove', handleWindowPointerMove);
+      window.removeEventListener('pointerup', finishPointerInteraction);
+      window.removeEventListener('pointercancel', finishPointerInteraction);
+      window.removeEventListener('touchmove', handleWindowTouchMove);
+    };
+  }, [applyReorder, clearLongPressTimer]);
+
+  const startLongPress = (
+    scope: 'favorites' | 'all',
+    id: string,
+    e: React.PointerEvent<HTMLElement>,
+  ) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if ((e.target as HTMLElement | null)?.closest('[data-no-drag="true"]')) return;
+
+    clearLongPressTimer();
+    pointerStartRef.current = { x: e.clientX, y: e.clientY };
+    const delayMs = reorderScope === scope ? 140 : 350;
+
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTimerRef.current = null;
+      draggingRef.current = { scope, id };
+      setDraggingId(id);
+      setReorderScope(scope);
+      suppressClickRef.current = true;
+      try {
+        navigator.vibrate?.(25);
+      } catch {
+        // Ignore unsupported vibration API
+      }
+    }, delayMs);
+  };
+
+  const handleShiftItem = (scope: 'favorites' | 'all', id: string, direction: -1 | 1) => {
+    if (scope === 'favorites') {
+      const next = shiftItemId(favoriteIdsRef.current, id, direction);
+      if (next === favoriteIdsRef.current) return;
+      const saved = bhajanCollectionService.saveFavoriteIds(next);
+      favoriteIdsRef.current = saved;
+      setFavoriteIds(saved);
+      return;
+    }
+    const currentIds = documentsRef.current.map((d) => d.id);
+    const nextIds = shiftItemId(currentIds, id, direction);
+    if (nextIds === currentIds) return;
+    bhajanCollectionService.saveOrderIds(nextIds);
+    setDocuments((prev) => applyBhajanOrder(prev, nextIds));
+  };
+
+  const handleOpenDoc = (doc: BhajanDocument, scope: 'favorites' | 'all') => {
+    if (suppressClickRef.current || draggingRef.current || reorderScope === scope) return;
+    setActiveDoc(doc);
+  };
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
@@ -108,6 +271,7 @@ const BhajanCollection: React.FC = () => {
       ]);
       setCanManage(ctx ? getRolePermissions(ctx.role).canManageBhajans : false);
       setDocuments(list.items);
+      setFavoriteIds(bhajanCollectionService.getFavoriteIds());
       setBackendConnected(list.backendConnected);
     } finally {
       setLoading(false);
@@ -117,6 +281,36 @@ const BhajanCollection: React.FC = () => {
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+
+  const favoriteDocs = useMemo(
+    () =>
+      applyBhajanOrder(
+        documents.filter((doc) => favoriteSet.has(doc.id)),
+        favoriteIds,
+      ),
+    [documents, favoriteSet, favoriteIds],
+  );
+
+  const toggleFavorite = (doc: BhajanDocument) => {
+    const isFav = favoriteSet.has(doc.id);
+    const next = isFav
+      ? favoriteIds.filter((id) => id !== doc.id)
+      : [...favoriteIds, doc.id];
+    const saved = bhajanCollectionService.saveFavoriteIds(next);
+    favoriteIdsRef.current = saved;
+    setFavoriteIds(saved);
+    if (!isFav) {
+      setFavoritesOpen(true);
+    }
+    setNotice({
+      type: 'ok',
+      text: isFav
+        ? `"${doc.title}" आवडत्या फोल्डरमधून काढले.`
+        : `"${doc.title}" आवडत्या फोल्डरमध्ये जोडले.`,
+    });
+  };
 
   const filteredDocs = useMemo(
     () =>
@@ -368,6 +562,217 @@ const BhajanCollection: React.FC = () => {
       {/* Prominent Sundarkand Reader section INSIDE Bhajan Collection (NOT a 9th tab) */}
       <SundarkandReader canManageSource={canManage} />
 
+      {/* Favorites Folder (आवडते भजन) directly below Sundarkand Vachak */}
+      <section
+        aria-labelledby="favorite-bhajans-heading"
+        className="rounded-2xl border border-[#E4B8A8] bg-gradient-to-br from-[#FFF9F6] via-[#FFFDF9] to-[#FBEFE8] p-3.5 shadow-sm sm:p-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setFavoritesOpen((open) => !open)}
+            aria-expanded={favoritesOpen}
+            className="flex min-w-0 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maroon"
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-600 shadow-sm">
+              <Heart className="h-4 w-4 fill-rose-500 text-rose-500" aria-hidden="true" />
+            </span>
+            <h3
+              id="favorite-bhajans-heading"
+              className="truncate text-base font-bold text-maroon sm:text-lg"
+            >
+              आवडते भजन
+            </h3>
+            <span className="shrink-0 rounded-full border border-rose-200 bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-rose-700 tabular-nums">
+              {favoriteDocs.length}
+            </span>
+            {favoritesOpen ? (
+              <ChevronUp className="h-4 w-4 shrink-0 text-[#7A231D]" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-4 w-4 shrink-0 text-[#7A231D]" aria-hidden="true" />
+            )}
+          </button>
+
+          {favoritesOpen && favoriteDocs.length > 1 && (
+            <div className="flex items-center gap-1.5">
+              {reorderScope === 'favorites' ? (
+                <button
+                  type="button"
+                  onClick={() => setReorderScope(null)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-maroon px-2.5 py-1 text-xs font-semibold text-[#FFF9EC] shadow-sm hover:bg-[#5c1618]"
+                >
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>पूर्ण झाले</span>
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#7A4A3A]">
+                  <ArrowUpDown className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>दाबून धरून क्रम बदला</span>
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        {favoritesOpen && (
+          <div className="mt-3">
+            {favoriteDocs.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-[#E4B8A8] bg-white/70 px-3 py-2 text-xs text-[#6B4E3B]">
+                कोणत्याही भजनावर <Heart className="mx-0.5 inline h-3.5 w-3.5 text-rose-500" aria-hidden="true" /> दाबून येथे आवडते फोल्डरमध्ये जोडा.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {reorderScope === 'favorites' && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-950">
+                    <span>आवडत्या भजनांचा क्रम बदलण्यासाठी कार्ड दाबून ड्रॅग करा किंवा ◀ / ▶ वापरा.</span>
+                  </div>
+                )}
+                <div
+                  className={`grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 ${
+                    draggingId && draggingRef.current?.scope === 'favorites' ? 'select-none' : ''
+                  }`}
+                >
+                  {favoriteDocs.map((doc, idx) => {
+                    const hasCoverImage = isSafeCoverImageUrl(doc.coverImageUrl);
+                    const themeMeta = getBhajanCoverThemeMeta(doc.coverTheme);
+                    const CategoryIcon =
+                      doc.category === 'आरती'
+                        ? Flame
+                        : doc.category === 'स्तोत्र' || doc.category === 'चालिसा'
+                          ? ScrollText
+                          : doc.category === 'सुंदरकांड संदर्भ'
+                            ? Sparkles
+                            : BookOpen;
+                    const isDragging =
+                      draggingId === doc.id && draggingRef.current?.scope === 'favorites';
+
+                    return (
+                      <article
+                        key={doc.id}
+                        data-bhajan-order-id={doc.id}
+                        data-order-scope="favorites"
+                        onPointerDown={(e) => startLongPress('favorites', doc.id, e)}
+                        onContextMenu={(e) => {
+                          if (reorderScope === 'favorites' || draggingRef.current) {
+                            e.preventDefault();
+                          }
+                        }}
+                        className={`group flex flex-col overflow-hidden rounded-xl border bg-white shadow-sm transition select-none ${
+                          isDragging
+                            ? 'z-10 scale-[1.03] border-maroon ring-2 ring-maroon shadow-lg touch-none'
+                            : reorderScope === 'favorites'
+                              ? 'border-amber-400/90 ring-1 ring-amber-200'
+                              : 'border-[#E4B8A8] hover:border-maroon/45 hover:shadow-md'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleOpenDoc(doc, 'favorites')}
+                          className="flex flex-1 flex-col text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-maroon"
+                        >
+                          <div
+                            className={`relative flex h-16 w-full items-center justify-center overflow-hidden border-b border-rose-100 sm:h-20 ${
+                              hasCoverImage
+                                ? 'bg-[#3B1810]'
+                                : `bg-gradient-to-br ${themeMeta.cardStripClass}`
+                            }`}
+                          >
+                            {hasCoverImage ? (
+                              <>
+                                <img
+                                  src={doc.coverImageUrl}
+                                  alt={`${doc.title} मुखपृष्ठ`}
+                                  draggable={false}
+                                  className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                                />
+                                <div
+                                  aria-hidden="true"
+                                  className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/15"
+                                />
+                              </>
+                            ) : (
+                              <span
+                                className={`flex h-9 w-9 items-center justify-center rounded-xl border shadow-sm ${
+                                  !doc.coverTheme || doc.coverTheme === 'cream'
+                                    ? 'border-[#D7AD52]/70 bg-white/85 text-maroon'
+                                    : 'border-white/25 bg-white/15 text-[#FFE59A]'
+                                }`}
+                              >
+                                <CategoryIcon className="h-4 w-4" aria-hidden="true" />
+                              </span>
+                            )}
+                            <span
+                              className={`absolute left-1.5 top-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums ${
+                                hasCoverImage
+                                  ? 'bg-black/55 text-[#FFE59A] backdrop-blur-sm'
+                                  : !doc.coverTheme || doc.coverTheme === 'cream'
+                                    ? 'bg-white/90 text-maroon'
+                                    : 'bg-black/25 text-[#FFF9EC]'
+                              }`}
+                            >
+                              {idx + 1}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-1 flex-col justify-between p-2">
+                            <h4 className="line-clamp-2 text-xs font-bold leading-snug text-maroon">
+                              {doc.title}
+                            </h4>
+                            <p className="mt-0.5 truncate text-[10px] text-[#6B4E3B]">
+                              {doc.category}
+                            </p>
+                          </div>
+                        </button>
+
+                        <div className="flex items-center justify-between gap-1 border-t border-rose-100 bg-[#FFF9F6] px-2 py-1">
+                          <button
+                            type="button"
+                            data-no-drag="true"
+                            onClick={() => toggleFavorite(doc)}
+                            title="आवडत्या यादीतून काढा"
+                            aria-label={`${doc.title} आवडत्या यादीतून काढा`}
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-rose-200 bg-rose-50 text-rose-600 transition hover:bg-rose-100"
+                          >
+                            <Heart className="h-3.5 w-3.5 fill-rose-500 text-rose-500" aria-hidden="true" />
+                          </button>
+
+                          {reorderScope === 'favorites' && (
+                            <div className="flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                data-no-drag="true"
+                                disabled={idx === 0}
+                                onClick={() => handleShiftItem('favorites', doc.id, -1)}
+                                title="डावीकडे हलवा"
+                                aria-label={`${doc.title} आधी घ्या`}
+                                className="inline-flex h-6 w-6 items-center justify-center rounded border border-amber-300 bg-white text-amber-900 disabled:opacity-35"
+                              >
+                                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                data-no-drag="true"
+                                disabled={idx === favoriteDocs.length - 1}
+                                onClick={() => handleShiftItem('favorites', doc.id, 1)}
+                                title="उजवीकडे हलवा"
+                                aria-label={`${doc.title} पुढे घ्या`}
+                                className="inline-flex h-6 w-6 items-center justify-center rounded border border-amber-300 bg-white text-amber-900 disabled:opacity-35"
+                              >
+                                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
       {/* Bhajan Documents Library */}
       <section aria-labelledby="bhajan-library-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -375,7 +780,22 @@ const BhajanCollection: React.FC = () => {
             <FileText className="h-5 w-5 text-forest shrink-0" />
             <span>भजन, आरती व स्तोत्र दस्तऐवज</span>
           </h3>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {reorderScope === 'all' ? (
+              <button
+                type="button"
+                onClick={() => setReorderScope(null)}
+                className="inline-flex items-center gap-1 rounded-lg bg-maroon px-2.5 py-1 text-xs font-semibold text-[#FFF9EC] shadow-sm hover:bg-[#5c1618]"
+              >
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>पूर्ण झाले</span>
+              </button>
+            ) : filteredDocs.length > 1 ? (
+              <span className="hidden items-center gap-1 text-[11px] font-medium text-stone-500 sm:inline-flex">
+                <ArrowUpDown className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>दाबून धरून क्रम बदला</span>
+              </span>
+            ) : null}
             <span className="text-xs font-medium text-stone-500 tabular-nums">
               एकूण: {filteredDocs.length}
             </span>
@@ -415,6 +835,19 @@ const BhajanCollection: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {reorderScope === 'all' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+            <span>क्रम बदलण्याची स्थिती सुरू आहे — भजन दाबून ड्रॅग करा किंवा ◀ / ▶ वापरा.</span>
+            <button
+              type="button"
+              onClick={() => setReorderScope(null)}
+              className="rounded-md bg-maroon px-2.5 py-1 text-[11px] font-semibold text-[#FFF9EC]"
+            >
+              पूर्ण झाले
+            </button>
+          </div>
+        )}
 
         {!backendConnected && (
           <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950">
@@ -528,10 +961,16 @@ const BhajanCollection: React.FC = () => {
             </p>
           </div>
         ) : viewMode === 'icon' ? (
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-            {filteredDocs.map((doc) => {
+          <div
+            className={`grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 ${
+              draggingId && draggingRef.current?.scope === 'all' ? 'select-none' : ''
+            }`}
+          >
+            {filteredDocs.map((doc, idx) => {
               const hasCoverImage = isSafeCoverImageUrl(doc.coverImageUrl);
               const themeMeta = getBhajanCoverThemeMeta(doc.coverTheme);
+              const isFav = favoriteSet.has(doc.id);
+              const isDragging = draggingId === doc.id && draggingRef.current?.scope === 'all';
               const CategoryIcon =
                 doc.category === 'आरती'
                   ? Flame
@@ -544,11 +983,25 @@ const BhajanCollection: React.FC = () => {
               return (
                 <article
                   key={doc.id}
-                  className="group flex flex-col overflow-hidden rounded-xl border border-gold-light/85 bg-white shadow-sm transition hover:border-maroon/45 hover:shadow-md"
+                  data-bhajan-order-id={doc.id}
+                  data-order-scope="all"
+                  onPointerDown={(e) => startLongPress('all', doc.id, e)}
+                  onContextMenu={(e) => {
+                    if (reorderScope === 'all' || draggingRef.current) {
+                      e.preventDefault();
+                    }
+                  }}
+                  className={`group flex flex-col overflow-hidden rounded-xl border bg-white shadow-sm transition ${
+                    isDragging
+                      ? 'z-10 scale-[1.03] border-maroon ring-2 ring-maroon shadow-lg select-none touch-none'
+                      : reorderScope === 'all'
+                        ? 'border-amber-400/90 ring-1 ring-amber-200 select-none'
+                        : 'border-gold-light/85 hover:border-maroon/45 hover:shadow-md'
+                  }`}
                 >
                   <button
                     type="button"
-                    onClick={() => setActiveDoc(doc)}
+                    onClick={() => handleOpenDoc(doc, 'all')}
                     className="flex flex-1 flex-col text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-maroon"
                   >
                     <div
@@ -563,6 +1016,7 @@ const BhajanCollection: React.FC = () => {
                           <img
                             src={doc.coverImageUrl}
                             alt={`${doc.title} मुखपृष्ठ`}
+                            draggable={false}
                             className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                           />
                           <div
@@ -583,7 +1037,7 @@ const BhajanCollection: React.FC = () => {
                       )}
 
                       <span
-                        className={`absolute right-1.5 top-1.5 max-w-[80%] truncate rounded px-1.5 py-0.5 text-[9.5px] font-semibold leading-tight ${
+                        className={`absolute right-1.5 top-1.5 max-w-[75%] truncate rounded px-1.5 py-0.5 text-[9.5px] font-semibold leading-tight ${
                           hasCoverImage
                             ? 'bg-black/55 text-[#FFF9EC] backdrop-blur-sm'
                             : !doc.coverTheme || doc.coverTheme === 'cream'
@@ -593,6 +1047,18 @@ const BhajanCollection: React.FC = () => {
                       >
                         {doc.category}
                       </span>
+
+                      {reorderScope === 'all' && (
+                        <span
+                          className={`absolute left-1.5 top-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums ${
+                            hasCoverImage
+                              ? 'bg-black/60 text-[#FFE59A] backdrop-blur-sm'
+                              : 'bg-amber-100 text-amber-950'
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex flex-1 flex-col justify-between p-2.5">
@@ -605,47 +1071,103 @@ const BhajanCollection: React.FC = () => {
                     </div>
                   </button>
 
-                  <div className="flex items-center justify-between gap-1 border-t border-stone-100 bg-[#FFFCF5] px-2 py-1.5">
-                    <button
-                      type="button"
-                      onClick={() => void handleToggleOffline(doc)}
-                      title={doc.offlineAvailable ? 'ऑफलाइन सज्ज' : 'ऑफलाइन जतन करा'}
-                      aria-label={
-                        doc.offlineAvailable
-                          ? `${doc.title} ऑफलाइन सज्ज`
-                          : `${doc.title} ऑफलाइन जतन करा`
-                      }
-                      className={`inline-flex h-7 w-7 items-center justify-center rounded-md border transition ${
-                        doc.offlineAvailable
-                          ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                          : 'border-stone-200 bg-white text-stone-500 hover:bg-stone-100'
-                      }`}
-                    >
-                      <DownloadCloud className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                  <div className="flex items-center justify-between gap-1 border-t border-stone-100 bg-[#FFFCF5] px-1.5 py-1.5">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        data-no-drag="true"
+                        onClick={() => toggleFavorite(doc)}
+                        title={isFav ? 'आवडत्या यादीतून काढा' : 'आवडत्या फोल्डरमध्ये जोडा'}
+                        aria-label={
+                          isFav
+                            ? `${doc.title} आवडत्या यादीतून काढा`
+                            : `${doc.title} आवडत्या फोल्डरमध्ये जोडा`
+                        }
+                        aria-pressed={isFav}
+                        className={`inline-flex h-7 w-7 items-center justify-center rounded-md border transition ${
+                          isFav
+                            ? 'border-rose-300 bg-rose-50 text-rose-600'
+                            : 'border-stone-200 bg-white text-stone-400 hover:border-rose-200 hover:text-rose-500'
+                        }`}
+                      >
+                        <Heart
+                          className={`h-3.5 w-3.5 ${isFav ? 'fill-rose-500 text-rose-500' : ''}`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        data-no-drag="true"
+                        onClick={() => void handleToggleOffline(doc)}
+                        title={doc.offlineAvailable ? 'ऑफलाइन सज्ज' : 'ऑफलाइन जतन करा'}
+                        aria-label={
+                          doc.offlineAvailable
+                            ? `${doc.title} ऑफलाइन सज्ज`
+                            : `${doc.title} ऑफलाइन जतन करा`
+                        }
+                        className={`inline-flex h-7 w-7 items-center justify-center rounded-md border transition ${
+                          doc.offlineAvailable
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                            : 'border-stone-200 bg-white text-stone-500 hover:bg-stone-100'
+                        }`}
+                      >
+                        <DownloadCloud className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
 
                     <div className="flex items-center gap-1">
-                      {canManage && (
-                        <button
-                          type="button"
-                          onClick={() => openEditDoc(doc)}
-                          title="संपादित करा"
-                          aria-label={`${doc.title} संपादित करा`}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#D7AD52] bg-[#FFFBF2] text-[#7A231D] transition hover:bg-amber-100"
-                        >
-                          <Pencil className="h-3 w-3" aria-hidden="true" />
-                        </button>
-                      )}
-                      {canManage && !doc.isBuiltIn && (
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(doc)}
-                          title="हटवा"
-                          aria-label={`${doc.title} हटवा`}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-red-200 bg-red-50 text-red-700 transition hover:bg-red-100"
-                        >
-                          <Trash2 className="h-3 w-3" aria-hidden="true" />
-                        </button>
+                      {reorderScope === 'all' ? (
+                        <>
+                          <button
+                            type="button"
+                            data-no-drag="true"
+                            disabled={idx === 0}
+                            onClick={() => handleShiftItem('all', doc.id, -1)}
+                            title="आधी घ्या"
+                            aria-label={`${doc.title} आधी घ्या`}
+                            className="inline-flex h-7 w-6 items-center justify-center rounded border border-amber-300 bg-white text-amber-900 disabled:opacity-35"
+                          >
+                            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            data-no-drag="true"
+                            disabled={idx === filteredDocs.length - 1}
+                            onClick={() => handleShiftItem('all', doc.id, 1)}
+                            title="पुढे घ्या"
+                            aria-label={`${doc.title} पुढे घ्या`}
+                            className="inline-flex h-7 w-6 items-center justify-center rounded border border-amber-300 bg-white text-amber-900 disabled:opacity-35"
+                          >
+                            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          {canManage && (
+                            <button
+                              type="button"
+                              data-no-drag="true"
+                              onClick={() => openEditDoc(doc)}
+                              title="संपादित करा"
+                              aria-label={`${doc.title} संपादित करा`}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#D7AD52] bg-[#FFFBF2] text-[#7A231D] transition hover:bg-amber-100"
+                            >
+                              <Pencil className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          )}
+                          {canManage && !doc.isBuiltIn && (
+                            <button
+                              type="button"
+                              data-no-drag="true"
+                              onClick={() => void handleDelete(doc)}
+                              title="हटवा"
+                              aria-label={`${doc.title} हटवा`}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-red-200 bg-red-50 text-red-700 transition hover:bg-red-100"
+                            >
+                              <Trash2 className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>
@@ -654,15 +1176,35 @@ const BhajanCollection: React.FC = () => {
             })}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
-            {filteredDocs.map((doc) => {
+          <div
+            className={`grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3 ${
+              draggingId && draggingRef.current?.scope === 'all' ? 'select-none' : ''
+            }`}
+          >
+            {filteredDocs.map((doc, idx) => {
               const hasCoverImage = isSafeCoverImageUrl(doc.coverImageUrl);
               const hasCustomTheme = Boolean(doc.coverTheme && doc.coverTheme !== 'cream');
               const themeMeta = getBhajanCoverThemeMeta(doc.coverTheme);
+              const isFav = favoriteSet.has(doc.id);
+              const isDragging = draggingId === doc.id && draggingRef.current?.scope === 'all';
               return (
                 <article
                   key={doc.id}
-                  className="flex flex-col justify-between overflow-hidden rounded-xl border border-gold-light/80 bg-white shadow-sm"
+                  data-bhajan-order-id={doc.id}
+                  data-order-scope="all"
+                  onPointerDown={(e) => startLongPress('all', doc.id, e)}
+                  onContextMenu={(e) => {
+                    if (reorderScope === 'all' || draggingRef.current) {
+                      e.preventDefault();
+                    }
+                  }}
+                  className={`flex flex-col justify-between overflow-hidden rounded-xl border bg-white shadow-sm transition ${
+                    isDragging
+                      ? 'z-10 scale-[1.02] border-maroon ring-2 ring-maroon shadow-lg select-none touch-none'
+                      : reorderScope === 'all'
+                        ? 'border-amber-400/90 ring-1 ring-amber-200 select-none'
+                        : 'border-gold-light/80'
+                  }`}
                 >
                   {(hasCoverImage || hasCustomTheme) && (
                     <div
@@ -677,6 +1219,7 @@ const BhajanCollection: React.FC = () => {
                           <img
                             src={doc.coverImageUrl}
                             alt={`${doc.title} मुखपृष्ठ`}
+                            draggable={false}
                             className="h-full w-full object-cover"
                           />
                           <div
@@ -733,6 +1276,7 @@ const BhajanCollection: React.FC = () => {
                     <div className="flex flex-wrap items-center gap-2 border-t border-stone-100 pt-2.5">
                       <button
                         type="button"
+                        data-no-drag="true"
                         onClick={() => setActiveDoc(doc)}
                         className="inline-flex items-center gap-1 rounded-lg bg-maroon px-3 py-1.5 text-xs font-medium text-[#FFF9EC] hover:bg-[#5c1618]"
                       >
@@ -741,6 +1285,29 @@ const BhajanCollection: React.FC = () => {
                       </button>
                       <button
                         type="button"
+                        data-no-drag="true"
+                        onClick={() => toggleFavorite(doc)}
+                        aria-pressed={isFav}
+                        aria-label={
+                          isFav
+                            ? `${doc.title} आवडत्या यादीतून काढा`
+                            : `${doc.title} आवडत्या फोल्डरमध्ये जोडा`
+                        }
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
+                          isFav
+                            ? 'border-rose-300 bg-rose-50 text-rose-700'
+                            : 'border-stone-300 bg-white text-stone-700 hover:bg-rose-50'
+                        }`}
+                      >
+                        <Heart
+                          className={`h-3.5 w-3.5 ${isFav ? 'fill-rose-500 text-rose-500' : ''}`}
+                          aria-hidden="true"
+                        />
+                        <span>{isFav ? 'आवडते' : 'आवडते करा'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-no-drag="true"
                         onClick={() => void handleToggleOffline(doc)}
                         className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
                           doc.offlineAvailable
@@ -751,9 +1318,34 @@ const BhajanCollection: React.FC = () => {
                         <DownloadCloud className="h-3.5 w-3.5" />
                         <span>{doc.offlineAvailable ? 'ऑफलाइन सज्ज' : 'ऑफलाइन'}</span>
                       </button>
-                      {canManage && (
+                      {reorderScope === 'all' && (
+                        <div className="ml-auto flex items-center gap-1">
+                          <button
+                            type="button"
+                            data-no-drag="true"
+                            disabled={idx === 0}
+                            onClick={() => handleShiftItem('all', doc.id, -1)}
+                            aria-label={`${doc.title} आधी घ्या`}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-amber-300 bg-amber-50 text-amber-900 disabled:opacity-35"
+                          >
+                            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            data-no-drag="true"
+                            disabled={idx === filteredDocs.length - 1}
+                            onClick={() => handleShiftItem('all', doc.id, 1)}
+                            aria-label={`${doc.title} पुढे घ्या`}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-amber-300 bg-amber-50 text-amber-900 disabled:opacity-35"
+                          >
+                            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
+                      {reorderScope !== 'all' && canManage && (
                         <button
                           type="button"
+                          data-no-drag="true"
                           onClick={() => openEditDoc(doc)}
                           aria-label={`${doc.title} संपादित करा`}
                           className="inline-flex items-center gap-1 rounded-lg border border-[#D7AD52] bg-[#FFFBF2] px-2.5 py-1.5 text-xs font-medium text-[#7A231D] hover:bg-amber-100"
@@ -762,9 +1354,10 @@ const BhajanCollection: React.FC = () => {
                           <span>संपादित करा</span>
                         </button>
                       )}
-                      {canManage && !doc.isBuiltIn && (
+                      {reorderScope !== 'all' && canManage && !doc.isBuiltIn && (
                         <button
                           type="button"
+                          data-no-drag="true"
                           onClick={() => void handleDelete(doc)}
                           aria-label={`${doc.title} हटवा`}
                           className="ml-auto inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
@@ -848,16 +1441,36 @@ const BhajanCollection: React.FC = () => {
                   </span>
                 )}
               </div>
-              {canManage && (
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => openEditDoc(activeDoc)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#D7AD52] bg-[#FFFBF2] px-3 py-1.5 text-xs font-semibold text-[#7A231D] hover:bg-amber-100"
+                  onClick={() => toggleFavorite(activeDoc)}
+                  aria-pressed={favoriteSet.has(activeDoc.id)}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                    favoriteSet.has(activeDoc.id)
+                      ? 'border-rose-300 bg-rose-50 text-rose-700'
+                      : 'border-stone-300 bg-white text-stone-700 hover:border-rose-200 hover:bg-rose-50'
+                  }`}
                 >
-                  <Pencil className="h-3.5 w-3.5" />
-                  <span>संपादित करा / मुखपृष्ठ</span>
+                  <Heart
+                    className={`h-3.5 w-3.5 ${
+                      favoriteSet.has(activeDoc.id) ? 'fill-rose-500 text-rose-500' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>{favoriteSet.has(activeDoc.id) ? 'आवडत्यात आहे' : 'आवडते करा'}</span>
                 </button>
-              )}
+                {canManage && (
+                  <button
+                    type="button"
+                    onClick={() => openEditDoc(activeDoc)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#D7AD52] bg-[#FFFBF2] px-3 py-1.5 text-xs font-semibold text-[#7A231D] hover:bg-amber-100"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span>संपादित करा / मुखपृष्ठ</span>
+                  </button>
+                )}
+              </div>
             </div>
             {activeDoc.unicodeText ? (
               <div className="rounded-xl border border-gold-light/70 bg-[#FFFCF5] p-4 whitespace-pre-line text-base leading-relaxed text-[#3B2111]">

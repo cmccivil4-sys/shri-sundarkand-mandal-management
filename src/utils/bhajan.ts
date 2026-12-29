@@ -261,3 +261,52 @@ export function toggleBookmarkList(
     ...bookmarks,
   ];
 }
+
+export function applyBhajanOrder<T extends { id: string }>(
+  items: T[],
+  orderedIds: string[],
+): T[] {
+  if (!orderedIds.length || items.length <= 1) return items;
+  const indexMap = new Map<string, number>();
+  orderedIds.forEach((id, idx) => {
+    if (!indexMap.has(id)) indexMap.set(id, idx);
+  });
+  return [...items].sort((a, b) => {
+    const idxA = indexMap.get(a.id);
+    const idxB = indexMap.get(b.id);
+    if (idxA !== undefined && idxB !== undefined) return idxA - idxB;
+    if (idxA !== undefined) return -1;
+    if (idxB !== undefined) return 1;
+    return 0;
+  });
+}
+
+export function moveItemId(
+  orderedIds: string[],
+  sourceId: string,
+  targetId: string,
+): string[] {
+  if (sourceId === targetId) return orderedIds;
+  const from = orderedIds.indexOf(sourceId);
+  const to = orderedIds.indexOf(targetId);
+  if (from === -1 || to === -1) return orderedIds;
+  const next = [...orderedIds];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
+}
+
+export function shiftItemId(
+  orderedIds: string[],
+  id: string,
+  direction: -1 | 1,
+): string[] {
+  const idx = orderedIds.indexOf(id);
+  if (idx === -1) return orderedIds;
+  const nextIdx = idx + direction;
+  if (nextIdx < 0 || nextIdx >= orderedIds.length) return orderedIds;
+  const next = [...orderedIds];
+  const [moved] = next.splice(idx, 1);
+  next.splice(nextIdx, 0, moved);
+  return next;
+}

@@ -5,8 +5,11 @@ import path from 'node:path';
 import { DEFAULT_BHAJANS } from '../src/data/defaultBhajans.ts';
 import {
   BHAJAN_COVER_THEMES,
+  applyBhajanOrder,
   getBhajanCoverThemeMeta,
   isSafeCoverImageUrl,
+  moveItemId,
+  shiftItemId,
   validateCoverImageFile,
 } from '../src/utils/bhajan.ts';
 
@@ -30,6 +33,18 @@ describe('default bhajans collection', () => {
     assert.match(src, /BhajanCoverEditor/);
   });
 
+  it('renders Favorites folder below SundarkandReader with long-press reordering', () => {
+    const src = fs.readFileSync(path.resolve('src/pages/BhajanCollection.tsx'), 'utf8');
+    const readerIdx = src.indexOf('<SundarkandReader');
+    const favoritesIdx = src.indexOf('id="favorite-bhajans-heading"');
+    const libraryIdx = src.indexOf('id="bhajan-library-heading"');
+    assert.ok(readerIdx !== -1 && favoritesIdx !== -1 && libraryIdx !== -1);
+    assert.ok(readerIdx < favoritesIdx && favoritesIdx < libraryIdx);
+    assert.match(src, /आवडते भजन/);
+    assert.match(src, /startLongPress/);
+    assert.match(src, /data-bhajan-order-id/);
+  });
+
   it('validates cover image URLs, file uploads, and devotional cover themes', () => {
     assert.ok(BHAJAN_COVER_THEMES.length >= 5);
     assert.equal(getBhajanCoverThemeMeta('maroon').id, 'maroon');
@@ -44,5 +59,31 @@ describe('default bhajans collection', () => {
     assert.equal(validateCoverImageFile({ name: 'cover.webp', size: 50000, type: 'image/webp' }).valid, true);
     assert.equal(validateCoverImageFile({ name: 'vector.svg', size: 5000, type: 'image/svg+xml' }).valid, false);
     assert.equal(validateCoverImageFile({ name: 'huge.png', size: 5 * 1024 * 1024, type: 'image/png' }).valid, false);
+  });
+
+  it('applies custom order, moves items, and clamps shift bounds cleanly', () => {
+    const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+    assert.deepEqual(
+      applyBhajanOrder(items, ['c', 'a']).map((x) => x.id),
+      ['c', 'a', 'b', 'd'],
+    );
+    assert.deepEqual(
+      applyBhajanOrder(items, []).map((x) => x.id),
+      ['a', 'b', 'c', 'd'],
+    );
+    assert.deepEqual(
+      applyBhajanOrder(items, ['missing', 'd']).map((x) => x.id),
+      ['d', 'a', 'b', 'c'],
+    );
+
+    assert.deepEqual(moveItemId(['a', 'b', 'c', 'd'], 'd', 'b'), ['a', 'd', 'b', 'c']);
+    assert.deepEqual(moveItemId(['a', 'b', 'c'], 'b', 'b'), ['a', 'b', 'c']);
+    assert.deepEqual(moveItemId(['a', 'b', 'c'], 'x', 'b'), ['a', 'b', 'c']);
+
+    assert.deepEqual(shiftItemId(['a', 'b', 'c'], 'b', -1), ['b', 'a', 'c']);
+    assert.deepEqual(shiftItemId(['a', 'b', 'c'], 'b', 1), ['a', 'c', 'b']);
+    assert.deepEqual(shiftItemId(['a', 'b', 'c'], 'a', -1), ['a', 'b', 'c']);
+    assert.deepEqual(shiftItemId(['a', 'b', 'c'], 'c', 1), ['a', 'b', 'c']);
+    assert.deepEqual(shiftItemId(['a', 'b', 'c'], 'missing', 1), ['a', 'b', 'c']);
   });
 });

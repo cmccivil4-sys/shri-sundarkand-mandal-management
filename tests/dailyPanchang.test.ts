@@ -150,6 +150,11 @@ test('Single unified calendar handles Panchang, Programs, and both Path Booking 
   assert.match(programsSrc, /legacyCalendar/);
   assert.doesNotMatch(programsSrc, /role="tab"[\s\S]{0,200}aria-selected=\{viewMode === 'booking'\}/);
   assert.match(programsSrc, /id="calendar-path-booking-footer"/);
+  assert.ok(
+    programsSrc.indexOf('id="calendar-path-booking-footer"') <
+      programsSrc.indexOf('<EventCalendar'),
+    'Path booking banner should render above the unified calendar'
+  );
   assert.match(
     programsSrc,
     /उपलब्ध तारखेवर किंवा आपल्याला हव्या असलेल्या तारखेवर क्लिक करा/
@@ -178,4 +183,11 @@ test('Single unified calendar handles Panchang, Programs, and both Path Booking 
     'utf8'
   );
   assert.match(calSrc, /isUnifiedBookingOpenCell/);
+  assert.match(calSrc, /isGreenAvailableCell/);
+  assert.match(calSrc, /ring-2 ring-inset ring-\[#16A34A\]/);
+  assert.match(calSrc, /बुकिंग उपलब्ध नाही आहे/);
+  assert.match(calSrc, /शनिवार मंदिर सुंदरकांड पाठ बुक झाला आहे/);
+  assert.match(calSrc, /इतर दिवशीचा सुंदरकांड पाठ बुक झाला आहे/);
+  assert.match(calSrc, /शनिवार मंदिर बुक/);
+  assert.match(calSrc, /इतर दिवस बुक/);
 });

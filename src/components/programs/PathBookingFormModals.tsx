@@ -30,20 +30,20 @@ const createEmptySaturdayForm = (preferredDate = ''): PathBookingInput => ({
   startTime: '18:00',
   endTime: '21:30',
   address: MANDIR_FIXED_ADDRESS,
-  participantsCount: 25,
+  participantsCount: undefined,
   notes: '',
 });
 
 const createEmptyOtherDayForm = (preferredDate = ''): PathBookingInput => ({
   bookingType: 'OTHER_DAY',
-  venueType: 'HOME',
+  venueType: undefined,
   familyName: '',
   mobile: '',
   preferredDate,
   startTime: '18:00',
   endTime: '20:30',
   address: '',
-  participantsCount: 25,
+  participantsCount: undefined,
   notes: '',
 });
 
@@ -65,10 +65,13 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
   onSuccess,
 }) => {
   const [satForm, setSatForm] = useState<PathBookingInput>(() => createEmptySaturdayForm(selectedDate));
+  const [satParticipantsText, setSatParticipantsText] = useState('');
   const [satError, setSatError] = useState('');
   const [satSubmitting, setSatSubmitting] = useState(false);
 
   const [otherForm, setOtherForm] = useState<PathBookingInput>(() => createEmptyOtherDayForm(selectedDate));
+  const [otherVenueChoice, setOtherVenueChoice] = useState<'' | 'HOME' | 'OTHER_LOCATION'>('');
+  const [otherParticipantsText, setOtherParticipantsText] = useState('');
   const [otherError, setOtherError] = useState('');
   const [otherSubmitting, setOtherSubmitting] = useState(false);
 
@@ -103,12 +106,13 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
   const handleSubmitSaturday = async (e: React.FormEvent) => {
     e.preventDefault();
     setSatError('');
+    const parsedCount = satParticipantsText.trim() ? Number(satParticipantsText.trim()) : NaN;
     const payload: PathBookingInput = {
       ...satForm,
       bookingType: 'SATURDAY_MANDIR',
       venueType: 'MANDIR',
       address: MANDIR_FIXED_ADDRESS,
-      participantsCount: Number(satForm.participantsCount ?? 1),
+      participantsCount: parsedCount,
     };
     const check = validatePathBookingForType(payload, 'SATURDAY_MANDIR', { todayKey });
     if (!check.valid) {
@@ -120,6 +124,7 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
     try {
       const created = await pathBookingService.createBooking({ ...payload, startTime: '18:00', endTime: '21:30' });
       setSatForm(createEmptySaturdayForm());
+      setSatParticipantsText('');
       onClose();
       onSuccess(
         created,
@@ -135,13 +140,17 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
   const handleSubmitOtherDay = async (e: React.FormEvent) => {
     e.preventDefault();
     setOtherError('');
-    const venue: PathVenueType =
-      otherForm.venueType === 'OTHER_LOCATION' ? 'OTHER_LOCATION' : 'HOME';
+    if (!otherVenueChoice) {
+      setOtherError('कृपया ठिकाण प्रकार निवडा (घरी किंवा इतर ठिकाण).');
+      return;
+    }
+    const venue: PathVenueType = otherVenueChoice;
+    const parsedCount = otherParticipantsText.trim() ? Number(otherParticipantsText.trim()) : NaN;
     const payload: PathBookingInput = {
       ...otherForm,
       bookingType: 'OTHER_DAY',
       venueType: venue,
-      participantsCount: Number(otherForm.participantsCount ?? 1),
+      participantsCount: parsedCount,
     };
     const check = validatePathBookingForType(payload, 'OTHER_DAY', { todayKey });
     if (!check.valid) {
@@ -153,6 +162,8 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
     try {
       const created = await pathBookingService.createBooking(payload);
       setOtherForm(createEmptyOtherDayForm());
+      setOtherVenueChoice('');
+      setOtherParticipantsText('');
       onClose();
       onSuccess(
         created,
@@ -244,18 +255,24 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
 
             <div>
               <label htmlFor="sat-participants" className="mb-1 block text-xs font-medium text-[#5E4431]">
-                सहभागींची संख्या *
+                एकूण सहभागी संख्या *
               </label>
               <input
                 id="sat-participants"
-                type="number"
-                min={1}
-                max={2000}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
                 required
-                value={satForm.participantsCount ?? 25}
-                onChange={(e) =>
-                  setSatForm({ ...satForm, participantsCount: Number(e.target.value || 1) })
-                }
+                value={satParticipantsText}
+                onChange={(e) => {
+                  const digitsOnly = e.target.value.replace(/\D/g, '');
+                  setSatParticipantsText(digitsOnly);
+                  setSatForm({
+                    ...satForm,
+                    participantsCount: digitsOnly ? Number(digitsOnly) : undefined,
+                  });
+                }}
+                placeholder="संख्या लिहा (उदा. 25)"
                 className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
               />
             </div>
@@ -364,16 +381,46 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
               </label>
               <select
                 id="other-venue-type"
-                value={otherForm.venueType ?? 'HOME'}
-                onChange={(e) =>
-                  setOtherForm({ ...otherForm, venueType: e.target.value as PathVenueType })
-                }
+                required
+                value={otherVenueChoice}
+                onChange={(e) => {
+                  const nextVenue = e.target.value as '' | 'HOME' | 'OTHER_LOCATION';
+                  setOtherVenueChoice(nextVenue);
+                  setOtherForm({
+                    ...otherForm,
+                    venueType: nextVenue || undefined,
+                  });
+                }}
                 className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
               >
+                <option value="">-- ठिकाण निवडा --</option>
                 <option value="HOME">घरी (Home)</option>
                 <option value="OTHER_LOCATION">इतर ठिकाण (Other Location)</option>
               </select>
             </div>
+
+            {otherVenueChoice && (
+              <div className="sm:col-span-2 rounded-lg border border-[#D4A024]/70 bg-[#FFFBF2] p-3">
+                <label htmlFor="other-address" className="mb-1 block text-xs font-semibold text-[#6D1F1B]">
+                  {otherVenueChoice === 'HOME'
+                    ? 'घराचा संपूर्ण पत्ता *'
+                    : 'इतर ठिकाणाचे नाव व संपूर्ण पत्ता *'}
+                </label>
+                <textarea
+                  id="other-address"
+                  rows={2}
+                  required
+                  value={otherForm.address}
+                  onChange={(e) => setOtherForm({ ...otherForm, address: e.target.value })}
+                  placeholder={
+                    otherVenueChoice === 'HOME'
+                      ? 'घर क्रमांक, गल्ली / कॉलनी, लँडमार्क, ऊर्जानगर, चंद्रपूर'
+                      : 'सभागृह / सोसायटी / ठिकाणाचे नाव, रस्ता, ऊर्जानगर, चंद्रपूर'
+                  }
+                  className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
+                />
+              </div>
+            )}
 
             <div>
               <label htmlFor="other-start-time" className="mb-1 block text-xs font-medium text-[#5E4431]">
@@ -393,35 +440,26 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
                 className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none" />
             </div>
 
-            <div className="sm:col-span-2">
-              <label htmlFor="other-address" className="mb-1 block text-xs font-medium text-[#5E4431]">
-                संपूर्ण पत्ता *
-              </label>
-              <input
-                id="other-address"
-                type="text"
-                required
-                value={otherForm.address}
-                onChange={(e) => setOtherForm({ ...otherForm, address: e.target.value })}
-                placeholder="घर क्रमांक, कॉलनी, ऊर्जानगर, चंद्रपूर"
-                className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
-              />
-            </div>
-
             <div>
               <label htmlFor="other-participants" className="mb-1 block text-xs font-medium text-[#5E4431]">
-                सहभागींची संख्या *
+                एकूण सहभागी संख्या *
               </label>
               <input
                 id="other-participants"
-                type="number"
-                min={1}
-                max={2000}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
                 required
-                value={otherForm.participantsCount ?? 25}
-                onChange={(e) =>
-                  setOtherForm({ ...otherForm, participantsCount: Number(e.target.value || 1) })
-                }
+                value={otherParticipantsText}
+                onChange={(e) => {
+                  const digitsOnly = e.target.value.replace(/\D/g, '');
+                  setOtherParticipantsText(digitsOnly);
+                  setOtherForm({
+                    ...otherForm,
+                    participantsCount: digitsOnly ? Number(digitsOnly) : undefined,
+                  });
+                }}
+                placeholder="संख्या लिहा (उदा. 25)"
                 className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
               />
             </div>

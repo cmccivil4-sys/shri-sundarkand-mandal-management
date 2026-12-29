@@ -1368,16 +1368,14 @@ const Programs: React.FC = () => {
             पंचांग, कार्यक्रम व पाठ बुकिंग — एकच एकत्रित दिनदर्शिका
           </span>
         </div>
-        <EventCalendar programs={programs} onSelectProgram={openDetailModal} />
-
-        {/* Path Booking bar moved below the single unified calendar with booking note */}
+        {/* Path Booking bar placed above the single unified calendar with booking note */}
         <section
           id="calendar-path-booking-footer"
           className="flex flex-col gap-3 rounded-xl border-2 border-[#D4A024]/80 bg-[#FFF8E6] px-4 py-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-5"
         >
           <div className="space-y-1">
             <p className="text-xs font-bold text-[#6D1F1B] sm:text-sm">
-              टीप: पाठ बुकिंग करण्यासाठी वरच्या दिनदर्शिकेतील उपलब्ध तारखेवर किंवा आपल्याला हव्या असलेल्या तारखेवर क्लिक करा.
+              टीप: पाठ बुकिंग करण्यासाठी खालच्या दिनदर्शिकेतील उपलब्ध तारखेवर किंवा आपल्याला हव्या असलेल्या तारखेवर क्लिक करा.
             </p>
             <p className="text-[11px] text-[#5E4431] sm:text-xs">
               शनिवारसाठी मंदिर सुंदरकांड बुकिंग आणि इतर दिवसांसाठी घरी किंवा इतर ठिकाणचे पाठ बुकिंग थेट दिनदर्शिकेतून करता येईल.
@@ -1393,6 +1391,8 @@ const Programs: React.FC = () => {
             <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </button>
         </section>
+
+        <EventCalendar programs={programs} onSelectProgram={openDetailModal} />
       </div>
       ) : loading ? (
         <div className="rounded-xl border border-gold-light bg-white p-8 text-center text-sm text-stone-500">
