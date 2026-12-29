@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateBhajanFile } from '../src/utils/bhajan.ts';
+import { canDownloadBhajan } from '../supabase/functions/bhajan-library/authorization.ts';
 
 describe('Bhajan Library file validation', () => {
   it('accepts PDF, DOC and DOCX files', () => {
@@ -25,5 +26,15 @@ describe('Bhajan Library file validation', () => {
       size: 52_428_801,
     } as File;
     assert.equal(validateBhajanFile(oversized).valid, false);
+  });
+});
+
+describe('Bhajan download authorization', () => {
+  it('allows only Admin and Co-Admin downloads', () => {
+    assert.equal(canDownloadBhajan('admin'), true);
+    assert.equal(canDownloadBhajan('sub_admin'), true);
+    assert.equal(canDownloadBhajan('member'), false);
+    assert.equal(canDownloadBhajan('user'), false);
+    assert.equal(canDownloadBhajan(null), false);
   });
 });
