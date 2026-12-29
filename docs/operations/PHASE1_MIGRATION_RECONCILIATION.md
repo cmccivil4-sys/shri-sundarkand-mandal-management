@@ -287,3 +287,20 @@ The PR replacement instead reimplements role lookup and dashboard JSON construct
 The live ledgers contain differently named/timestamped records for the calendar audit fixes, dashboard financial privacy, and program-event feed. Current live function hashes show the environments agree on several booking/calendar definitions, but the PR's dashboard replacement is not the same implementation as the current live wrapper. Do not replay all four PR files merely because the PR CI passed or because related features are present in the databases.
 
 Required next step: recover the original applied SQL for each environment-specific ledger entry, compare complete SQL bodies and side effects, and revise PR #103 to avoid overwriting the existing dashboard wrapper without preserving its full contract.
+
+
+## Correction and refinement — Dashboard privacy migration (2026-12-29)
+
+A deeper read-only comparison of the complete live `get_dashboard_overview_unredacted()` body, the live `get_dashboard_overview()` wrapper, and PR #103 migration `20261228110000_member_dashboard_financial_privacy.sql` refines the earlier blocker assessment.
+
+- Production and Staging currently have identical `get_dashboard_overview()` wrappers. Each calls `get_dashboard_overview_unredacted()` and removes six financial aggregate keys for non-Admin/Co-Admin roles.
+- The unredacted function body in both environments matches the Admin/Co-Admin aggregation logic copied into the PR migration. The PR migration adds an explicit Member/User branch that returns only Mandal identity, `financialsHidden: true`, and upcoming event data. Therefore, the PR migration's Admin/Co-Admin JSON aggregation is not shown to lose the existing aggregate contract; the earlier statement that it was an unverified functional replacement was too strong and is corrected here.
+- The PR's `get_dashboard_overview()` replacement still needs regression tests for Admin, Co-Admin, Member, approved non-member User, inactive member, and unapproved account scenarios before release. In particular, test that Member/User responses contain no financial keys and include `financialsHidden: true`.
+- `get_member_dashboard_summary(uuid)` is present only in Staging and its live EXECUTE grant is only `postgres`; Production does not expose this function. The PR's revoke from PUBLIC/anon/authenticated does not remove a current client grant in either environment based on the inspected ACLs.
+- `get_dashboard_overview()` and `get_path_booking_calendar(date,date)` are executable by `authenticated` and `postgres` in both environments; their unredacted/internal companion function is executable only by `postgres`.
+
+### Current live booking/dashboard migration ledger context
+
+The refreshed live migration ledgers show that both environments have their own applied records for dashboard privacy, path-booking calendar fixes, program events, contract guard, and direct-time request/review wording. Production records include environment-specific names/versions (for example `production_dashboard_member_user_financial_privacy`, `restrict_dashboard_financial_visibility`, and `path_booking_program_events`); Staging contains both earlier and later records named `member_dashboard_financial_privacy`, plus corresponding calendar/program-event records. This confirms why the PR files must not be replayed as a bundle. Compare each environment-specific migration's actual SQL and current catalog effect before deciding whether a tracked reconciliation migration is needed.
+
+**Revised conclusion:** the immediate release blocker is not a demonstrated loss of Admin dashboard aggregation. It is the lack of complete authenticated role-session regression evidence and the need to reconcile the independently applied SQL into a clean, tracked source history. The separate Main-vs-V2 frontend integration blocker remains: Main's legacy Path Booking frontend must be reconciled with the slot-based Production RPC/schema before a Production app release.
