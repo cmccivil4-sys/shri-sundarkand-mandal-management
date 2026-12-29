@@ -193,6 +193,43 @@ assert_migration_inventory() {
 # ordering and Supabase-only dependencies are normalized in the backend phase.
 assert_migration_inventory
 
+# Isolated contract test for the additive direct-time participant-count RPC.
+booking_db="shri_booking_participant_${suffix}"
+create_test_database "$booking_db"
+psql --set=ON_ERROR_STOP=1 --dbname="$booking_db" <<'SQL'
+CREATE TABLE public.path_bookings (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  booked_by uuid NOT NULL
+);
+
+CREATE OR REPLACE FUNCTION public.create_path_booking_request(
+  p_service_date date,
+  p_start_time time,
+  p_end_time time,
+  p_booking_type text,
+  p_family_name text,
+  p_mobile text,
+  p_address text,
+  p_special_instructions text DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_booking_id uuid;
+BEGIN
+  INSERT INTO public.path_bookings (booked_by)
+  VALUES (auth.uid())
+  RETURNING id INTO v_booking_id;
+  RETURN v_booking_id;
+END;
+$function$;
+SQL
+run_migration "$booking_db" "20261229140000_path_booking_participant_count.sql"
+psql --set=ON_ERROR_STOP=1 --dbname="$booking_db" --file="$repo_root/scripts/test-path-booking-participant-count.sql"
+
 create_test_database "$clean_db"
 for migration in \
   01_initial_schema.sql \
