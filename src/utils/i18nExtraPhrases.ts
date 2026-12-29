@@ -714,4 +714,14 @@ export const EXTRA_PHRASE_TRANSLATIONS: Record<string, PhraseEntry> = {
     en: 'Offline mode — showing saved data',
   },
   'ऑनलाइन • ऑटो': { hi: 'ऑनलाइन • ऑटो', en: 'Online • Auto' },
+  'दिनदर्शिका': { hi: 'दिनदर्शिका', en: 'Dindarshika' },
+  'दिनदर्शिका व तिथी': { hi: 'दिनदर्शिका और तिथियाँ', en: 'Dindarshika & Tithi' },
+  'प्रमुख तिथी पडताळलेल्या': { hi: 'प्रमुख तिथियाँ सत्यापित', en: 'Key Tithis Verified' },
+  'दिनदर्शिका, कार्यक्रम व पाठ बुकिंग — एकच एकत्रित दिनदर्शिका': {
+    hi: 'दिनदर्शिका, कार्यक्रम और पाठ बुकिंग — एक ही संयुक्त दिनदर्शिका',
+    en: 'Dindarshika, Programs & Path Booking — One Unified Calendar',
+  },
+  'मुख्य मराठी दिनदर्शिका': { hi: 'मुख्य मराठी दिनदर्शिका', en: 'Main Marathi Dindarshika' },
+  'दिनदर्शिकेत': { hi: 'दिनदर्शिका में', en: 'in the Dindarshika' },
+  'कार्यक्रम व दिनदर्शिका विभाग': { hi: 'कार्यक्रम और दिनदर्शिका अनुभाग', en: 'Programs and Dindarshika section' },
 };
