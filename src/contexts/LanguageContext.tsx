@@ -80,17 +80,18 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   useEffect(() => {
-    if (!supabase) return;
+    const supabaseClient = supabase;
+    if (!supabaseClient) return;
     let active = true;
 
-    void supabase.auth.getUser().then(({ data, error }) => {
+    void supabaseClient.auth.getUser().then(({ data, error }) => {
       if (!active || error || !data.user) return;
       applyAuthenticatedLanguage(data.user.user_metadata);
     }).catch(() => {
       // Keep the locally saved language if the auth lookup is temporarily unavailable.
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: { subscription } } = supabaseClient.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT') {
         applyAuthenticatedLanguage({ preferred_language: 'mr' });
       } else if (session && (event === 'SIGNED_IN' || event === 'USER_UPDATED')) {
@@ -114,10 +115,11 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       // Ignore storage access errors
     }
 
-    if (supabase) {
-      void supabase.auth.getUser().then(({ data, error }) => {
+    const supabaseClient = supabase;
+    if (supabaseClient) {
+      void supabaseClient.auth.getUser().then(({ data, error }) => {
         if (error || !data.user) return;
-        return supabase.auth.updateUser({ data: { preferred_language: normalized } });
+        return supabaseClient.auth.updateUser({ data: { preferred_language: normalized } });
       }).then((result) => {
         if (result?.error) console.warn('[Language] Could not save user preference:', result.error.message);
       }).catch((error) => {
