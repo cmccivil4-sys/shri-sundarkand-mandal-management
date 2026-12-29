@@ -42,7 +42,7 @@ function toBookingModel(row: V2PathBookingRequest): PathBookingRequest {
     startTime: row.startTime,
     endTime: row.endTime,
     address: row.address ?? '',
-    participantsCount: 1,
+    participantsCount: row.participantsCount ?? 1,
     notes: row.specialInstructions ?? undefined,
     status: row.status as PathBookingStatus,
     adminNote: row.adminNotes ?? null,
@@ -90,6 +90,7 @@ export const pathBookingService = {
       mobile: normalizeIndianMobile(input.mobile),
       address,
       specialInstructions: input.notes?.trim(),
+      participantsCount: input.participantsCount ?? 1,
     });
     emitMandalEventsChanged();
     return getRequest(id);
