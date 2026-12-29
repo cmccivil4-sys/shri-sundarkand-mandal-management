@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { createAccountingDraftKey, parseAccountingDraft, serializeAccountingDraft, type AccountingDraftStatus } from '../utils/accountingDraft';
 
@@ -65,7 +65,7 @@ export function useAccountingDraft<T>(
     return () => { cancelled = true; };
   }, [formType, contextKey]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!ready || !draftKey) return;
     writeDraft(draftKey, value, status);
   }, [draftKey, ready, status, value]);
