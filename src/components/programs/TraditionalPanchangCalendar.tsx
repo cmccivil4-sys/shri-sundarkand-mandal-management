@@ -381,10 +381,10 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
   return (
     <div
       id="traditional-marathi-panchang"
-      className="overflow-hidden rounded-2xl border-2 border-[#133C75] bg-[#FFFDF5] shadow-md"
+      className="overflow-hidden rounded-2xl border-2 border-[#D4A024] bg-[#FFFDF5] shadow-md"
     >
       {/* ── Traditional Royal Blue, Saffron & Gold Header Banner ── */}
-      <div className="border-b-4 border-[#E0A82E] bg-gradient-to-r from-[#0C2C59] via-[#154484] to-[#0C2C59] px-3.5 py-3.5 text-[#FFF8E7] sm:px-5 sm:py-4">
+      <div className="border-b-4 border-[#E0A82E] bg-gradient-to-r from-[#6D1F1B] via-[#8B2E24] to-[#6D1F1B] px-3.5 py-3.5 text-[#FFF8E7] sm:px-5 sm:py-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 space-y-1">
             <p className="text-[11px] font-semibold tracking-wide text-[#F9C75E]">
@@ -399,7 +399,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                   {GREGORIAN_MONTHS[language][viewMonth]}{' '}
                   {formatCalendarNumber(viewYear, language)}
                 </h3>
-                <span className="text-xs font-medium text-[#D6E4F8] tabular-nums sm:text-sm">
+                <span className="text-xs font-medium text-[#F8E9CF] tabular-nums sm:text-sm">
                   ({language === 'mr' ? viewYear : toDevanagariDigits(viewYear)})
                 </span>
               </div>
@@ -414,7 +414,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                   <span>{language === 'mr' ? span.marathiLabel : span.month}</span>
                 </span>
               ))}
-              <span className="text-[11px] text-[#DCE8FA]">
+              <span className="text-[11px] text-[#F8E9CF]">
                 ·{' '}
                 {language === 'mr'
                   ? DEFAULT_PANCHANG_LOCATION
@@ -429,7 +429,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
               type="button"
               onClick={() => onLanguageChange(language === 'mr' ? 'en' : 'mr')}
               aria-label={`Switch language to ${t.langToggleLabel}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#F0C15A] bg-[#FFF8E6] px-3 py-1.5 text-xs font-bold text-[#10366B] whitespace-nowrap transition hover:bg-[#FCEBBF]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#F0C15A] bg-[#FFF8E6] px-3 py-1.5 text-xs font-bold text-[#6D1F1B] whitespace-nowrap transition hover:bg-[#FCEBBF]"
             >
               <Languages className="h-3.5 w-3.5 text-[#D45E14]" aria-hidden="true" />
               <span>{t.langToggleLabel}</span>
@@ -440,7 +440,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
         {/* Navigation Strip */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            <div className="inline-flex rounded-lg border border-white/25 bg-[#0A2245]/80 p-0.5">
+            <div className="inline-flex rounded-lg border border-white/25 bg-[#4D1715]/90 p-0.5">
               {QUICK_YEARS.map((yr) => (
                 <button
                   key={yr}
@@ -449,8 +449,8 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                   aria-pressed={viewYear === yr}
                   className={`rounded-md px-2 py-1 text-[11px] font-semibold transition sm:text-xs ${
                     viewYear === yr
-                      ? 'bg-[#E0A82E] text-[#0D2E5E]'
-                      : 'text-[#DCE8FA] hover:bg-white/10'
+                      ? 'bg-[#E0A82E] text-[#6D1F1B]'
+                      : 'text-[#F8E9CF] hover:bg-white/10'
                   }`}
                 >
                   {formatCalendarNumber(yr, language)}
@@ -514,14 +514,14 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
         {/* Search & ONLY the 3 Requested Main Section Filters */}
         <div className="space-y-2 border-b border-[#E5D3A8] pb-2.5">
           <div className="relative max-w-md">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#133C75]/70" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6D1F1B]/70" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={t.searchPlaceholder}
               aria-label={t.searchPlaceholder}
-              className="w-full rounded-lg border border-[#C9B382] bg-white py-1.5 pl-8 pr-3 text-xs text-[#1E2A3A] placeholder:text-[#867963] focus:border-[#133C75] focus:outline-none sm:text-sm"
+              className="w-full rounded-lg border border-[#C9B382] bg-white py-1.5 pl-8 pr-3 text-xs text-[#1E2A3A] placeholder:text-[#867963] focus:border-[#6D1F1B] focus:outline-none sm:text-sm"
             />
           </div>
 
@@ -532,8 +532,8 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
               aria-pressed={activeCategory === 'ALL'}
               className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition ${
                 activeCategory === 'ALL'
-                  ? 'border-[#133C75] bg-[#133C75] text-white'
-                  : 'border-[#D8C59B] bg-[#FFFBF0] text-[#133C75] hover:bg-[#F6EBD0]'
+                  ? 'border-[#6D1F1B] bg-[#6D1F1B] text-white'
+                  : 'border-[#D8C59B] bg-[#FFFBF0] text-[#6D1F1B] hover:bg-[#F6EBD0]'
               }`}
             >
               {t.allFilter}
@@ -579,10 +579,10 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
         {layout === 'grid' ? (
           <div
             key={`grid-${viewYear}-${viewMonth}`}
-            className={`overflow-hidden rounded-xl border-2 border-[#133C75]/85 bg-[#FFFBF2] ${pageSlideClass}`}
+            className={`overflow-hidden rounded-xl border-2 border-[#D4A024] bg-[#FFFBF2] ${pageSlideClass}`}
           >
             {/* Weekday Header Row */}
-            <div className="grid grid-cols-7 border-b-2 border-[#D4A024] bg-[#133C75] text-center text-[#FFE59A]">
+            <div className="grid grid-cols-7 border-b-2 border-[#D4A024] bg-[#6D1F1B] text-center text-[#FFF8E7]">
               {WEEKDAYS_SHORT[language].map((wd, idx) => (
                 <div
                   key={wd}
@@ -665,7 +665,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
 
                 if (cell.inCurrentMonth) {
                   cellBg = 'bg-[#FFFBF2] text-[#1D2B40] hover:bg-[#FFF2D6]';
-                  dateColor = isSunday ? 'text-[#B93E14]' : 'text-[#10366B]';
+                  dateColor = isSunday ? 'text-[#B93E14]' : 'text-[#6D1F1B]';
 
                   if (hasRedHighlightBox) {
                     // Red highlighted box for booked paths & any Mandal program
@@ -771,7 +771,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                         : hasRedHighlightBox || (showBookedHighlight && cell.inCurrentMonth)
                         ? 'z-10 ring-2 ring-inset ring-[#DC2626]'
                         : isToday && cell.inCurrentMonth
-                        ? 'z-10 ring-2 ring-inset ring-[#133C75]'
+                        ? 'z-10 ring-2 ring-inset ring-[#D4A024]'
                         : ''
                     }`}
                   >
@@ -790,7 +790,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
 
                       <div className="flex flex-col items-end gap-0.5">
                         {isToday && cell.inCurrentMonth && (
-                          <span className="rounded bg-[#133C75] px-1 py-0.5 text-[7.5px] font-bold leading-none text-[#FFE59A] sm:px-1.5 sm:text-[9px]">
+                          <span className="rounded bg-[#6D1F1B] px-1 py-0.5 text-[7.5px] font-bold leading-none text-[#FFF8E7] sm:px-1.5 sm:text-[9px]">
                             {t.today}
                           </span>
                         )}
