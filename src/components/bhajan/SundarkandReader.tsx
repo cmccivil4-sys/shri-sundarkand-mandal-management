@@ -32,7 +32,7 @@ const SECTION_LABELS: Record<'ALL' | SundarkandVerse['section'], string> = {
   SHLOKA: 'श्लोक',
   DOHA: 'दोहा',
   CHAUPAI: 'चौपाई',
-  SORATHA: 'सोरठा',
+  CHHAND: 'छंद',
 };
 
 interface SundarkandReaderProps {
@@ -192,15 +192,21 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
               <h3 id="sundarkand-reader-heading" className="text-lg font-bold text-maroon sm:text-xl">
                 सुंदरकांड वाचक (Sundarkand Reader)
               </h3>
-              {source?.approvedByMandal && (
+              {source && (
                 <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                  मंडळ-मंजूर प्रत v{source.version}
+                  मूळ पाठ • ऑफलाइन उपलब्ध
                 </span>
               )}
             </div>
             <p className="mt-1 text-xs sm:text-[13px] text-[#6B4E3B] leading-relaxed">
-              दोहे, चौपाई व श्लोक शोध, बुकमार्क, अक्षर आकार नियंत्रण आणि पठणादरम्यान स्क्रीन जागी ठेवण्याची सुविधा.
+              गोस्वामी तुलसीदास रचित अवधी मूलपाठ — मंगलाचरण, चौपाई, दोहा / सोरठा व छंद. शोध, बुकमार्क, अक्षर आकार नियंत्रण आणि ऑफलाइन वाचन.
             </p>
+            {source && (
+              <p className="mt-1 text-[11px] text-stone-500">
+                पाठस्रोत: IIT Kanpur Ramcharitmanas संग्रह; प्रकाशित आवृत्त्यांमध्ये किरकोळ वर्तनीभेद संभवतात.
+                {' '}<a href="https://nityapaath.com/sundarkand/" target="_blank" rel="noreferrer" className="underline underline-offset-2">संदर्भ</a>
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -253,10 +259,8 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
 
             <button
               type="button"
-              onClick={() =>
-                updatePrefs((prev) => ({ ...prev, offlineReady: !prev.offlineReady }))
-              }
-              aria-pressed={prefs.offlineReady}
+              disabled
+              aria-pressed={true}
               className={`inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition ${
                 prefs.offlineReady
                   ? 'border-emerald-400 bg-emerald-50 text-emerald-900'
@@ -264,7 +268,7 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
               }`}
             >
               <DownloadCloud className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">{prefs.offlineReady ? 'ऑफलाइन सज्ज' : 'ऑफलाइन ठेवा'}</span>
+              <span className="hidden sm:inline">ऑफलाइन उपलब्ध</span>
             </button>
 
             <button
@@ -318,7 +322,7 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            {(['ALL', 'SHLOKA', 'DOHA', 'CHAUPAI', 'SORATHA'] as const).map((sec) => (
+            {(['ALL', 'SHLOKA', 'DOHA', 'CHAUPAI', 'CHHAND'] as const).map((sec) => (
               <button
                 key={sec}
                 type="button"
@@ -372,7 +376,7 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
               मंडळ-मंजूर सुंदरकांड मूळ संहिता प्रलंबित आहे
             </h4>
             <p className="mx-auto max-w-2xl text-xs sm:text-sm text-[#6B4E3B] leading-relaxed">
-              धार्मिक अचूकतेसाठी आम्ही कोणताही तयार केलेला किंवा अंदाजित पाठ दाखवत नाही. श्री सुंदरकांड मंडळ ऊर्जानगरकडून मंजूर Unicode संहिता (किंवा backend source API) उपलब्ध होताच सर्व श्लोक, दोहा, चौपाई, बुकमार्क आणि शेवटची वाचन स्थिती येथे आपोआप दिसतील.
+ऑफलाइन मूलपाठ उपलब्ध नाही. कृपया अॅप अद्ययावत करा.
             </p>
             {!backendConnected && (
               <p className="text-[11.5px] text-stone-500">
