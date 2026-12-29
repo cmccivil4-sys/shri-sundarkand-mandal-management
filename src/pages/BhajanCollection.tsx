@@ -275,7 +275,16 @@ const BhajanCollection: React.FC = () => {
 
         {/* Document Cards */}
         {loading ? (
-          <p className="py-6 text-center text-sm text-stone-500">भजन संग्रह लोड होत आहे…</p>
+          <div role="status" aria-label="भजन संग्रह लोड होत आहे" className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }, (_, index) => (
+              <div key={index} aria-hidden="true" className="space-y-3 rounded-xl border border-gold-light/70 bg-white p-4">
+                <div className="h-5 w-2/3 animate-pulse rounded bg-stone-200" />
+                <div className="h-4 w-full animate-pulse rounded bg-stone-100" />
+                <div className="h-4 w-1/2 animate-pulse rounded bg-stone-100" />
+                <div className="mt-4 h-8 w-24 animate-pulse rounded-lg bg-amber-100" />
+              </div>
+            ))}
+          </div>
         ) : filteredDocs.length === 0 ? (
           <div className="rounded-xl border border-dashed border-gold-light bg-white px-4 py-10 text-center space-y-1.5">
             <FileText className="mx-auto h-8 w-8 text-stone-400" aria-hidden="true" />
