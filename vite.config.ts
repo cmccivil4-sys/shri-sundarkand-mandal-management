@@ -85,6 +85,24 @@ export default defineConfig({
               },
             },
           },
+          {
+            // Only public event photos from Supabase Storage are cached; no authenticated API data.
+            urlPattern: ({ request, url }) =>
+              request.destination === 'image' &&
+              url.hostname.endsWith('.supabase.co') &&
+              url.pathname.includes('/storage/v1/object/public/program-event-photos/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'mandal-program-photos-cache',
+              expiration: {
+                maxEntries: 100,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
         ],
       },
       devOptions: {
