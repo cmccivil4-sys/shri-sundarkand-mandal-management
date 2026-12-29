@@ -1491,7 +1491,7 @@ const BhajanCollection: React.FC = () => {
                     className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
                   >
                     <DownloadCloud className="h-3.5 w-3.5" />
-                    <span>Admin डाउनलोड</span>
+                    <span>Admin / Co-Admin डाउनलोड</span>
                   </button>
                 )}
                 {canManage && (
@@ -1516,7 +1516,7 @@ const BhajanCollection: React.FC = () => {
               <div className="rounded-xl border border-dashed border-stone-300 bg-stone-50 p-6 text-center text-sm text-stone-600">
                 या दस्तऐवजाची पहिली ओळ: <strong>&ldquo;{activeDoc.firstLine}&rdquo;</strong>
                 <p className="mt-2 text-xs text-stone-500">
-                  पूर्ण फाइल वाचन व स्वयंचलित Unicode मजकूर निष्कर्षणासाठी backend फाइल सेवा प्रलंबित आहे.
+                  या स्थानिक नोंदीसाठी पूर्ण Unicode मजकूर जोडलेला नाही.
                 </p>
               </div>
             )}
