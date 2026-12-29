@@ -140,7 +140,7 @@ test('Path Booking validates inputs, detects overlaps, builds calendar grid, and
     mobile: '9876543210',
     preferredDate: '2026-12-25',
     startTime: '18:00',
-    endTime: '20:30',
+    endTime: '21:30',
     address: 'ऊर्जानगर, घर क्र. 12',
   });
   assert.equal(validCheck.valid, true);
@@ -257,7 +257,7 @@ test('Path Booking validates inputs, detects overlaps, builds calendar grid, and
       mobile: '9876543210',
       preferredDate: '2026-12-26', // Saturday
       startTime: '18:00',
-      endTime: '20:30',
+      endTime: '21:30',
       address: 'श्री सुंदरकांड मंडळ मंदिर, ऊर्जानगर',
       participantsCount: 30,
     },
@@ -266,13 +266,28 @@ test('Path Booking validates inputs, detects overlaps, builds calendar grid, and
   );
   assert.equal(satMandirOk.valid, true);
 
-  const satMandirTodayRejected = validatePathBookingForType(
+  const satMandirWrongHours = validatePathBookingForType(
     {
       familyName: 'पाटील कुटुंब',
       mobile: '9876543210',
       preferredDate: '2026-12-26',
       startTime: '18:00',
       endTime: '20:30',
+      address: 'श्री सुंदरकांड मंडळ मंदिर, ऊर्जानगर',
+    },
+    'SATURDAY_MANDIR',
+    { todayKey: '2026-12-24' }
+  );
+  assert.equal(satMandirWrongHours.valid, false);
+  assert.ok(satMandirWrongHours.errors.some((error) => error.includes('१८:००') || error.includes('६:००')));
+
+  const satMandirTodayRejected = validatePathBookingForType(
+    {
+      familyName: 'पाटील कुटुंब',
+      mobile: '9876543210',
+      preferredDate: '2026-12-26',
+      startTime: '18:00',
+      endTime: '21:30',
       address: 'श्री सुंदरकांड मंडळ मंदिर, ऊर्जानगर',
     },
     'SATURDAY_MANDIR',
@@ -286,7 +301,7 @@ test('Path Booking validates inputs, detects overlaps, builds calendar grid, and
       mobile: '9876543210',
       preferredDate: '2026-12-25', // Friday
       startTime: '18:00',
-      endTime: '20:30',
+      endTime: '21:30',
       address: 'श्री सुंदरकांड मंडळ मंदिर, ऊर्जानगर',
     },
     'SATURDAY_MANDIR'
@@ -299,7 +314,7 @@ test('Path Booking validates inputs, detects overlaps, builds calendar grid, and
       mobile: '9876543210',
       preferredDate: '2026-12-25', // Friday
       startTime: '18:00',
-      endTime: '20:30',
+      endTime: '21:30',
       address: 'घर क्र. 12, ऊर्जानगर',
     },
     'OTHER_DAY',
@@ -313,7 +328,7 @@ test('Path Booking validates inputs, detects overlaps, builds calendar grid, and
       mobile: '9876543210',
       preferredDate: '2026-12-26', // Saturday
       startTime: '18:00',
-      endTime: '20:30',
+      endTime: '21:30',
       address: 'घर क्र. 12, ऊर्जानगर',
     },
     'OTHER_DAY'
