@@ -162,10 +162,25 @@ export async function listLedgerTransactions(): Promise<LedgerRow[]> {
     if (cached) return cached.data;
   }
   try {
-    const { data, error } = await db.from('transactions').select('*')
-      .eq('mandal_id', mandalId).order('date', { ascending: false }).order('created_at', { ascending: false });
-    if (error) throw error;
-    const rows = (data ?? []) as LedgerRow[];
+    // Fetch in bounded pages so large ledgers are not silently truncated by the
+    // PostgREST project row limit. The first request remains a single query for
+    // the normal small-ledger case.
+    const pageSize = 500;
+    const rows: LedgerRow[] = [];
+    for (let from = 0; ; from += pageSize) {
+      const { data, error } = await db.from('transactions').select(
+        'id,mandal_id,tx_type,date,category,description,amount,payment_mode,scope,program_id,notes,created_by,created_at,updated_at,cancelled,cancel_reason,receipt_number,receipt_required,payer,reference_number,vendor,voucher_number,document_ref,approval_status,approved_by,approved_at,approval_notes'
+      )
+        .eq('mandal_id', mandalId)
+        .order('date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, from + pageSize - 1);
+      if (error) throw error;
+      const page = (data ?? []) as LedgerRow[];
+      rows.push(...page);
+      if (page.length < pageSize) break;
+    }
     writeOfflineCache('transactions', rows, { mandalId });
     return rows;
   } catch (err) {
