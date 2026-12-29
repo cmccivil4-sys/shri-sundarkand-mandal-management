@@ -8,8 +8,6 @@ const MIME_TYPES = new Set([
   "application/pdf",
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "text/plain",
-  "application/rtf",
 ]);
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
@@ -106,8 +104,6 @@ function fileNameMatchesMime(fileName: string, mimeType: string) {
     pdf: "application/pdf",
     doc: "application/msword",
     docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    txt: "text/plain",
-    rtf: "application/rtf",
   };
   return expected[extension] === mimeType;
 }
@@ -154,7 +150,7 @@ Deno.serve(async (req: Request) => {
       if (!title || title.length > 200 || !MIME_TYPES.has(mimeType) ||
           !fileNameMatchesMime(fileName, mimeType) ||
           !Number.isSafeInteger(fileSize) || fileSize < 1 || fileSize > MAX_FILE_SIZE) {
-        throw new Error("File details are invalid. Supported formats are PDF, DOC, DOCX, TXT and RTF up to 50 MB.");
+        throw new Error("File details are invalid. Supported formats are PDF, DOC and DOCX up to 50 MB.");
       }
 
       const sessionId = crypto.randomUUID();
