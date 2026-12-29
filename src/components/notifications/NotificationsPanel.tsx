@@ -8,7 +8,6 @@ import {
   Pencil,
   Trash2,
   Search,
-  CheckCircle2,
   AlertCircle,
   ArrowRight,
   RefreshCw,
@@ -17,6 +16,7 @@ import {
   ArrowUpNarrowWide,
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
+import { useToast } from '../../contexts/ToastContext';
 import { notificationService } from '../../services/notificationService';
 import { useLanguage } from '../../contexts/LanguageContext';
 import {
@@ -51,13 +51,13 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
   onCountChange,
 }) => {
   const { language } = useLanguage();
+  const { showToast } = useToast();
   const canManage = canManageNotifications(role);
 
   const [items, setItems] = useState<MandalNotification[]>([]);
   const [backendConnected, setBackendConnected] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<NotificationCategory | 'ALL'>('ALL');
   const [query, setQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<NotificationSortOrder>('newest');
@@ -286,8 +286,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
         });
       }
       setModalOpen(false);
-      setNotice(t.savedOk);
-      window.setTimeout(() => setNotice(''), 2500);
+      showToast(t.savedOk, 'success');
       await load();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'सूचना जतन करता आली नाही.');
@@ -310,8 +309,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
     if (!canManage) return;
     try {
       await notificationService.deleteNotification(item.id);
-      setNotice(t.deletedOk);
-      window.setTimeout(() => setNotice(''), 2500);
+      showToast(t.deletedOk, 'success');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'सूचना हटवता आली नाही.');
@@ -528,16 +526,6 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
 
           {/* Search + Sort Bar */}
           <div className="border-b border-[#E8E0D2] bg-white px-4 py-3">{searchAndSortBar}</div>
-
-          {notice && (
-            <div
-              role="status"
-              className="flex items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-medium text-emerald-900"
-            >
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-              <span>{notice}</span>
-            </div>
-          )}
           {error && (
             <div
               role="alert"
@@ -643,15 +631,6 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
             <p className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-1.5 text-[11px] text-amber-900">
               {t.previewHint}
             </p>
-          )}
-          {notice && (
-            <div
-              role="status"
-              className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900"
-            >
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-              <span>{notice}</span>
-            </div>
           )}
           {error && (
             <div
