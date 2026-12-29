@@ -199,7 +199,7 @@ export const v2PathBookingService = {
     if (userError || !userData.user) throw new Error('Please sign in.');
     const { data: existing, error: existingError } = await client.from('path_booking_slots')
       .select('id').eq('mandal_id', mandalId).eq('service_date', input.serviceDate)
-      .eq('start_time', input.startTime).eq('end_time', input.endTime).maybeSingle();
+      .eq('start_time', input.startTime).eq('end_time', input.endTime).eq('is_active', true).maybeSingle();
     if (existingError) throw existingError;
     if (existing?.id) return existing.id;
     const { data: created, error } = await client.from('path_booking_slots').insert({
