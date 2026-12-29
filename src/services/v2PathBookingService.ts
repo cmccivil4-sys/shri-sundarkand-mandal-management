@@ -79,7 +79,9 @@ export const v2PathBookingService = {
       availability: V2BookingAvailability;
     }>;
     if (safeRows.length === 0) return [];
-    // Slot metadata is readable to approved users; this query does not access booking rows.
+
+    // Load only active slots in the requested date range, then use a keyed
+    // lookup rather than repeatedly scanning the full slot array for each day.
     const { data: slotData, error: slotError } = await client
       .from('path_booking_slots')
       .select('id,service_date,start_time,end_time,booking_type')
@@ -88,21 +90,32 @@ export const v2PathBookingService = {
       .gte('service_date', fromDate)
       .lte('service_date', toDate);
     if (slotError) throw slotError;
-    const slotRows = (slotData ?? []) as Array<{
+
+    const slotByTime = new Map<string, {
       id: string; service_date: string; start_time: string; end_time: string; booking_type: V2BookingType;
-    }>;
+    }>();
+    for (const slot of (slotData ?? []) as Array<{
+      id: string; service_date: string; start_time: string; end_time: string; booking_type: V2BookingType;
+    }>) {
+      const key = [
+        String(slot.service_date).slice(0, 10),
+        String(slot.start_time).slice(0, 5),
+        String(slot.end_time).slice(0, 5),
+      ].join('|');
+      slotByTime.set(key, slot);
+    }
+
     return safeRows.flatMap((row) => {
-      const match = slotRows.find((slot) =>
-        String(slot.service_date).slice(0, 10) === String(row.service_date).slice(0, 10)
-        && String(slot.start_time).slice(0, 5) === String(row.start_time).slice(0, 5)
-        && String(slot.end_time).slice(0, 5) === String(row.end_time).slice(0, 5)
-      );
+      const serviceDate = String(row.service_date).slice(0, 10);
+      const startTime = String(row.start_time).slice(0, 5);
+      const endTime = String(row.end_time).slice(0, 5);
+      const match = slotByTime.get([serviceDate, startTime, endTime].join('|'));
       if (!match) return [];
       return [{
         id: match.id,
-        serviceDate: String(row.service_date).slice(0, 10),
-        startTime: String(row.start_time).slice(0, 5),
-        endTime: String(row.end_time).slice(0, 5),
+        serviceDate,
+        startTime,
+        endTime,
         availability: row.availability,
         bookingType: match.booking_type,
       }];
