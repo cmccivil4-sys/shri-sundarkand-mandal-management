@@ -1,4 +1,6 @@
-DO $$
+SET ROLE authenticated;
+
+DO $
 DECLARE
   v_mandal_id uuid := '22222222-2222-4222-8222-222222222222';
   v_published_id uuid := '33333333-3333-4333-8333-333333333333';
@@ -91,4 +93,6 @@ BEGIN
     RAISE EXCEPTION 'Manager could not create a Music track with metadata';
   END IF;
 END;
-$$;
+$;
+
+RESET ROLE;
