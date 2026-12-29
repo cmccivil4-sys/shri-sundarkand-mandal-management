@@ -304,3 +304,39 @@ A deeper read-only comparison of the complete live `get_dashboard_overview_unred
 The refreshed live migration ledgers show that both environments have their own applied records for dashboard privacy, path-booking calendar fixes, program events, contract guard, and direct-time request/review wording. Production records include environment-specific names/versions (for example `production_dashboard_member_user_financial_privacy`, `restrict_dashboard_financial_visibility`, and `path_booking_program_events`); Staging contains both earlier and later records named `member_dashboard_financial_privacy`, plus corresponding calendar/program-event records. This confirms why the PR files must not be replayed as a bundle. Compare each environment-specific migration's actual SQL and current catalog effect before deciding whether a tracked reconciliation migration is needed.
 
 **Revised conclusion:** the immediate release blocker is not a demonstrated loss of Admin dashboard aggregation. It is the lack of complete authenticated role-session regression evidence and the need to reconcile the independently applied SQL into a clean, tracked source history. The separate Main-vs-V2 frontend integration blocker remains: Main's legacy Path Booking frontend must be reconciled with the slot-based Production RPC/schema before a Production app release.
+
+
+## Main branch vs PR #103 — direct-time booking compatibility (2026-12-29)
+
+A read-only comparison of current `main` source, PR #103 source, and both live databases identified a more specific booking integration risk.
+
+### Current Main implementation
+
+- `src/services/pathBookingService.ts` is already a compatibility wrapper over `v2PathBookingService`; it maps the current booking UI to the V2 data model.
+- Main's `src/services/v2PathBookingService.ts` creates user/member requests with caller-selected `serviceDate`, `startTime`, `endTime`, and `bookingType`, by calling `create_path_booking_request`.
+- Main's wrapper enforces the Saturday Mandir time as 18:00–21:30 and permits user-entered time on non-Saturday HOME/OTHER requests. This is the current direct-time request workflow requested by the product owner.
+- The live `create_path_booking_request(date,time,time,text,text,text,text,text)` function exists in both Production and Staging, is SECURITY DEFINER with an empty search_path, and has the same definition MD5 in both environments: `a0ef0ad92e51ea3e1c457572c55c832c`. EXECUTE is granted to `authenticated` and `postgres` only in both environments.
+- Its server-side validation enforces future dates, valid time ranges, TEMPLE only on Saturday with the fixed 18:00–21:30 time, HOME/OTHER only on non-Saturday, approved Mandal access, and required applicant details.
+
+### PR #103 compatibility risk
+
+- PR #103's `v2PathBookingService.ts` uses the older slot-selection request contract: `createRequest({slotId, familyName, mobile, address, ...})` calls `create_path_booking(p_slot_id, ...)`.
+- PR #103's `PathBookingPanel.tsx` is based on selecting manager-published slots. It is not a drop-in replacement for Main's current direct-time request workflow.
+- Replacing Main's service with the PR #103 service/component wholesale would regress the requirement that users/members submit their own time for non-Saturday bookings. It would also change the current `pathBookingService` adapter contract and needs a separately designed migration of UI/service behavior.
+- PR #103's Dashboard component is also a reduced implementation compared with Main's current Dashboard, which includes the booking banner, Mandal branding, Instagram card, notifications, manager quick actions, manager-only finance sections and existing event widgets. Do not replace Main's Dashboard wholesale with the PR #103 version.
+
+### Current Main dashboard role behavior
+
+Main's `normalizeDashboardOverview()` whitelists aggregate fields and forces all financial totals to zero for Member/User. Main's Dashboard renders the financial summaries and manager quick actions only when `canManageDashboard` is true. This means the current Main frontend does not require the PR #103 `financialsHidden` field to hide financial summaries; the live RPC wrapper already removes the financial keys for non-manager roles.
+
+### Source-history gap
+
+The Production and Staging migration ledgers contain applied records for `path_booking_direct_time_requests` and `path_booking_review_wording` (versions `20261229055441` and `20261229061415` respectively). The corresponding timestamped SQL paths were not found on `main`, `staging`, or PR #103's head when checked. This is an applied-but-source-missing item until the original SQL is recovered from the deployment/SQL editor history or another authoritative artifact. Do not recreate it from the live function body and pretend it is the original migration source; if source recovery fails, create a clearly documented forward-only baseline/reconciliation migration after full review.
+
+### Revised integration recommendation
+
+1. Preserve Main's direct-time `pathBookingService` and `v2PathBookingService` contract.
+2. Do not merge PR #103 wholesale or replace Main's Dashboard.
+3. If the month-grid Dindarshika UI is still desired, port only its calendar presentation into a focused Main-based branch, retaining direct-time booking submission and the existing event/notification/dashboard widgets.
+4. Complete role-session tests for Admin, Co-Admin, Member and approved User, and test that Members/Users can only view their own booking request details while calendar availability exposes no applicant details.
+5. Recover the missing SQL source and reconcile the applied migration ledger before preparing a Production release.
