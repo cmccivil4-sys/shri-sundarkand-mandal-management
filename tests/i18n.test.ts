@@ -85,6 +85,10 @@ test('translateUiText translates Marathi phrases accurately and preserves whites
   assert.equal(translateUiText('अर्जदार / कुटुंबाचे नाव *', 'en'), 'Applicant / Family Name *');
   assert.equal(translateUiText('मंजूर', 'en'), 'Approved');
   assert.equal(translateUiText('सुरू असलेले कार्यक्रम', 'hi'), 'जारी कार्यक्रम');
+  assert.equal(translateUiText('दिनदर्शिका', 'en'), 'Dindarshika');
+  assert.equal(translateUiText('दिनदर्शिका', 'hi'), 'दिनदर्शिका');
+  assert.equal(translateUiText('दिनदर्शिका व तिथी', 'en'), 'Dindarshika & Tithi');
+
 
   // Untranslated user data / numbers / emails pass through unchanged
   assert.equal(translateUiText('cmccivil4@gmail.com', 'en'), 'cmccivil4@gmail.com');
