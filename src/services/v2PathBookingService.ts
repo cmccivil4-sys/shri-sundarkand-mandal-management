@@ -26,6 +26,7 @@ export interface V2PathBookingRequest {
   bookingType: V2BookingType;
   createdAt: string;
   updatedAt: string;
+  participantsCount: number;
   // Applicant details are returned only for the request owner or a manager,
   // as enforced by the Staging path_bookings RLS policy.
   familyName?: string;
@@ -46,6 +47,7 @@ type BookingRow = {
   address?: string;
   special_instructions?: string | null;
   admin_notes?: string | null;
+  participants_count?: number;
 };
 
 type SlotRow = {
@@ -139,7 +141,7 @@ export const v2PathBookingService = {
     const { mandalId } = await getActiveMandalContext();
     // RLS limits non-managers to their own rows, so returning these fields
     // lets a member/user view and share their own booking receipt safely.
-    const columns = 'id,slot_id,status,created_at,updated_at,family_name,mobile,address,special_instructions,admin_notes';
+    const columns = 'id,slot_id,status,created_at,updated_at,family_name,mobile,address,special_instructions,admin_notes,participants_count';
 
     // RLS limits non-managers to their own requests. Do not weaken or bypass it.
     const { data: bookingData, error: bookingError } = await client
@@ -175,6 +177,7 @@ export const v2PathBookingService = {
         bookingType: slot.booking_type,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
+        participantsCount: Number(row.participants_count ?? 1),
         familyName: row.family_name,
         mobile: row.mobile,
         address: row.address,
@@ -227,6 +230,7 @@ export const v2PathBookingService = {
     mobile: string;
     address: string;
     specialInstructions?: string;
+    participantsCount: number;
   }): Promise<string> {
     const client = db();
     await getActiveMandalContext();
@@ -239,6 +243,7 @@ export const v2PathBookingService = {
       p_mobile: input.mobile.trim(),
       p_address: input.address.trim(),
       p_special_instructions: input.specialInstructions?.trim() || null,
+      p_participants_count: input.participantsCount,
     });
     if (error) throw error;
     if (typeof data !== 'string' || !data) throw new Error('बुकिंग विनंती सर्व्हरकडून निश्चित झाली नाही.');
