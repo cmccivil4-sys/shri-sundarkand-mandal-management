@@ -308,3 +308,52 @@
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @media (prefers-reduced-motion: reduce) { .mandal-toast-enter { animation: none !important; } }
+
+
+/* Refined app surfaces: keep the existing cream, maroon, saffron and gold palette. */
+@layer components {
+  main .bg-white.rounded-lg,
+  main .bg-white.rounded-xl,
+  main .bg-white.rounded-2xl,
+  main .bg-cream.rounded-lg,
+  main .bg-cream.rounded-xl,
+  main .bg-cream.rounded-2xl {
+    border-radius: 1.125rem;
+    box-shadow: 0 3px 14px -10px rgba(78, 18, 18, 0.32);
+    transition: box-shadow 220ms ease, border-color 220ms ease, transform 220ms cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+
+  main button svg,
+  main a svg {
+    transition: transform 200ms cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+
+  .mandal-bottom-nav a[aria-current="page"] svg {
+    transform: translateY(-1px) scale(1.06);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  main .bg-white.rounded-lg:hover,
+  main .bg-white.rounded-xl:hover,
+  main .bg-white.rounded-2xl:hover,
+  main .bg-cream.rounded-lg:hover,
+  main .bg-cream.rounded-xl:hover,
+  main .bg-cream.rounded-2xl:hover {
+    box-shadow: 0 10px 24px -16px rgba(78, 18, 18, 0.42);
+    border-color: rgba(200, 155, 60, 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main .bg-white.rounded-lg,
+  main .bg-white.rounded-xl,
+  main .bg-white.rounded-2xl,
+  main .bg-cream.rounded-lg,
+  main .bg-cream.rounded-xl,
+  main .bg-cream.rounded-2xl,
+  main button svg,
+  main a svg {
+    transition: none !important;
+  }
+}
