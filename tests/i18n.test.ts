@@ -34,7 +34,7 @@ test('loads per-user language metadata and defaults existing users to Marathi', 
 
   const context = fs.readFileSync(path.resolve('src/contexts/LanguageContext.tsx'), 'utf8');
   assert.ok(context.includes('preferred_language'));
-  assert.ok(context.includes('supabase.auth.updateUser'));
+  assert.ok(context.includes('supabaseClient.auth.updateUser'));
   assert.ok(context.includes("event === 'SIGNED_IN'"));
   assert.ok(context.includes("event === 'SIGNED_OUT'"));
 });
