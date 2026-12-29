@@ -179,3 +179,71 @@ No change was made to resolve these differences. They must be reconciled feature
 ### Scope limitations for this schema snapshot
 
 This first live comparison covered public table inventory/columns, public RLS policy definitions, public function signatures/SECURITY DEFINER flags/execute privileges, and installed extensions. It did **not** yet complete a definition-level comparison of every index, constraint, trigger, view/materialized view, storage.objects policy, bucket setting, scheduled job, or full function body. The function-body spot check covered the three Production functions listed above only. These are explicit remaining audit items; do not treat this snapshot as a complete schema diff.
+
+## Storage, object access and deeper schema comparison (2026-12-29)
+
+### Storage buckets
+
+| Bucket | Production | Staging |
+|---|---|---|
+| `mandal-cloud-backups` | Private, 50 MiB, JSON only | Same |
+| `program-event-photos` | Public, 5 MiB, JPEG/PNG/WebP | Same |
+| `bhajan-library` | Not present | Private, 50 MiB, PDF/DOC/DOCX/TXT/RTF |
+
+All five existing Storage object policies are identical between Production and Staging. The policies constrain backup objects to an admin's own Mandal folder and program-photo upload/delete to a current account manager. The Bhajan bucket is missing from Production, so Bhajan Library deployment is not complete there.
+
+No Storage bucket or policy was changed.
+
+### Indexes, constraints, triggers and views
+
+| Object type | Production | Staging |
+|---|---:|---:|
+| Indexes | 48 | 80 |
+| Constraints | 130 | 188 |
+| Public triggers | 12 | 12 |
+| Public views | 0 | 0 |
+
+The large difference is primarily associated with Staging-only V2 tables (Bhajan, reader, music, notifications, release metadata) and Production's legacy path-booking table. Trigger counts are equal, but count equality is not proof that trigger definitions or target functions are equivalent. Definition-level verification remains a follow-up before release.
+
+### Supabase advisor results
+
+Both projects report all three advisor categories (security, performance, health) as complete. Warning-level findings include:
+
+- Leaked-password protection disabled in both environments.
+- SECURITY DEFINER functions executable by authenticated users: 59 reported in Production and 57 in Staging. This is not automatically a vulnerability; each function must be checked for explicit caller/role/mandal authorization.
+- Production additionally reports one anonymous-executable SECURITY DEFINER function: `validate_path_booking_rules()`. It is a trigger-returning function, not intended as a normal client RPC. Review and revoke unnecessary PUBLIC/anon execution.
+- Extension `citext` is installed in the `public` schema in both environments.
+- Multiple permissive policies on `path_booking_settings`: one reported in Production and three in Staging.
+- Staging also reports informational items including RLS-enabled tables with no policies (admin PIN tables, Bhajan upload sessions and SMS webhook token table). RLS with no policies blocks ordinary API access by default; verify service/RPC-only access is intentional.
+- Staging reports 43 unindexed foreign keys and 9 unused indexes in the returned performance findings. These are candidates for workload review, not instructions to add/drop indexes blindly.
+
+Remediation references:
+- [SECURITY DEFINER / anonymous execution](https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable)
+- [Authenticated SECURITY DEFINER execution](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable)
+- [Leaked password protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)
+- [Multiple permissive policies](https://supabase.com/docs/guides/database/database-linter?lint=0006_multiple_permissive_policies)
+- [Unindexed foreign keys](https://supabase.com/docs/guides/database/database-linter?lint=0001_unindexed_foreign_keys)
+
+## Focused PR review
+
+### PR #122 — Dashboard/navigation styling
+- Open, non-draft; base `staging`; 5 files changed.
+- GitHub reports a clean mergeable state, but no check runs were attached to its current head when inspected.
+- Scope includes app display name, navigation hover styling, dashboard/program card styling and global CSS.
+- It does not update Production and should not be described as a production release.
+- Recommendation: keep open; require a fresh CI run and visual/mobile review before merging into Staging.
+
+### PR #103 — Path Booking and Member financial privacy
+- Open Draft; base `staging`; 11 files changed.
+- Three checks on the head passed: TypeScript/Vite build, Android staging APK, and migrations.
+- Changes include booking calendar UI/service, dashboard role privacy, four new migration files and Android launcher icon generation.
+- The four migration filenames inspected were not found as applied versions in either live project's migration history at this check. This is a critical history/source reconciliation item: passing a migration CI check does not establish that the live schema has those migrations applied.
+- Recommendation: keep Draft until the four migrations are individually compared to live definitions and the PR's role/booking behavior is tested against the current Staging schema. Do not apply these files to Production based only on green PR checks.
+
+### PR #94 and documentation PR #134
+- PR #94 remains Draft as requested.
+- PR #134 remains Draft and contains this audit document only. It is not merged.
+
+## Latest CI status
+
+The current `main` HEAD remains `b96cb0315555aa21b16ee12c6b422b1caf13306c`. It has zero check runs attached. Recent workflow runs exist for an earlier SHA (`ce9c8e4c8ae7825e71dc5b9938379104063610ad)): Android Production APK and repository security scan passed, while CI Quality & Security Checks, Supabase integration validation, and Admin role management UI validation failed. Therefore main is not yet certified green at its current HEAD.
