@@ -26,6 +26,6 @@ export const Sidebar:React.FC=()=>{
  {open&&<div className="fixed inset-0 bg-black bg-opacity-30 z-20 md:hidden" onClick={()=>setOpen(false)}/>}
  <aside className={`fixed inset-y-0 left-0 z-30 md:z-auto w-64 bg-white border-r border-orange-200 p-4 transform ${open?'translate-x-0':'-translate-x-full'} transition-transform duration-200 ease-in-out md:translate-x-0 md:static md:inset-0`}>
   <div className="flex items-center justify-between mb-6 md:hidden"><h2 className="text-xl font-bold text-gray-800">मेनू</h2><button onClick={()=>setOpen(false)} aria-label="साइडबार बंद करा"><X size={24}/></button></div>
-  <nav className="space-y-2">{visibleNavItems.map(item=><NavLink key={item.to} to={item.to} className={({isActive})=>`flex items-center p-2 rounded hover:bg-orange-100 ${isActive?'bg-orange-200 text-orange-950 font-semibold':''}`} onClick={()=>setOpen(false)}><span className="mr-3 text-orange-800">{item.icon}</span>{item.label}</NavLink>)}</nav>
+  <nav className="space-y-2">{visibleNavItems.map(item=><NavLink key={item.to} to={item.to} className={({isActive})=>`flex items-center p-2 rounded-lg hover:bg-orange-100 transition-all duration-200 hover:translate-x-1 ${isActive?'bg-orange-200 text-orange-950 font-semibold':''}`} onClick={()=>setOpen(false)}><span className="mr-3 text-orange-800">{item.icon}</span>{item.label}</NavLink>)}</nav>
  </aside></>;
 };
