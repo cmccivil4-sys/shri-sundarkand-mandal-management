@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  AlertTriangle,
   MapPin,
   MessageCircle,
   Send,
@@ -14,7 +13,6 @@ import {
   PATH_VENUE_TYPE_LABELS,
   buildBookingReceiptMessage,
   buildWhatsAppBookingReceiptUrl,
-  findClientSideSlotConflicts,
   validatePathBookingForType,
   type PathBookingInput,
   type PathBookingRequest,
@@ -101,19 +99,6 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
       setSatForm((prev) => ({ ...prev, startTime: '18:00', endTime: '21:30' }));
     }
   }, [activeMode, selectedDate]);
-
-  const satConflicts =
-    satForm.preferredDate && satForm.startTime && satForm.endTime && satForm.endTime > satForm.startTime
-      ? findClientSideSlotConflicts(satForm, bookings)
-      : [];
-
-  const otherConflicts =
-    otherForm.preferredDate &&
-    otherForm.startTime &&
-    otherForm.endTime &&
-    otherForm.endTime > otherForm.startTime
-      ? findClientSideSlotConflicts(otherForm, bookings)
-      : [];
 
   const handleSubmitSaturday = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -203,13 +188,6 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
             <p role="alert" className="rounded-lg border border-[#CE7F78] bg-[#FBF0EE] px-3 py-2 text-xs text-[#7D2620]">
               {satError}
             </p>
-          )}
-
-          {satConflicts.length > 0 && (
-            <div className="flex items-start gap-2 rounded-lg border border-[#D8C39A] bg-[#F6EFE2] px-3 py-2 text-xs text-[#5E4431]">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B85014]" />
-              <span>या वेळेत आधीच मंजूर बुकिंग आहे. तुमची विनंती Admin / Co-Admin तपासून मंजूर किंवा नाकारतील.</span>
-            </div>
           )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -333,13 +311,6 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
             <p role="alert" className="rounded-lg border border-[#CE7F78] bg-[#FBF0EE] px-3 py-2 text-xs text-[#7D2620]">
               {otherError}
             </p>
-          )}
-
-          {otherConflicts.length > 0 && (
-            <div className="flex items-start gap-2 rounded-lg border border-[#D8C39A] bg-[#F6EFE2] px-3 py-2 text-xs text-[#5E4431]">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B85014]" />
-              <span>या वेळेत आधीच मंजूर बुकिंग आहे. कृपया वेगळी वेळ निवडा.</span>
-            </div>
           )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
