@@ -31,6 +31,7 @@ const SECTION_LABELS: Record<'ALL' | SundarkandVerse['section'], string> = {
   ALL: 'सर्व',
   SHLOKA: 'श्लोक',
   DOHA: 'दोहा / सोरठा',
+  SORATHA: 'सोरठा',
   CHAUPAI: 'चौपाई',
   CHHAND: 'छंद',
 };
