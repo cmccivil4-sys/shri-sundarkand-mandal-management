@@ -359,3 +359,87 @@ The product owner confirmed that the latest AI Studio booking UI changes are the
 - Draft PR #135 (feature/main-dindarshika-booking-calendar) proposed neutral eligible dates and removal of green availability badges, which conflicts with this confirmed baseline. It was closed unmerged on 2026-12-29; its branch must not be merged or used as the source for calendar UI work.
 - Any future calendar changes must be based on the latest AI Studio source and preserve the direct-time request flow, participant count, dynamic venue address, and role-specific request-list visibility.
 - This is a product/UI baseline note only. No application code, Supabase schema, migrations, booking RPCs, or live data were changed by this addendum.
+
+## Production release readiness audit — 2026-12-29 (refreshed)
+
+This addendum records the current Main-vs-Staging comparison and app/backend gaps found during preparation for a **Production-only signed APK**. It is read-only evidence; no Production or Staging data/schema was changed.
+
+### Current branch baseline
+
+- Current Main SHA from the refreshed branch comparison: `653d8471f6c485429a383a58971ed49ab9d121ec`.
+- Current comparison `main...staging`: Staging is 55 commits ahead and 194 commits behind Main (merge base `76bcc2eafe2a9cd7d2911cae31b3cd3120e0c325`).
+- This supersedes the earlier 55-ahead/188-behind snapshot above. The divergence remains too large for bulk synchronization.
+- No GitHub Actions runs were returned for the refreshed Main SHA when checked.
+
+### Production database feature gaps
+
+A fresh verbose public-table inventory confirms 20 Production tables and 31 Staging tables. The 12 tables present only in Staging are:
+
+`bhajan_library_items`, `sundarkand_reader_sections`, `sundarkand_reader_bookmarks`, `mandal_music_playlists`, `mandal_music_playlist_items`, `birthday_notification_settings`, `birthday_notification_logs`, `app_release_metadata`, `mandal_notifications`, `bhajan_library_upload_sessions`, `birthday_notification_sms_webhook_tokens`, and `birthday_notification_sms_events`.
+
+The Production Storage inventory has only `mandal-cloud-backups` and `program-event-photos`; the private `bhajan-library` bucket (50 MiB; PDF/DOC/DOCX/TXT/RTF) exists only in Staging.
+
+These gaps do not authorize replaying every Staging migration. Birthday SMS/cron work and any cancelled Google Drive/OAuth work must be explicitly excluded or redesigned according to current product decisions before a Production migration plan is prepared.
+
+### Main frontend persistence gaps
+
+The current Main implementations were inspected directly:
+
+- `src/services/bhajanCollectionService.ts` is a frontend-only adapter. Custom documents, edits, favourites, ordering and collection-cover preferences use browser localStorage; `listDocuments()` returns `backendConnected: false`.
+- `src/services/musicPlaylistService.ts` is an in-memory preview adapter. Tracks are not persisted to Supabase and are lost when the app process reloads.
+- `src/services/sundarkandReaderService.ts` loads the bundled `src/data/sundarkand.json` text offline and stores reader preferences, bookmarks, cover metadata and local verse overrides in browser localStorage. This is a valid offline-reader base, but it is not a shared cloud bookmark/content service.
+- Staging has Supabase-backed Bhajan and Music service implementations and corresponding schema/function assets, but those files are on a heavily diverged branch and must be ported/reviewed as focused changes rather than bulk-merged.
+
+Production therefore cannot be declared complete for shared Bhajan Library uploads or cloud-synced Music playlists until the reviewed backend services, Edge Function, private bucket, table schema, Storage policies and role authorization are integrated and tested.
+
+### Path Booking participant-count gap
+
+The live Production and Staging `create_path_booking_request` RPCs have the same eight-argument signature:
+`(p_service_date date, p_start_time time, p_end_time time, p_booking_type text, p_family_name text, p_mobile text, p_address text, p_special_instructions text)`.
+
+The live `path_bookings` table in both environments has no `participants_count` column. Main's `pathBookingPanel.tsx` has no editable **एकूण सहभागी संख्या** input; its display reads `participantsCount`, while `pathBookingService.ts` maps every returned row to `participantsCount: 1`. The RPC does not accept or persist a participant count.
+
+This conflicts with the product-owner's confirmed latest AI Studio baseline. A reviewed additive schema/RPC change and UI/service update are required before release; do not treat a frontend-only input as complete.
+
+### Production APK workflow review
+
+Main contains `.github/workflows/android-production-apk.yml`, but the current workflow:
+- Runs automatically on selected pushes to Main as well as manual dispatch.
+- Always builds and uploads a **Debug APK**.
+- Builds and uploads a signed Release APK only if all four Android signing secrets happen to be present; otherwise it succeeds after explaining that signed release was skipped.
+- Does not fail closed when signing secrets are absent.
+
+This does not meet the product owner's instruction to test **only a signed Production APK**. Before release, change the workflow to manual-only, require all four signing secrets before doing the build, build only the Release variant, verify the APK signature, and upload only the signed Production APK (plus checksum). Do not provide a Staging Debug APK as the user's test artifact.
+
+The existing workflow's Production Supabase URL is explicitly constrained to the Production project. Keep that safeguard. Do not use Vercel or change hosting as part of APK generation.
+
+### Current app source and feature status
+
+- Main's `capacitor.config.ts` has app name `Shri Sundarkand Mandal Urjanagar`, app ID `com.sundarkandmandal.hisabvyavasthapan`, and webDir `dist`.
+- Main has the Android production workflow and the SVG launcher/splash source assets. The native `android/` project is generated in CI if absent.
+- Main includes the bundled Sundarkand JSON reader and YouTube UI, but the Music persistence adapter is still preview-only.
+- The current Main Path Booking service uses the direct-time RPC contract. Preserve it; do not replace it with PR #103's slot-picker flow.
+- Keep the latest AI Studio calendar/banner, green available date state, red booked date state, editable participant count, dynamic Home/Other address field, and Admin/Co-Admin-only booking request lists as hard release requirements.
+
+### Focused integration decisions
+
+- PR #122 and PR #136 are Staging presentation-only work. They are not Production release candidates and are not prerequisites for the Production APK unless their visual changes are deliberately ported and validated on a Main-based branch.
+- PR #94 remains Draft/unmerged unless separately authorized; do not bulk-merge its 211-commit branch.
+- PR #103 remains Draft and must not replace the direct-time booking UX or Main Dashboard wholesale.
+- PR #106 is stacked on PR #104's branch, not Main. Its Bhajan viewer/security/service work is a candidate for focused porting, but first reconcile its dependencies and review authorization and file-serving behavior.
+- PR #96 adds five-department accounting, an expansion not part of the confirmed current product scope; keep it out unless explicitly approved.
+- Do not enable birthday SMS, Google Drive, or any cancelled integration merely because related Staging migrations/functions exist.
+
+### Release blockers and next sequence
+
+1. Recover authoritative SQL source for the already-applied direct-time request and review-wording migrations; do not invent historical source files.
+2. Create a Main-based integration branch and port only the approved Supabase-backed Bhajan/Music functionality and its minimal dependencies.
+3. Implement the participant-count field end-to-end (UI, typed service, table, RPC, validation, tests) while preserving direct-time booking and the confirmed AI Studio UI baseline.
+4. Reconcile the minimal required Bhajan/Music/reader schema, Storage bucket and policies against both live migration ledgers. Test the forward-only migration sequence on Staging/disposable database before Production approval.
+5. Run authenticated role regression tests for Admin, Co-Admin, Member and approved User; verify financial privacy and booking request visibility.
+6. Complete visual/device QA and clean CI on the exact Main-based release commit.
+7. Harden the Production APK workflow to fail closed and produce only a verified signed Release APK. Confirm signing secrets are configured without exposing their values.
+8. Take/verify a recoverable Production backup and obtain explicit approval before any Production schema mutation.
+9. Only after the above gates pass, manually build the signed Production APK for the user's test.
+
+No migration, schema change, data write, PR merge, deployment, signing-secret change, or Production APK build was performed as part of this addendum.
