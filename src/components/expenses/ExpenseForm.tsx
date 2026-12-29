@@ -87,18 +87,18 @@ export const ExpenseForm: React.FC<Props> = ({ onSuccess, editTransaction, onCan
     ))}
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <label className="text-sm">तारीख<input required type="date" value={date} onChange={e=>setDate(e.target.value)} className="w-full border rounded px-2 py-1"/></label>
-      <label className="text-sm">वर्ग<select required value={category} onChange={e=>setCategory(e.target.value)} className="w-full border rounded px-2 py-1"><option value="">-- निवडा --</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
+      <label className="text-sm">वर्ग<select required value={category} onChange={e=>setCategory(e.target.value)} className="w-full border rounded px-2 py-1"><option value="">-- निवडा --</option>{categories.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
       <label className="sm:col-span-2 text-sm">वर्णन<textarea required value={description} onChange={e=>setDescription(e.target.value)} className="w-full border rounded px-2 py-1" rows={2}/></label>
       <label className="text-sm">रक्कम (₹)<input required type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} className="w-full border rounded px-2 py-1"/></label>
       <label className="text-sm">पेमेंट मोड<select value={paymentMode} onChange={e=>setPaymentMode(e.target.value as PaymentMode)} className="w-full border rounded px-2 py-1"><option value="CASH">CASH</option><option value="BANK">BANK</option><option value="UPI">UPI</option></select></label>
       {lockedProgramId ? (
         <div className="sm:col-span-2 rounded-lg border border-gold-light bg-cream px-3 py-2 text-sm text-maroon">
-          <span className="font-medium">खाते प्रकार:</span> कार्यक्रम — <span className="font-semibold">{fixedProgramName || programs.find(p=>p.id===lockedProgramId)?.name || 'निवडलेला कार्यक्रम'}</span>
+          <span className="font-medium">खाते प्रकार:</span> कार्यक्रम — <span className="font-semibold">{fixedProgramName || programs.find(p=>p.id===lockedProgramId)?.name ? <span data-no-translate>{fixedProgramName || programs.find(p=>p.id===lockedProgramId)?.name}</span> : 'निवडलेला कार्यक्रम'}</span>
         </div>
       ) : (
         <>
           <label className="text-sm">खाते प्रकार<select value={scope} onChange={e=>setScope(e.target.value as AccountingScope)} className="w-full border rounded px-2 py-1"><option value="REGULAR">नियमित मंडळ</option><option value="PROGRAM">कार्यक्रम</option></select></label>
-          {scope==='PROGRAM'&&<label className="text-sm">कार्यक्रम<select value={programId} onChange={e=>setProgramId(e.target.value)} className="w-full border rounded px-2 py-1"><option value="">-- निवडा --</option>{programs.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+          {scope==='PROGRAM'&&<label className="text-sm">कार्यक्रम<select value={programId} onChange={e=>setProgramId(e.target.value)} className="w-full border rounded px-2 py-1"><option value="">-- निवडा --</option>{programs.map(p=><option key={p.id} value={p.id} data-no-translate>{p.name}</option>)}</select></label>}
         </>
       )}
       <label className="text-sm">Vendor / Payee<input value={vendor} onChange={e=>setVendor(e.target.value)} className="w-full border rounded px-2 py-1"/></label>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Mail, MessageCircle, MessageSquare, Share2 } from 'lucide-react';
 import { Modal } from '../common/Modal';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { listCloudMembers } from '../../services/cloudDirectoryService';
 import { listCloudPrograms } from '../../services/cloudProgramService';
 import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../../services/cloudSettingsService';
@@ -31,6 +32,7 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
   settings: initialSettings,
   programs: initialPrograms,
 }) => {
+  const { t } = useLanguage();
   const [phone, setPhone] = useState('');
   const [recipientName, setRecipientName] = useState('');
   const [email, setEmail] = useState('');
@@ -186,8 +188,8 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
               >
                 <option value="">-- मॅन्युअल क्रमांक टाका किंवा संपर्क अॅपमध्ये निवडा --</option>
                 {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name} ({m.phone?.trim() || 'मोबाईल नाही'}{m.email?.trim() ? ` · ${m.email}` : ' · ईमेल नाही'})
+                  <option key={m.id} value={m.id} data-no-translate>
+                    {m.name} ({m.phone?.trim() || t('मोबाईल नाही')}{m.email?.trim() ? ` · ${m.email}` : ' · ' + t('ईमेल नाही')})
                   </option>
                 ))}
               </select>
@@ -255,7 +257,7 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
 
           <div>
             <p className="text-xs font-medium text-gray-700 mb-1">पावती पूर्वदृश्य (Message Preview)</p>
-            <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs text-gray-800 whitespace-pre-wrap leading-relaxed select-all">
+            <div data-no-translate className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs text-gray-800 whitespace-pre-wrap leading-relaxed select-all">
               {receiptText}
             </div>
           </div>

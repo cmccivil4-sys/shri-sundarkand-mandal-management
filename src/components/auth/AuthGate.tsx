@@ -2,6 +2,7 @@ import React, { FormEvent, ReactNode, useCallback, useEffect, useRef, useState }
 import { useNavigate } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
+import { useLanguage, type AppLanguage } from '../../contexts/LanguageContext';
 import {
   hasPersistedRecoveryFlag,
   isRecoveryUrl,
@@ -17,6 +18,7 @@ type AuthNotice = { type: 'ok' | 'err'; text: string } | null;
 
 export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
   const navigate = useNavigate();
+  const { language, setLanguage, t } = useLanguage();
   const [session, setSession] = useState<Session | null>(null);
   const [membership, setMembership] = useState<Membership | null>(null);
   const [loading, setLoading] = useState(true);
@@ -390,6 +392,14 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       <div className="relative min-h-screen overflow-hidden bg-[#f6ead4] px-4 py-8 sm:px-6 lg:px-10"><div className="pointer-events-none absolute inset-0 opacity-70 bg-[radial-gradient(circle_at_10%_15%,rgba(197,119,35,0.18)_0_2px,transparent_3px),radial-gradient(circle_at_90%_80%,rgba(128,32,42,0.13)_0_2px,transparent_3px),linear-gradient(135deg,#fbf3e5,#f0dfc4)]"/><div className="pointer-events-none absolute inset-3 rounded-[2rem] border border-[#b77932]/35 sm:inset-5"/><div className="relative mx-auto grid min-h-[calc(100vh-4rem)] w-full max-w-6xl items-center gap-8 lg:grid-cols-[1.05fr_0.95fr]">
         <section className="hidden lg:flex flex-col justify-center px-8 text-[#fff4df]"><div className="mb-7 flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#e7bd70] bg-[#6f1828] text-5xl text-[#ffe4a8] shadow-2xl shadow-[#4b101b]/40 ring-8 ring-[#d79a43]/15">ॐ</div><p className="mb-3 text-xs font-bold uppercase tracking-[0.35em] text-[#f2c879]">॥ श्री सुंदरकांड मंडळ ॥</p><h2 className="max-w-xl text-5xl font-bold leading-tight">भक्ती, सेवा आणि <span className="text-[#f2c879]">पारदर्शक व्यवस्थापन</span></h2><p className="mt-5 text-xl font-semibold tracking-wide text-[#f2c879]">॥ श्रीराम जय राम जय जय राम ॥</p><p className="mt-5 max-w-lg text-lg leading-8 text-[#fff0d5]/80">मंडळाचे सभासद, कार्यक्रम आणि आर्थिक नोंदी एका सुरक्षित व सोप्या डिजिटल व्यासपीठावर.</p><div className="mt-8 flex flex-wrap gap-3 text-sm text-[#ffe8bf]"><span className="rounded-full border border-[#e7bd70]/40 bg-[#6f1828]/50 px-4 py-2">सुरक्षित प्रवेश</span><span className="rounded-full border border-[#e7bd70]/40 bg-[#6f1828]/50 px-4 py-2">एकत्रित नोंदी</span><span className="rounded-full border border-[#e7bd70]/40 bg-[#6f1828]/50 px-4 py-2">भूमिकेनुसार परवानगी</span></div><div className="mt-12 flex items-center gap-3 text-[#e7bd70]"><span>✥</span><span className="h-px w-24 bg-[#e7bd70]/60"/><span>❖</span><span className="h-px w-24 bg-[#e7bd70]/60"/><span>✥</span></div></section><form onSubmit={onSubmitHandler} className="mx-auto w-full max-w-xl space-y-5 rounded-[1.6rem] border-2 border-[#c58a42] bg-[#fffaf0] p-6 shadow-[0_24px_70px_rgba(91,34,25,0.22)] ring-4 ring-[#e8c98f]/40 sm:p-9">
           <div>
+            <div className="mb-2 flex justify-end">
+              <label className="inline-flex items-center gap-2 rounded-lg border border-[#d9b777] bg-white px-3 py-2 text-xs text-[#6b4e3b]">
+                <span>{t('भाषा')}</span>
+                <select value={language} onChange={(e) => { void setLanguage(e.target.value as AppLanguage).catch(() => setMessage(t('भाषा जतन करता आली नाही.'))); }} aria-label={t('भाषा निवडा')} className="bg-transparent outline-none">
+                  <option value="mr">मराठी</option><option value="hi">हिंदी</option><option value="en">English</option>
+                </select>
+              </label>
+            </div>
             <div className="mb-3 flex items-center gap-3 lg:hidden"><div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#d4a34f] bg-[#741d2b] text-2xl text-[#ffe3a6] shadow-lg">ॐ</div><div><p className="text-xs font-bold tracking-[0.12em] text-[#7b1e2b]">॥ श्री सुंदरकांड मंडळ ॥</p><p className="text-xs text-[#9b6b38]">श्रीराम जय राम जय जय राम</p></div></div><p className="hidden text-xs font-bold uppercase tracking-[0.22em] text-[#8a2632] lg:block">॥ स्वागत आहे ॥</p>
             <h1 className="text-3xl font-extrabold tracking-tight text-[#5f1825]">हिशोब व्यवस्थापन</h1>
             <p className="mt-2 text-sm leading-6 text-stone-500">{subtitle}</p>

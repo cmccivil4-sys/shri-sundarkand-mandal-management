@@ -9,10 +9,13 @@ import { listCloudPrograms } from '../../services/cloudProgramService';
 import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../../services/cloudSettingsService';
 import { cancelLedgerTransaction, getActiveMandalContext, LedgerRow, listLedgerTransactions, reviewExpense, toExpenseTransaction, toIncomeTransaction } from '../../services/supabaseLedgerService';
 import { canShareOfficialReceipt } from '../../utils/receiptShare';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 type Kind = 'INCOME' | 'EXPENSE';
 interface Props { kind: Kind; onRefresh?: () => void; }
 export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
+  const { language, t } = useLanguage();
+  void language;
   const [rows,setRows]=useState<LedgerRow[]>([]);
   const [programs,setPrograms]=useState<Program[]>([]);
   const [settings,setSettings]=useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
@@ -71,10 +74,10 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
     {error&&<p role="alert" className="rounded bg-red-50 border border-red-200 p-3 text-sm text-red-700">{error}</p>}
     <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
       <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="शोध..." className="border rounded px-2 py-1" />
-      <select value={category} onChange={e=>setCategory(e.target.value)} className="border rounded px-2 py-1"><option value="">सर्व वर्ग</option>{[...new Set(rows.map(r=>r.category))].sort().map(c=><option key={c}>{c}</option>)}</select>
+      <select value={category} onChange={e=>setCategory(e.target.value)} className="border rounded px-2 py-1"><option value="">सर्व वर्ग</option>{[...new Set(rows.map(r=>r.category))].sort().map(c=><option key={c} data-no-translate>{c}</option>)}</select>
       <select value={payment} onChange={e=>setPayment(e.target.value)} className="border rounded px-2 py-1"><option value="">सर्व पेमेंट मोड</option><option value="CASH">CASH</option><option value="BANK">BANK</option><option value="UPI">UPI</option></select>
       <select value={scope} onChange={e=>setScope(e.target.value)} className="border rounded px-2 py-1"><option value="">सर्व खाते प्रकार</option><option value="REGULAR">नियमित मंडळ</option><option value="PROGRAM">कार्यक्रम</option></select>
-      <select value={programId} onChange={e=>setProgramId(e.target.value)} className="border rounded px-2 py-1"><option value="">सर्व कार्यक्रम</option>{programs.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <select value={programId} onChange={e=>setProgramId(e.target.value)} className="border rounded px-2 py-1"><option value="">सर्व कार्यक्रम</option>{programs.map(p=><option key={p.id} value={p.id} data-no-translate>{p.name}</option>)}</select>
     </div>
     {loading?<p className="text-sm text-gray-500">नोंदी लोड होत आहेत…</p>:<div className="overflow-x-auto">
       <table className="min-w-full bg-white border text-sm">
@@ -86,11 +89,11 @@ export const CloudLedgerTable: React.FC<Props> = ({kind,onRefresh}) => {
           {kind==='EXPENSE'&&<th className="p-2 text-left">मंजुरी</th>}<th className="p-2 text-left">क्रिया</th>
         </tr></thead>
         <tbody>{filtered.length===0?<tr><td colSpan={kind==='EXPENSE'?10:9} className="p-4 text-center text-gray-500">{kind==='INCOME'?'कोणत्याही जमा नोंदी आढळल्या नाहीत.':'कोणत्याही खर्च नोंदी आढळल्या नाहीत.'}</td></tr>:filtered.map(row=><tr key={row.id} className="border-t">
-          <td className="p-2 whitespace-nowrap">{row.date}</td><td className="p-2">{row.category}</td><td className="p-2">{row.description}</td>
-          <td className="p-2 text-right whitespace-nowrap">{Number(row.amount).toLocaleString('mr-IN')}</td><td className="p-2">{row.payment_mode}</td>
+          <td className="p-2 whitespace-nowrap">{row.date}</td><td className="p-2"><span data-no-translate>{row.category}</span></td><td className="p-2"><span data-no-translate>{row.description}</span></td>
+          <td className="p-2 text-right whitespace-nowrap">{Number(row.amount).toLocaleString(document.documentElement.lang === 'hi' ? 'hi-IN' : document.documentElement.lang === 'en' ? 'en-IN' : 'mr-IN')}</td><td className="p-2">{row.payment_mode==='CASH'?t('रोख'):row.payment_mode==='BANK'?t('बँक'):row.payment_mode}</td>
           <td className="p-2">{row.scope==='REGULAR'?'नियमित':'कार्यक्रम'}</td>
-          <td className="p-2">{row.scope==='PROGRAM'?programs.find(p=>p.id===row.program_id)?.name??'-':'-'}</td>
-          <td className="p-2 whitespace-nowrap">{kind==='INCOME'?(row.receipt_number??'-'):(row.voucher_number??'-')}</td>
+          <td className="p-2"><span data-no-translate>{row.scope==='PROGRAM'?programs.find(p=>p.id===row.program_id)?.name??'-':'-'}</span></td>
+          <td className="p-2 whitespace-nowrap"><span data-no-translate>{kind==='INCOME'?(row.receipt_number??'-'):(row.voucher_number??'-')}</span></td>
           {kind==='EXPENSE'&&<td className="p-2 whitespace-nowrap"><span className={row.approval_status==='APPROVED'?'text-green-700':row.approval_status==='REJECTED'?'text-red-700':'text-amber-700'}>{row.approval_status==='APPROVED'?'मंजूर':row.approval_status==='REJECTED'?'नामंजूर':'प्रलंबित'}</span></td>}
           <td className="p-2"><div className="flex flex-wrap gap-1">
             {canShareOfficialReceipt(row)&&<button type="button" onClick={()=>setShareRow(row)} className="inline-flex items-center gap-1 px-2 py-1 bg-green-600 hover:bg-green-700 text-white rounded"><MessageCircle className="h-3.5 w-3.5"/>पावती</button>}

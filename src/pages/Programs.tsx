@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -55,8 +56,18 @@ import {
   type ProgramStatus,
 } from '../utils/programs';
 
+const appLocale = (): string =>
+  document.documentElement.lang === 'hi' ? 'hi-IN' : document.documentElement.lang === 'en' ? 'en-IN' : 'mr-IN';
+
 const formatMoney = (value: number, symbol = '₹'): string =>
-  `${symbol}${value.toLocaleString('mr-IN', { maximumFractionDigits: 2 })}`;
+  `${symbol}${value.toLocaleString(appLocale(), { maximumFractionDigits: 2 })}`;
+
+const formatProgramDate = (value: string): string => {
+  const date = new Date(`${value}T12:00:00`);
+  return Number.isNaN(date.getTime())
+    ? formatProgramDateMarathi(value)
+    : date.toLocaleDateString(appLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
+};
 
 const STATUS_LABEL_BY_TX: Record<LedgerRow['approval_status'], string> = {
   APPROVED: 'मंजूर',
@@ -109,11 +120,11 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h4 className="text-lg font-bold text-maroon leading-snug break-words">
-              {program.name}
+              <span data-no-translate>{program.name}</span>
             </h4>
             <p className="mt-1 flex items-center gap-1.5 text-xs text-stone-600">
               <Calendar className="h-3.5 w-3.5 shrink-0 text-amber-700" />
-              <span>{formatProgramDateMarathi(program.date)}</span>
+              <span>{formatProgramDate(program.date)}</span>
             </p>
           </div>
           <span
@@ -130,7 +141,7 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
 
         {program.description && (
           <p className="text-sm text-stone-600 line-clamp-2 leading-relaxed">
-            {program.description}
+            <span data-no-translate>{program.description}</span>
           </p>
         )}
 
@@ -247,6 +258,8 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
 };
 
 const Programs: React.FC = () => {
+  const { language, t } = useLanguage();
+  void language;
   const [programs, setPrograms] = useState<Program[]>([]);
   const [transactions, setTransactions] = useState<LedgerRow[]>([]);
   const [settings, setSettings] = useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
@@ -947,7 +960,8 @@ const Programs: React.FC = () => {
       <Modal
         isOpen={Boolean(selectedProgram)}
         onClose={closeDetailModal}
-        title={selectedProgram ? `${selectedProgram.name} — स्वतंत्र हिशोब` : 'कार्यक्रम तपशील'}
+        title={selectedProgram ? `${selectedProgram.name} — ${t('स्वतंत्र हिशोब')}` : t('कार्यक्रम तपशील')}
+        titleNoTranslate={Boolean(selectedProgram)}
         maxWidthClass="max-w-5xl"
       >
         {selectedProgram && (
@@ -970,11 +984,11 @@ const Programs: React.FC = () => {
                     <span>{PROGRAM_STATUS_META[selectedProgram.status].sectionTitle}</span>
                   </span>
                   <span className="text-xs text-stone-600">
-                    {formatProgramDateMarathi(selectedProgram.date)}
+                    {formatProgramDate(selectedProgram.date)}
                   </span>
                 </div>
                 {selectedProgram.description && (
-                  <p className="text-sm text-stone-700 leading-relaxed">{selectedProgram.description}</p>
+                  <p className="text-sm text-stone-700 leading-relaxed" data-no-translate>{selectedProgram.description}</p>
                 )}
               </div>
 
@@ -1127,7 +1141,7 @@ const Programs: React.FC = () => {
             {entryMode === 'INCOME' && isAdmin && selectedProgram.status !== 'COMPLETED' && (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3">
                 <h4 className="mb-2 text-sm font-semibold text-emerald-900">
-                  नवीन जमा नोंद — {selectedProgram.name}
+                  <span>नवीन जमा नोंद — </span><span data-no-translate>{selectedProgram.name}</span>
                 </h4>
                 <IncomeForm
                   fixedProgramId={selectedProgram.id}
@@ -1143,7 +1157,7 @@ const Programs: React.FC = () => {
             {entryMode === 'EXPENSE' && selectedProgram.status !== 'COMPLETED' && (
               <div className="rounded-xl border border-red-200 bg-red-50/40 p-3">
                 <h4 className="mb-2 text-sm font-semibold text-red-900">
-                  नवीन खर्च नोंद — {selectedProgram.name}
+                  <span>नवीन खर्च नोंद — </span><span data-no-translate>{selectedProgram.name}</span>
                 </h4>
                 <ExpenseForm
                   fixedProgramId={selectedProgram.id}
@@ -1241,8 +1255,8 @@ const Programs: React.FC = () => {
                               </span>
                             </td>
                             <td className="px-3 py-2 min-w-[160px]">
-                              <p className="font-medium text-stone-800">{row.category}</p>
-                              <p className="text-xs text-stone-600">{row.description}</p>
+                              <p className="font-medium text-stone-800"><span data-no-translate>{row.category}</span></p>
+                              <p className="text-xs text-stone-600"><span data-no-translate>{row.description}</span></p>
                             </td>
                             <td className="px-3 py-2 text-stone-700">{person || '-'}</td>
                             <td className="px-3 py-2 whitespace-nowrap text-stone-600 tabular-nums">
@@ -1307,7 +1321,7 @@ const Programs: React.FC = () => {
           <div className="space-y-4">
             <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
               <p className="font-semibold">
-                &ldquo;{pendingCloseProgram.name}&rdquo; हा कार्यक्रम बंद करायचा आहे का?
+                &ldquo;<span data-no-translate>{pendingCloseProgram.name}</span>&rdquo; {t('हा कार्यक्रम बंद करायचा आहे का?')}
               </p>
               <p className="mt-1.5 text-xs leading-relaxed text-amber-900">
                 लक्षात ठेवा: एकदा कार्यक्रम <strong>बंद झालेले कार्यक्रम</strong> विभागात गेल्यानंतर त्याची तारीख बदलता येणार नाही आणि तो पुन्हा आगामी किंवा सुरू करता येणार नाही. त्याचे सर्व जुने व्यवहार आणि पावत्या इतिहासात सुरक्षित राहतील.
@@ -1343,7 +1357,7 @@ const Programs: React.FC = () => {
         {pendingDeleteProgram && (
           <div className="space-y-4">
             <p className="text-sm text-stone-800">
-              &ldquo;<strong>{pendingDeleteProgram.name}</strong>&rdquo; हा कार्यक्रम कायमचा हटवायचा आहे का? ही कृती परत करता येणार नाही.
+              &ldquo;<strong data-no-translate>{pendingDeleteProgram.name}</strong>&rdquo; {t('हा कार्यक्रम कायमचा हटवायचा आहे का?')} {t('ही कृती परत करता येणार नाही.')}
             </p>
             <div className="flex justify-end gap-2">
               <button
@@ -1376,7 +1390,7 @@ const Programs: React.FC = () => {
           <div className="space-y-4">
             <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
               <p className="font-semibold">
-                &ldquo;{deleteBlockedInfo.program.name}&rdquo; मध्ये एकूण {deleteBlockedInfo.txCount} व्यवहार नोंदवलेले आहेत.
+                &ldquo;<span data-no-translate>{deleteBlockedInfo.program.name}</span>&rdquo; {t('मध्ये एकूण')} {deleteBlockedInfo.txCount} {t('व्यवहार नोंदवलेले आहेत.')}
               </p>
               <p className="mt-1.5 text-xs leading-relaxed">
                 आर्थिक हिशोब सुरक्षित ठेवण्यासाठी डेटाबेस नियमानुसार व्यवहार असलेला कार्यक्रम थेट हटवता येत नाही. कृपया आधी संबंधित व्यवहार काढा किंवा हा कार्यक्रम फक्त <strong>बंद झालेले कार्यक्रम</strong> मध्ये सुरक्षित ठेवा.

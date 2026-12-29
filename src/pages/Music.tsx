@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ExternalLink, Info, Music as MusicIcon, Play, Plus, Trash2 } from 'lucide-react';
 import { Modal } from '../components/common/Modal';
 import { musicPlaylistService } from '../services/musicPlaylistService';
+import { useLanguage } from '../contexts/LanguageContext';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import {
   MUSIC_CATEGORY_LABELS,
@@ -13,6 +14,7 @@ import {
 } from '../utils/music';
 
 const Music: React.FC = () => {
+  const { t } = useLanguage();
   const [canManage, setCanManage] = useState(false);
   const [tracks, setTracks] = useState<MusicTrack[]>([]);
   const [loading, setLoading] = useState(true);
@@ -80,7 +82,7 @@ const Music: React.FC = () => {
 
   const removeTrack = async (track: MusicTrack) => {
     if (!canManage || saving) return;
-    if (!window.confirm(`“${track.title}” प्लेलिस्टमधून हटवायचा आहे का?`)) return;
+    if (!window.confirm(t('“{title}” प्लेलिस्टमधून हटवायचा आहे का?').replace('{title}', track.title))) return;
     setSaving(true);
     setNotice(null);
     try {
@@ -145,14 +147,14 @@ const Music: React.FC = () => {
               {activeTrack && embedUrl && (
                 <div className="overflow-hidden rounded-2xl border border-gold-light bg-white shadow-sm">
                   <div className="aspect-video w-full bg-stone-900">
-                    <iframe src={embedUrl} title={activeTrack.title} className="h-full w-full"
+                    <iframe data-no-translate src={embedUrl} title={activeTrack.title} className="h-full w-full"
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                       allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 p-4">
                     <div className="min-w-0">
-                      <h3 className="font-bold text-maroon break-words">{activeTrack.title}</h3>
-                      <p className="text-xs text-[#6B4E3B]">{MUSIC_CATEGORY_LABELS[activeTrack.category]}</p>
+                      <h3 className="font-bold text-maroon break-words"><span data-no-translate>{activeTrack.title}</span></h3>
+                      <p className="text-xs text-[#6B4E3B]">{t(MUSIC_CATEGORY_LABELS[activeTrack.category])}</p>
                     </div>
                     {watchUrl && <a href={watchUrl} target="_blank" rel="noopener noreferrer"
                       className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-gold-light bg-cream px-3 py-1.5 text-xs font-medium text-maroon hover:bg-cream-deep transition">
@@ -172,8 +174,8 @@ const Music: React.FC = () => {
                       <Play className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
-                      <p className="font-semibold text-gray-900 truncate">{track.title}</p>
-                      <p className="text-xs text-stone-600 truncate">{MUSIC_CATEGORY_LABELS[track.category]}</p>
+                      <p className="font-semibold text-gray-900 truncate"><span data-no-translate>{track.title}</span></p>
+                      <p className="text-xs text-stone-600 truncate">{t(MUSIC_CATEGORY_LABELS[track.category])}</p>
                     </div>
                   </button>
                   {canManage && <button type="button" disabled={saving} onClick={() => void removeTrack(track)}

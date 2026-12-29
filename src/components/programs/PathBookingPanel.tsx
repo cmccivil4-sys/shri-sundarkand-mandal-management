@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { getActiveMandalContext } from '../../services/supabaseLedgerService';
 import {
   v2PathBookingService,
@@ -17,8 +18,12 @@ function localDate(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+function appLocale(): string {
+  return document.documentElement.lang === 'hi' ? 'hi-IN' : document.documentElement.lang === 'en' ? 'en-IN' : 'mr-IN';
+}
+
 function dateLabel(value: string): string {
-  return new Date(`${value}T12:00:00`).toLocaleDateString('mr-IN', {
+  return new Date(`${value}T12:00:00`).toLocaleDateString(appLocale(), {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   });
 }
@@ -27,7 +32,7 @@ function timeLabel(value: string): string {
   const [hour, minute] = value.split(':').map(Number);
   const date = new Date();
   date.setHours(hour, minute, 0, 0);
-  return date.toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+  return date.toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit', hour12: true });
 }
 
 const statusLabel: Record<string, string> = {
@@ -39,6 +44,8 @@ const statusLabel: Record<string, string> = {
 };
 
 const PathBookingPanel: React.FC = () => {
+  const { language } = useLanguage();
+  void language;
   const today = useMemo(() => localDate(new Date()), []);
   const endDate = useMemo(() => {
     const date = new Date();
@@ -259,10 +266,10 @@ const PathBookingPanel: React.FC = () => {
               <div>
                 <p className="font-medium text-gray-800">{dateLabel(request.serviceDate)} · {timeLabel(request.startTime)} – {timeLabel(request.endTime)}</p>
                 {manager && <div className="mt-1 text-sm text-gray-600">
-                  <p>{request.familyName} · {request.mobile}</p>
-                  <p>{request.address}</p>
-                  {request.specialInstructions && <p>सूचना: {request.specialInstructions}</p>}
-                  {request.adminNotes && <p>Admin नोंद: {request.adminNotes}</p>}
+                  <p><span data-no-translate>{request.familyName}</span> · <span data-no-translate>{request.mobile}</span></p>
+                  <p data-no-translate>{request.address}</p>
+                  {request.specialInstructions && <p>सूचना: <span data-no-translate>{request.specialInstructions}</span></p>}
+                  {request.adminNotes && <p>Admin नोंद: <span data-no-translate>{request.adminNotes}</span></p>}
                 </div>}
               </div>
               <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700">{statusLabel[request.status] ?? request.status}</span>

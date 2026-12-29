@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { setPersistedRecoveryFlag, validateNewPasswordPair } from '../utils/passwordRecovery';
 import { MandalLogo } from '../components/common/BrandAssets';
+import { useLanguage, type AppLanguage } from '../contexts/LanguageContext';
 
 const UpdatePassword: React.FC = () => {
   const navigate = useNavigate();
+  const { language, setLanguage, t } = useLanguage();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [ready, setReady] = useState(false);
@@ -51,6 +53,14 @@ const UpdatePassword: React.FC = () => {
 
   return <div className="min-h-screen bg-cream grid place-items-center p-4">
     <form onSubmit={save} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-sm border border-gold space-y-4">
+      <div className="flex justify-end">
+        <label className="inline-flex items-center gap-2 text-xs text-stone-600">
+          <span>{t('भाषा')}</span>
+          <select value={language} onChange={e=>{void setLanguage(e.target.value as AppLanguage).catch(()=>setMessage(t('भाषा जतन करता आली नाही.')));}} aria-label={t('भाषा निवडा')} className="rounded-lg border px-2 py-1.5 bg-white">
+            <option value="mr">मराठी</option><option value="hi">हिंदी</option><option value="en">English</option>
+          </select>
+        </label>
+      </div>
       <div className="flex justify-center"><MandalLogo size="xl" /></div>
       <h1 className="text-xl font-bold text-maroon text-center">नवीन पासवर्ड सेट करा</h1>
       <p className="text-sm text-gray-600">{message}</p>
