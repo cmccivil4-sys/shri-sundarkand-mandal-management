@@ -14,6 +14,7 @@ import { SundarkandReader } from '../components/bhajan/SundarkandReader';
 import { bhajanCollectionService } from '../services/bhajanCollectionService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { getRolePermissions } from '../utils/rolePermissions';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import {
   filterBhajanDocuments,
   formatBhajanFileSize,
@@ -40,6 +41,7 @@ const BhajanCollection: React.FC = () => {
   const [backendConnected, setBackendConnected] = useState(false);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebouncedValue(query, 300);
   const [languageFilter, setLanguageFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -80,11 +82,11 @@ const BhajanCollection: React.FC = () => {
   const filteredDocs = useMemo(
     () =>
       filterBhajanDocuments(documents, {
-        query,
+        query: debouncedQuery,
         language: languageFilter,
         category: categoryFilter,
       }),
-    [documents, query, languageFilter, categoryFilter]
+    [documents, debouncedQuery, languageFilter, categoryFilter]
   );
 
   const resetUploadForm = () => {
