@@ -6,7 +6,7 @@ Audit base: `main` at `b96cb0315555aa21b16ee12c6b422b1caf13306c`
 
 ## Scope and safety
 
-This is a read-only reconciliation report. No SQL was executed against either Supabase project, no migration history was changed, no data/schema was changed, and no application pull request was merged.
+This is a read-only reconciliation report. Only read-only SELECT/catalog queries were executed against both Supabase projects. No DDL/DML, migration apply/repair/reset, migration-history edit, data/schema write, or application pull-request merge was performed.
 
 Projects inspected:
 - Production: `xhvjjkhfpghsszxddoli`
@@ -247,3 +247,43 @@ Remediation references:
 ## Latest CI status
 
 The current `main` HEAD remains `b96cb0315555aa21b16ee12c6b422b1caf13306c`. It has zero check runs attached. Recent workflow runs exist for an earlier SHA (`ce9c8e4c8ae7825e71dc5b9938379104063610ad)): Android Production APK and repository security scan passed, while CI Quality & Security Checks, Supabase integration validation, and Admin role management UI validation failed. Therefore main is not yet certified green at its current HEAD.
+
+
+## PR #103 SQL body verification — 2026-12-29
+
+The four SQL files were fetched from the exact PR head (refs/pull/103/head) and compared with live migration ledgers and read-only catalog definitions.
+
+### Live function definitions verified
+
+The following function-definition MD5 values were identical in Production and Staging at the time of inspection:
+
+| Function | Live definition MD5 | Production vs Staging |
+|---|---|---|
+| create_path_booking(uuid,text,text,text,text) | 0c007dc31bdda1801a26115f44c09030 | Identical |
+| get_dashboard_overview() | e00374540be0c7f22290299d2f4aa59a | Identical |
+| get_path_booking_calendar(date,date) | dc5f46e14b1cce8d7f3bb80b697199c4 | Identical |
+| get_path_booking_program_events(date,date) | 0a1ef081d4eb35c4ba57f1cb5944c51e | Identical |
+| review_path_booking(uuid,text,uuid,text) | e71fbaa03e984ab3c34e7994e7b602ed | Identical |
+
+This establishes current cross-environment equality for these definitions only. It does not prove that every PR migration file is byte-for-byte equivalent to the SQL that originally produced them.
+
+### Important incompatibility in PR #103 dashboard migration
+
+The PR file 20261228110000_member_dashboard_financial_privacy.sql replaces public.get_dashboard_overview() with a new, full implementation. The live Production and Staging function is currently a privacy wrapper that calls get_dashboard_overview_unredacted() and removes the financial keys for roles other than Admin/Co-Admin.
+
+The PR replacement instead reimplements role lookup and dashboard JSON construction directly. It adds financialsHidden: true, which the PR frontend's loadUserDashboardOverview() explicitly requires, but it does not preserve the existing wrapper implementation or demonstrate that all existing dashboard payload fields/behavior are retained. This is a functional replacement, not merely a grant or policy adjustment.
+
+**Blocker:** do not apply this migration as-is to either environment. First compare the complete output contract of get_dashboard_overview_unredacted() and the frontend consumers, then produce a narrowly scoped change that preserves existing Admin/Co-Admin dashboard behavior while explicitly returning financialsHidden: true for Member/User.
+
+### Booking migration observations
+
+- The PR's 20261228100000_path_booking_calendar_audit_fixes.sql redefines review_path_booking(). The live Production and Staging definitions are identical to each other, but their error wording differs from the PR file. Therefore the PR file is not proven to be the exact applied SQL source.
+- The PR's booking/calendar RPC signatures and current live return shape match the frontend's expected RPC signatures at the catalog level.
+- The live path_booking_slots catalog contains multiple same-purpose CHECK constraints under different names (including duplicate booking-type and day/venue checks). This is redundant constraint state; do not drop any until source and dependency review confirms which names are safe to remove.
+- The PR's reconciliation guard is a catalog assertion block. It is not present as an applied migration record in either environment; the PR description says it was manually executed. A manual execution cannot be verified from the migration ledger alone.
+
+### Migration history conclusion for PR #103
+
+The live ledgers contain differently named/timestamped records for the calendar audit fixes, dashboard financial privacy, and program-event feed. Current live function hashes show the environments agree on several booking/calendar definitions, but the PR's dashboard replacement is not the same implementation as the current live wrapper. Do not replay all four PR files merely because the PR CI passed or because related features are present in the databases.
+
+Required next step: recover the original applied SQL for each environment-specific ledger entry, compare complete SQL bodies and side effects, and revise PR #103 to avoid overwriting the existing dashboard wrapper without preserving its full contract.
