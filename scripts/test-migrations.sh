@@ -166,7 +166,7 @@ assert_migration_inventory() {
     20261229120000_path_booking_direct_time_requests.sql
     20261229130000_path_booking_review_wording.sql
     20261229131535_path_booking_participant_count.sql
-    20261229140000_music_playlists_cloud_persistence.sql
+    20261229132427_music_playlists_cloud_persistence.sql
   )
 
   mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
@@ -245,7 +245,7 @@ RETURNS boolean
 LANGUAGE sql STABLE
 AS $function$ SELECT COALESCE(current_setting('test.is_reader', true), 'false') = 'true' $function$;
 SQL
-run_migration "$music_db" "20261229140000_music_playlists_cloud_persistence.sql"
+run_migration "$music_db" "20261229132427_music_playlists_cloud_persistence.sql"
 psql --set=ON_ERROR_STOP=1 --dbname="$music_db" <<'SQL'
 INSERT INTO public.mandals (id)
 VALUES ('22222222-2222-4222-8222-222222222222');
