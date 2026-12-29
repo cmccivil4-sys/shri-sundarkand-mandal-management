@@ -12,11 +12,11 @@ import {
   LANGUAGE_UI_STRINGS,
   normalizeAppLanguage,
   translateUiText,
+  getPreferredAppLanguage,
   type AppLanguage,
 } from '../utils/i18n';
 import { CALENDAR_LANG_STORAGE_KEY } from '../utils/dailyPanchang';
 import { supabase } from '../lib/supabase';
-import { getPreferredAppLanguage } from '../utils/i18n';
 
 interface LanguageContextValue {
   language: AppLanguage;
