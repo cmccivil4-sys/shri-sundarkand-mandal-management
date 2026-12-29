@@ -30,7 +30,7 @@ describe('Path Booking participant count', () => {
   });
 
   it('rejects empty, zero, fractional, negative, and over-limit participant counts', () => {
-    for (const count of [undefined, 0, -1, 1.5, 2001]) {
+    for (const count of [Number.NaN, 0, -1, 1.5, 2001]) {
       const result = validatePathBookingForType(saturdayBooking(count), 'SATURDAY_MANDIR', {
         todayKey: '2026-12-29',
       });
