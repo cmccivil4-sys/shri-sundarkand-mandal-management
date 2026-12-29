@@ -31,3 +31,6 @@ jobs:
 
       - name: Type-check Bhajan Library Edge Function
         run: deno check --config supabase/functions/deno.json supabase/functions/bhajan-library/index.ts supabase/functions/bhajan-library/authorization.ts
+
+      - name: Test Bhajan download authorization
+        run: deno test --config supabase/functions/deno.json supabase/functions/bhajan-library/authorization_test.ts
