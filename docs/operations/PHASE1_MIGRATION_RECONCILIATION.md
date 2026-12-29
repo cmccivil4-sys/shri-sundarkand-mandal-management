@@ -340,3 +340,22 @@ The Production and Staging migration ledgers contain applied records for `path_b
 3. If the month-grid Dindarshika UI is still desired, port only its calendar presentation into a focused Main-based branch, retaining direct-time booking submission and the existing event/notification/dashboard widgets.
 4. Complete role-session tests for Admin, Co-Admin, Member and approved User, and test that Members/Users can only view their own booking request details while calendar availability exposes no applicant details.
 5. Recover the missing SQL source and reconcile the applied migration ledger before preparing a Production release.
+
+## Product-owner booking UI baseline update (2026-12-29)
+
+The product owner confirmed that the latest AI Studio booking UI changes are the current baseline. These requirements supersede any earlier calendar styling proposal in this audit or in other branches:
+
+- A single compact **पाठ बुकिंग** rule banner sits above the calendar. It replaces duplicate rule banners, removes the extra **सर्व** button, adapts its rule text to the selected **शनिवार मंदिर** or **इतर दिवस** filter, and retains the **पाठ बुकिंग** action button.
+- For both booking types, available dates use a green highlighted box and **उपलब्ध** badge; the date popup says **बुकिंग उपलब्ध आहे**.
+- Confirmed booked dates use a red highlighted box, show the booker's name, and use the matching Saturday-temple or other-day booking message.
+- Past/today dates and dates that do not match the selected booking type's weekday rule are unavailable; the popup says **बुकिंग उपलब्ध नाही आहे** and the calendar says **उपलब्ध नाही**.
+- Both booking forms allow a freely editable **एकूण सहभागी संख्या** value; it must not snap back to 1.
+- In the Other-Day form, selecting **घरी (Home)** or **इतर ठिकाण (Other Location)** reveals its address field immediately below the venue selector.
+- Member and regular User roles see booked dates on the calendar only. Booking cards and request lists inside the **पाठ बुकिंग** sections remain Admin/Co-Admin only.
+
+### Integration guard
+
+- Do not replace, restyle away, or otherwise regress these AI Studio behaviours when integrating other branches.
+- Draft PR #135 (feature/main-dindarshika-booking-calendar) proposed neutral eligible dates and removal of green availability badges, which conflicts with this confirmed baseline. It was closed unmerged on 2026-12-29; its branch must not be merged or used as the source for calendar UI work.
+- Any future calendar changes must be based on the latest AI Studio source and preserve the direct-time request flow, participant count, dynamic venue address, and role-specific request-list visibility.
+- This is a product/UI baseline note only. No application code, Supabase schema, migrations, booking RPCs, or live data were changed by this addendum.
