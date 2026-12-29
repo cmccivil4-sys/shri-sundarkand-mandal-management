@@ -290,12 +290,11 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
     : false;
   const isDetailBooked = detailBooking ? !detailBooking.isAvailable : false;
   const canBookDetailDate = Boolean(
-    isBookingAware && detailDateKey && !isDetailPastOrToday && isDetailDayAllowed && !isDetailBooked
+    isBookingAware && detailDateKey && !isDetailPastOrToday && isDetailDayAllowed
   );
 
   const detailUnavailableReason = useMemo(() => {
     if (!isBookingAware || !detailDateKey || canBookDetailDate) return '';
-    if (isDetailBooked) return t.closedBookingReasonBooked;
     if (isDetailPastOrToday) return t.closedBookingReasonPast;
     if (isSaturdayMode && !detailBooking?.isSaturday) return t.closedBookingReasonOnlySat;
     if (!isSaturdayMode && detailBooking?.isSaturday) return t.closedBookingReasonNoSat;
@@ -574,7 +573,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                     : !bookingSummary.isSaturday
                   : true;
                 const isBookableCell =
-                  isBookingAware && cell.inCurrentMonth && !isPastOrToday && isDayAllowed && !isBooked;
+                  isBookingAware && cell.inCurrentMonth && !isPastOrToday && isDayAllowed;
                 const isSelectedBookDate = Boolean(
                   selectedBookingDate && selectedBookingDate === cell.dateKey
                 );
@@ -610,7 +609,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                   (activeCategory === 'ALL' || isBookingFilter);
 
                 // Determine cell surface:
-                // In booking mode: Red = Already Booked, Emerald = Open for Booking, Muted = Closed/Past.
+                // In booking mode: Red = already approved booking; dates remain requestable until Admin review.
                 // In standalone Panchang mode: Any booked path OR Mandal program renders in a red highlighted box.
                 let cellBg = 'bg-[#F3EFE5]/60 text-[#A19684]';
                 let accentBar = '';
@@ -636,11 +635,6 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                   } else if (isBookingAware && !isDayAllowed) {
                     cellBg = 'bg-[#EFEBE2]/85 text-[#8E8475]';
                     dateColor = isSunday ? 'text-[#A6715C]' : 'text-[#757D8A]';
-                  } else if (isBookableCell || isUnifiedBookingOpenCell) {
-                    // Open for booking in Saturday or Other-Day booking filter view
-                    cellBg = 'bg-[#ECFDF3] text-[#144729] hover:bg-[#D8F8E5]';
-                    accentBar = 'border-l-[3px] border-l-[#1D7A44]';
-                    dateColor = 'text-[#115931]';
                   } else if (highlight === 'festival') {
                     cellBg = 'bg-[#FFF0E0] text-[#5C2307] hover:bg-[#FFE3C7]';
                     accentBar = 'border-l-[3px] border-l-[#D45E14]';
@@ -701,7 +695,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                       isBooked
                         ? t.bookedLabel
                         : isBookableCell
-                        ? t.availableLabel
+                        ? (language === 'mr' ? 'बुकिंगसाठी तारीख निवडा' : 'Select date')
                         : language === 'mr'
                         ? daily.tithiMr
                         : daily.tithiEn
@@ -750,11 +744,6 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                               {language === 'mr' ? 'कार्य.' : 'Event'}
                             </span>
                           )}
-                        {(isBookableCell || isUnifiedBookingOpenCell) && (
-                          <span className="hidden rounded bg-[#1D7A44] px-1 py-0.5 text-[8.5px] font-bold leading-none text-white sm:inline-block">
-                            {t.availableLabel}
-                          </span>
-                        )}
                         {cell.inCurrentMonth &&
                           !hasVisibleBookingBadge &&
                           !hasProgramOnCell &&
@@ -1073,8 +1062,6 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                 className={`space-y-2.5 rounded-xl border p-3.5 text-xs ${
                   isDetailBooked
                     ? 'border-[#C43C32] bg-[#FCECE9] text-[#7D211A]'
-                    : canBookDetailDate || (!isBookingAware && detailBooking.isAvailable)
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
                     : 'border-[#D8C59B] bg-[#F8F3E8] text-[#5C4A2D]'
                 }`}
               >
@@ -1084,8 +1071,8 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                       {t.existingBookingsHeading}:{' '}
                       {isDetailBooked
                         ? t.bookedLabel
-                        : canBookDetailDate || !isBookingAware
-                        ? t.availableLabel
+                        : canBookDetailDate
+                        ? (language === 'mr' ? 'विनंती पाठवू शकता' : 'Request can be sent')
                         : t.closedLabel}
                     </p>
                     <p className="text-[11px] opacity-90">
@@ -1109,8 +1096,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
 
                   {!isBookingAware &&
                     onOpenBookingCalendar &&
-                    !isDetailPastOrToday &&
-                    !isDetailBooked && (
+                    !isDetailPastOrToday && (
                       <button
                         type="button"
                         onClick={() => {
