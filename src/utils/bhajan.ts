@@ -86,7 +86,7 @@ export function filterBhajanDocuments(
 
 export interface SundarkandVerse {
   id: string;
-  section: 'DOHA' | 'CHAUPAI' | 'SHLOKA' | 'CHHAND';
+  section: 'DOHA' | 'CHAUPAI' | 'SHLOKA' | 'SORATHA' | 'CHHAND';
   number: number;
   text: string;
   meaning?: string;
