@@ -3,21 +3,287 @@
 @tailwind utilities;
 
 @layer base {
-  html,
-  body {
+  html {
     font-family: "Noto Sans Devanagari", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    line-height: 1.5;
+    font-size: 15px;
+    line-height: 1.6;
     font-feature-settings: "kern" 1;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     background-color: #fbf6e9;
     color: #2c1810;
+    overflow-x: clip;
+  }
+
+  @media (min-width: 640px) {
+    html {
+      font-size: 15.5px;
+      line-height: 1.58;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      font-size: 16px;
+      line-height: 1.55;
+    }
+  }
+
+  body {
+    font-family: inherit;
+    line-height: inherit;
+    background-color: #fbf6e9;
+    color: #2c1810;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: "Noto Sans Devanagari", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.38;
+    letter-spacing: -0.01em;
+  }
+
+  /* Prevent unwanted zoom on iOS Safari while keeping desktop inputs crisp */
+  @media (max-width: 639px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  .page-title {
+    @apply text-[19px] sm:text-[22px] lg:text-[26px] font-bold leading-[1.35] tracking-[-0.01em];
+  }
+
+  .section-title {
+    @apply text-[16px] sm:text-[17px] lg:text-[18px] font-bold leading-[1.38];
+  }
+
+  .card-title {
+    @apply text-[15.5px] sm:text-[16.5px] lg:text-[17.5px] font-bold leading-[1.4];
+  }
+
+  .kpi-value {
+    @apply text-[20px] sm:text-[22px] lg:text-[26px] font-bold leading-[1.2] tabular-nums;
+  }
+
+  .body-copy {
+    @apply text-[13.5px] sm:text-[14px] lg:text-[14.5px] leading-[1.6];
+  }
+
+  .meta-text {
+    @apply text-[12px] sm:text-[12.5px] lg:text-[13px] leading-[1.45];
+  }
+
+  .badge-text {
+    @apply text-[11.5px] sm:text-[12px] font-medium leading-tight;
+  }
+
+  .table-responsive-text {
+    @apply text-[12.5px] sm:text-[13px] lg:text-[14px] leading-[1.45];
   }
 }
 
 .devotional-hero-bg {
   background:
-    radial-gradient(circle at 18% 20%, rgba(232, 204, 132, 0.28) 0%, rgba(251, 246, 233, 0) 52%),
-    radial-gradient(circle at 85% 80%, rgba(198, 93, 0, 0.08) 0%, rgba(251, 246, 233, 0) 48%),
-    linear-gradient(180deg, #fdf9ef 0%, #f8efd9 100%);
+    radial-gradient(circle at 18% 20%, rgba(232, 204, 132, 0.3) 0%, rgba(251, 246, 233, 0) 52%),
+    radial-gradient(circle at 85% 80%, rgba(198, 93, 0, 0.09) 0%, rgba(251, 246, 233, 0) 48%),
+    linear-gradient(180deg, #fdf9ef 0%, #f7ecd5 100%);
+}
+
+.devotional-sanctuary-bg {
+  background-color: #4b1113;
+  background-image:
+    radial-gradient(circle at 50% 38%, rgba(232, 204, 132, 0.24) 0%, rgba(217, 119, 6, 0.1) 34%, rgba(75, 17, 19, 0) 68%),
+    radial-gradient(circle at 15% 92%, rgba(200, 155, 60, 0.16) 0%, rgba(75, 17, 19, 0) 46%),
+    radial-gradient(circle at 88% 12%, rgba(232, 204, 132, 0.12) 0%, rgba(75, 17, 19, 0) 40%),
+    linear-gradient(160deg, #64191b 0%, #4b1113 55%, #370a0d 100%);
+}
+
+.devotional-parchment-bg {
+  background-color: #fbf6e9;
+  background-image:
+    radial-gradient(circle at 82% 16%, rgba(232, 204, 132, 0.26) 0%, rgba(251, 246, 233, 0) 48%),
+    radial-gradient(circle at 16% 88%, rgba(217, 119, 6, 0.08) 0%, rgba(251, 246, 233, 0) 44%),
+    linear-gradient(180deg, #fefaf1 0%, #f6ead2 100%);
+}
+
+.auth-card-shadow {
+  box-shadow:
+    0 1px 2px rgba(78, 18, 18, 0.05),
+    0 12px 32px -12px rgba(78, 18, 18, 0.14),
+    0 24px 48px -20px rgba(180, 77, 0, 0.09);
+}
+
+.devotional-cta-btn {
+  background-image: linear-gradient(135deg, #c25200 0%, #b04100 55%, #8f3000 100%);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease, box-shadow 180ms ease;
+}
+
+.devotional-cta-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 8px 20px -6px rgba(143, 48, 0, 0.45);
+}
+
+.devotional-cta-btn:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .devotional-cta-btn {
+    transition: none;
+  }
+}
+
+
+/* Devotional motion system: visible, restrained feedback on touch and pointer devices. */
+@layer components {
+  .mandal-motion-card {
+    transition:
+      transform 260ms cubic-bezier(0.2, 0.75, 0.25, 1),
+      box-shadow 260ms ease,
+      border-color 260ms ease,
+      background-color 260ms ease;
+    transform: translateZ(0);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mandal-motion-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 26px -13px rgba(107, 29, 29, 0.34), 0 4px 10px -5px rgba(180, 115, 24, 0.24);
+  }
+
+  .mandal-motion-card:active {
+    transform: translateY(1px) scale(0.985);
+    box-shadow: 0 3px 9px -5px rgba(107, 29, 29, 0.28);
+  }
+
+  .mandal-motion-card:focus-visible {
+    outline: 2px solid rgba(184, 134, 11, 0.72);
+    outline-offset: 3px;
+  }
+
+  .mandal-enter {
+    animation: mandal-card-enter 620ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  }
+
+  .mandal-loading-pulse {
+    animation: mandal-loading-breathe 1.8s ease-in-out infinite;
+  }
+
+  .mandal-spinner {
+    box-shadow: 0 0 0 4px rgba(212, 175, 55, 0.1), 0 0 18px rgba(192, 132, 32, 0.14);
+  }
+
+  /* Sliding page-turn calendar transitions */
+  .mandal-cal-page-next {
+    animation: mandal-cal-slide-next 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+  }
+
+  .mandal-cal-page-prev {
+    animation: mandal-cal-slide-prev 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+  }
+
+  .mandal-cal-title-next {
+    animation: mandal-cal-title-slide-next 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .mandal-cal-title-prev {
+    animation: mandal-cal-title-slide-prev 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes mandal-card-enter {
+  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes mandal-loading-breathe {
+  0%, 100% { opacity: 0.62; }
+  50% { opacity: 1; }
+}
+
+@keyframes mandal-cal-slide-next {
+  from {
+    opacity: 0.15;
+    transform: translate3d(26%, 0, 0) scale(0.985);
+    box-shadow: -12px 0 28px -12px rgba(19, 60, 117, 0.25);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    box-shadow: 0 0 0 rgba(19, 60, 117, 0);
+  }
+}
+
+@keyframes mandal-cal-slide-prev {
+  from {
+    opacity: 0.15;
+    transform: translate3d(-26%, 0, 0) scale(0.985);
+    box-shadow: 12px 0 28px -12px rgba(19, 60, 117, 0.25);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    box-shadow: 0 0 0 rgba(19, 60, 117, 0);
+  }
+}
+
+@keyframes mandal-cal-title-slide-next {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes mandal-cal-title-slide-prev {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Touch screens do not have hover; keep the press response obvious on Android/iOS. */
+@media (hover: none) and (pointer: coarse) {
+  .mandal-motion-card:active {
+    transform: scale(0.975);
+    box-shadow: 0 6px 16px -8px rgba(107, 29, 29, 0.32);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mandal-motion-card,
+  .mandal-motion-card:hover,
+  .mandal-motion-card:active,
+  .mandal-enter,
+  .mandal-loading-pulse,
+  .mandal-spinner,
+  .mandal-cal-page-next,
+  .mandal-cal-page-prev,
+  .mandal-cal-title-next,
+  .mandal-cal-title-prev {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
 }
