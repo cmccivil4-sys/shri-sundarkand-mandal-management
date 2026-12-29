@@ -138,7 +138,7 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
       onClose();
       onSuccess(
         created,
-        `${created.familyName} यांची "शनिवार मंदिर सुंदरकांड बुकिंग" विनंती नोंदवली गेली (स्थिती: प्रलंबित). मंजुरी मिळाल्यानंतरच स्लॉट राखीव होईल.`
+        `${created.familyName} यांची "शनिवार मंदिर सुंदरकांड बुकिंग" विनंती नोंदवली गेली (स्थिती: प्रलंबित). Admin / Co-Admin यांची मंजुरी मिळाल्यानंतरच बुकिंग निश्चित होईल.`
       );
     } catch (err) {
       setSatError(err instanceof Error ? err.message : 'शनिवार मंदिर पाठ विनंती पाठवता आली नाही.');
