@@ -12,9 +12,7 @@ CREATE TABLE IF NOT EXISTS public.bhajan_library_items (
   mime_type text NOT NULL CHECK (mime_type IN (
     'application/pdf',
     'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'text/plain',
-    'application/rtf'
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
   )),
   file_size_bytes bigint NOT NULL CHECK (file_size_bytes > 0 AND file_size_bytes <= 52428800),
   file_name text,
@@ -33,6 +31,16 @@ CREATE TABLE IF NOT EXISTS public.bhajan_library_items (
 
 ALTER TABLE public.bhajan_library_items
   ADD COLUMN IF NOT EXISTS unicode_text text;
+
+ALTER TABLE public.bhajan_library_items
+  DROP CONSTRAINT IF EXISTS bhajan_library_items_mime_type_check;
+ALTER TABLE public.bhajan_library_items
+  ADD CONSTRAINT bhajan_library_items_mime_type_check
+  CHECK (mime_type IN (
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  ));
 
 DO $block$
 BEGIN
@@ -91,9 +99,7 @@ CREATE TABLE IF NOT EXISTS public.bhajan_library_upload_sessions (
   mime_type text NOT NULL CHECK (mime_type IN (
     'application/pdf',
     'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'text/plain',
-    'application/rtf'
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
   )),
   expected_size_bytes bigint NOT NULL CHECK (expected_size_bytes > 0 AND expected_size_bytes <= 52428800),
   expires_at timestamptz NOT NULL,
@@ -101,6 +107,16 @@ CREATE TABLE IF NOT EXISTS public.bhajan_library_upload_sessions (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (mandal_id, storage_path)
 );
+
+ALTER TABLE public.bhajan_library_upload_sessions
+  DROP CONSTRAINT IF EXISTS bhajan_library_upload_sessions_mime_type_check;
+ALTER TABLE public.bhajan_library_upload_sessions
+  ADD CONSTRAINT bhajan_library_upload_sessions_mime_type_check
+  CHECK (mime_type IN (
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  ));
 
 ALTER TABLE public.bhajan_library_upload_sessions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.bhajan_library_upload_sessions FROM anon, authenticated;
@@ -119,9 +135,7 @@ VALUES (
   ARRAY[
     'application/pdf',
     'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'text/plain',
-    'application/rtf'
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
   ]::text[]
 )
 ON CONFLICT (id) DO UPDATE
