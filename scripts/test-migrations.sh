@@ -165,7 +165,7 @@ assert_migration_inventory() {
     20261228170000_restrict_dashboard_financial_visibility.sql
     20261229120000_path_booking_direct_time_requests.sql
     20261229130000_path_booking_review_wording.sql
-    20261229140000_path_booking_participant_count.sql
+    20261229131535_path_booking_participant_count.sql
   )
 
   mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
@@ -227,7 +227,7 @@ BEGIN
 END;
 $function$;
 SQL
-run_migration "$booking_db" "20261229140000_path_booking_participant_count.sql"
+run_migration "$booking_db" "20261229131535_path_booking_participant_count.sql"
 psql --set=ON_ERROR_STOP=1 --dbname="$booking_db" --file="$repo_root/scripts/test-path-booking-participant-count.sql"
 
 create_test_database "$clean_db"
