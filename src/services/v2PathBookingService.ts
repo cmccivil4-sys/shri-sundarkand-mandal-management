@@ -184,7 +184,7 @@ export const v2PathBookingService = {
     });
   },
 
-  async createSlot(input: { serviceDate: string; startTime: string; endTime: string; bookingType: V2BookingType }): Promise<void> {
+  async createSlot(input: { serviceDate: string; startTime: string; endTime: string; bookingType: V2BookingType }): Promise<string> {
     const client = db();
     const { mandalId, role } = await getActiveMandalContext();
     if (!isManager(role)) throw new Error('Only Admin or Co-Admin can create slots.');
@@ -197,16 +197,17 @@ export const v2PathBookingService = {
     }
     const { data: userData, error: userError } = await client.auth.getUser();
     if (userError || !userData.user) throw new Error('Please sign in.');
-    const { error } = await client.from('path_booking_slots').insert({
-      mandal_id: mandalId,
-      service_date: input.serviceDate,
-      booking_type: input.bookingType,
-      start_time: input.startTime,
-      end_time: input.endTime,
-      created_by: userData.user.id,
-      is_active: true,
-    });
+    const { data: existing, error: existingError } = await client.from('path_booking_slots')
+      .select('id').eq('mandal_id', mandalId).eq('service_date', input.serviceDate)
+      .eq('start_time', input.startTime).eq('end_time', input.endTime).maybeSingle();
+    if (existingError) throw existingError;
+    if (existing?.id) return existing.id;
+    const { data: created, error } = await client.from('path_booking_slots').insert({
+      mandal_id: mandalId, service_date: input.serviceDate, booking_type: input.bookingType,
+      start_time: input.startTime, end_time: input.endTime, created_by: userData.user.id, is_active: true,
+    }).select('id').single();
     if (error) throw error;
+    return created.id;
   },
 
   async deleteSlot(slotId: string): Promise<void> {
@@ -218,7 +219,10 @@ export const v2PathBookingService = {
   },
 
   async createRequest(input: {
-    slotId: string;
+    serviceDate: string;
+    startTime: string;
+    endTime: string;
+    bookingType: V2BookingType;
     familyName: string;
     mobile: string;
     address: string;
@@ -226,18 +230,18 @@ export const v2PathBookingService = {
   }): Promise<string> {
     const client = db();
     await getActiveMandalContext();
-    if (!input.slotId) throw new Error('कृपया उपलब्ध वेळ निवडा.');
-    const { data, error } = await client.rpc('create_path_booking', {
-      p_slot_id: input.slotId,
+    const { data, error } = await client.rpc('create_path_booking_request', {
+      p_service_date: input.serviceDate,
+      p_start_time: input.startTime,
+      p_end_time: input.endTime,
+      p_booking_type: input.bookingType,
       p_family_name: input.familyName.trim(),
       p_mobile: input.mobile.trim(),
       p_address: input.address.trim(),
       p_special_instructions: input.specialInstructions?.trim() || null,
     });
     if (error) throw error;
-    if (typeof data !== 'string' || !data) {
-      throw new Error('The booking request was not confirmed by the server.');
-    }
+    if (typeof data !== 'string' || !data) throw new Error('बुकिंग विनंती सर्व्हरकडून निश्चित झाली नाही.');
     return data;
   },
 
