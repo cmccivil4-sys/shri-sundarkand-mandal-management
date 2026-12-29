@@ -54,14 +54,18 @@ export function AppLifecyclePersistence() {
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') saveScroll(true);
     };
+    const onScroll = () => saveScroll();
+    const onPageHide = () => saveScroll(true);
 
-    window.addEventListener('scroll', () => saveScroll(), { passive: true });
-    window.addEventListener('pagehide', () => saveScroll(true));
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('pagehide', onPageHide);
     document.addEventListener('visibilitychange', onVisibilityChange);
     const frame = window.requestAnimationFrame(restoreScroll);
 
     return () => {
       window.cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('pagehide', onPageHide);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [location.pathname, location.search, location.hash]);
