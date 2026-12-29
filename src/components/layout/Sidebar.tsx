@@ -11,6 +11,7 @@ import {
   Music,
   Users,
   Settings,
+  PhoneCall,
 } from 'lucide-react';
 import { useMandalRole } from '../../hooks/useMandalRole';
 import { canAccessV2Tab, V2_MAIN_TABS, type V2TabKey } from '../../utils/rolePermissions';
@@ -105,6 +106,30 @@ export const Sidebar: React.FC = () => {
               <span className="truncate">{TAB_LABELS[item.key][language]}</span>
             </NavLink>
           ))}
+          <div className="pt-1.5 mt-1.5 border-t border-gold-light/60">
+            <NavLink
+              to="/contact"
+              className={({ isActive }) =>
+                `flex items-center px-3 py-2.5 rounded-lg text-[14.5px] md:text-[14px] lg:text-[14.5px] leading-snug transition-colors ${
+                  isActive
+                    ? 'bg-[#F2DFB4] text-maroon font-semibold border border-gold/50'
+                    : 'text-[#3D2518] font-medium hover:bg-cream-deep hover:text-maroon'
+                }`
+              }
+              onClick={() => setOpen(false)}
+            >
+              <span className="mr-3 text-forest shrink-0" aria-hidden="true">
+                <PhoneCall size={20} />
+              </span>
+              <span className="truncate">
+                {language === 'en'
+                  ? 'Contact Us'
+                  : language === 'hi'
+                    ? 'संपर्क करें'
+                    : 'संपर्क करा'}
+              </span>
+            </NavLink>
+          </div>
         </nav>
 
         <div className="px-4 py-3 border-t border-gold-light/60 text-center">

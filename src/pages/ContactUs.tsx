@@ -1,0 +1,526 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  Bell,
+  CalendarClock,
+  Check,
+  Clock,
+  ExternalLink,
+  Instagram,
+  Mail,
+  MapPin,
+  Pencil,
+  Phone,
+  PhoneCall,
+  Save,
+  User,
+  X,
+} from 'lucide-react';
+import { BRAND_TEXT, MandalLogo } from '../components/common/BrandAssets';
+import { useLanguage } from '../contexts/LanguageContext';
+import { useMandalRole } from '../hooks/useMandalRole';
+import { MANDIR_FIXED_ADDRESS } from '../utils/pathBooking';
+import { getRolePermissions } from '../utils/rolePermissions';
+import {
+  MANDIR_MAP_URL,
+  formatMailtoHref,
+  formatTelHref,
+  formatWhatsAppHref,
+  loadContactInfo,
+  saveContactInfo,
+  validateContactInfo,
+  type MandalContactInfo,
+} from '../utils/mandalContact';
+
+const INSTAGRAM_URL = 'https://www.instagram.com/sundarkand_mandal_urjanagar/';
+const INSTAGRAM_HANDLE = '@sundarkand_mandal_urjanagar';
+
+const ContactUs: React.FC = () => {
+  const { language } = useLanguage();
+  const { role, loading: roleLoading } = useMandalRole();
+  const [contact, setContact] = useState<MandalContactInfo>(() => loadContactInfo());
+  const [isEditing, setIsEditing] = useState(false);
+  const [draftName, setDraftName] = useState('');
+  const [draftMobile, setDraftMobile] = useState('');
+  const [draftEmail, setDraftEmail] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{ mobileNumber?: string; email?: string }>({});
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  const canEdit = !roleLoading && getRolePermissions(role).canEditContactDetails;
+
+  useEffect(() => {
+    if (!canEdit && isEditing) {
+      setIsEditing(false);
+      setFieldErrors({});
+    }
+  }, [canEdit, isEditing]);
+
+  const isEn = language === 'en';
+  const isHi = language === 'hi';
+
+  const t = {
+    heading: isEn ? 'Contact Us' : isHi ? 'संपर्क करें' : 'संपर्क करा',
+    subtitle: isEn
+      ? 'Reach Shri Sundarkand Mandal, Urjanagar for Path bookings, programs, and community inquiries.'
+      : isHi
+        ? 'पाठ बुकिंग, कार्यक्रमों या किसी भी जानकारी के लिए श्री सुंदरकांड मंडल, ऊर्जानगर से जुड़ें।'
+        : 'सुंदरकांड पाठ बुकिंग, मंडळाचे कार्यक्रम किंवा इतर माहितीसाठी श्री सुंदरकांड मंडळ, ऊर्जानगरशी संपर्क साधा.',
+    detailsTitle: isEn ? 'Contact Details' : isHi ? 'संपर्क विवरण' : 'संपर्क तपशील',
+    detailsSub: isEn
+      ? 'Official contact person, mobile number, and email for Mandal inquiries.'
+      : isHi
+        ? 'मंडल से संपर्क करने के लिए नाम, मोबाइल नंबर और ईमेल विवरण।'
+        : 'मंडळाशी संपर्क साधण्यासाठी नाव, मोबाईल क्रमांक आणि ईमेल तपशील.',
+    editBtn: isEn ? 'Edit' : isHi ? 'संपादित करें' : 'संपादित करा',
+    saveBtn: isEn ? 'Save' : isHi ? 'सहेजें' : 'जतन करा',
+    cancelBtn: isEn ? 'Cancel' : isHi ? 'रद्द करें' : 'रद्द करा',
+    savedMsg: isEn
+      ? 'Contact details saved.'
+      : isHi
+        ? 'संपर्क विवरण सहेजा गया।'
+        : 'संपर्क तपशील जतन केले.',
+    nameLabel: isEn ? 'Name' : isHi ? 'नाम' : 'नाव',
+    namePlaceholder: isEn ? 'Enter contact name' : isHi ? 'संपर्क व्यक्ति का नाम लिखें' : 'संपर्क व्यक्तीचे नाव लिहा',
+    mobileLabel: isEn ? 'Mobile Number' : isHi ? 'मोबाइल नंबर' : 'मोबाईल क्रमांक',
+    mobilePlaceholder: isEn ? 'e.g. +91 98XXXXXXXX' : isHi ? 'उदा. +91 98XXXXXXXX' : 'उदा. +91 98XXXXXXXX',
+    emailLabel: isEn ? 'Email' : isHi ? 'ईमेल' : 'ईमेल',
+    emailPlaceholder: isEn ? 'e.g. mandal@example.com' : isHi ? 'उदा. mandal@example.com' : 'उदा. mandal@example.com',
+    notAdded: isEn ? 'Not added yet' : isHi ? 'अभी जोड़ा नहीं गया' : 'अद्याप जोडलेले नाही',
+    emptyHintManager: isEn
+      ? 'Tap Edit to add name, mobile number, and email.'
+      : isHi
+        ? 'नाम, मोबाइल नंबर और ईमेल जोड़ने के लिए संपादित करें पर क्लिक करें।'
+        : 'नाव, मोबाईल क्रमांक आणि ईमेल जोडण्यासाठी संपादित करा वर क्लिक करा.',
+    invalidMobile: isEn
+      ? 'Please enter a valid mobile number (7–15 digits).'
+      : isHi
+        ? 'कृपया सही मोबाइल नंबर लिखें (7–15 अंक)।'
+        : 'कृपया वैध मोबाईल क्रमांक लिहा (७–१५ अंक).',
+    invalidEmail: isEn
+      ? 'Please enter a valid email address.'
+      : isHi
+        ? 'कृपया सही ईमेल पता लिखें।'
+        : 'कृपया वैध ईमेल पत्ता लिहा.',
+    callBtn: isEn ? 'Call' : isHi ? 'कॉल करें' : 'कॉल करा',
+    whatsappBtn: 'WhatsApp',
+    emailBtn: isEn ? 'Send Email' : isHi ? 'ईमेल भेजें' : 'ईमेल पाठवा',
+    locationTitle: isEn ? 'Temple Location' : isHi ? 'मंदिर पता' : 'मंदिराचे ठिकाण',
+    locationDetail: isEn
+      ? 'Chandrapur, Maharashtra'
+      : isHi
+        ? 'चंद्रपुर, महाराष्ट्र'
+        : 'चंद्रपूर, महाराष्ट्र',
+    openMapBtn: isEn ? 'Open in Google Maps' : isHi ? 'Google Maps पर देखें' : 'Google Maps वर पहा',
+    timingTitle: isEn ? 'Weekly Path Schedule' : isHi ? 'साप्ताहिक पाठ समय' : 'साप्ताहिक पाठ वेळ',
+    timingValue: isEn
+      ? 'Every Saturday (Mandir Path)'
+      : isHi
+        ? 'हर शनिवार (मंदिर पाठ)'
+        : 'दर शनिवार (मंदिरातील सुंदरकांड पाठ)',
+    timingSub: isEn
+      ? 'Home or other-location paths can be requested on other days via Path Booking.'
+      : isHi
+        ? 'अन्य दिनों पर घर या अन्य स्थान पर पाठ के लिए पाठ बुकिंग से अनुरोध करें।'
+        : 'इतर दिवशी घरी किंवा इतर ठिकाणी पाठासाठी पाठ बुकिंग विभागात नोंदणी करा.',
+    socialTitle: isEn ? 'Official Social Channel' : isHi ? 'आधिकारिक सोशल चैनल' : 'अधिकृत Instagram खाते',
+    socialNote: isEn
+      ? 'Follow updates, event photos, or send a direct message on Instagram.'
+      : isHi
+        ? 'कार्यक्रम अपडेट और फ़ोटो देखने या संदेश भेजने के लिए Instagram पर जुड़ें।'
+        : 'कार्यक्रमांचे अपडेट्स, छायाचित्रे पाहण्यासाठी किंवा थेट संदेशासाठी Instagram वर संपर्क साधा.',
+    openInstagram: isEn ? 'Open Instagram' : isHi ? 'Instagram खोलें' : 'Instagram उघडा',
+    quickLinksTitle: isEn ? 'Quick Actions' : isHi ? 'त्वरित सुविधाएँ' : 'उपयुक्त दुवे',
+    bookPath: isEn ? 'Book Sundarkand Path' : isHi ? 'पाठ बुकिंग करें' : 'पाठ बुकिंग करा',
+    viewNotices: isEn ? 'View Notices' : isHi ? 'सूचनाएँ देखें' : 'मंडळाच्या सूचना पहा',
+    viewLocation: isEn ? 'Mandir Location Map' : isHi ? 'मंदिर लोकेशन देखें' : 'मंदिराचे लोकेशन पहा',
+  };
+
+  const telHref = formatTelHref(contact.mobileNumber);
+  const whatsAppHref = formatWhatsAppHref(contact.mobileNumber);
+  const mailtoHref = formatMailtoHref(contact.email);
+  const hasAnyContactDetail = Boolean(contact.name || contact.mobileNumber || contact.email);
+
+  const startEditing = () => {
+    if (!canEdit) return;
+    setDraftName(contact.name);
+    setDraftMobile(contact.mobileNumber);
+    setDraftEmail(contact.email);
+    setFieldErrors({});
+    setSavedNotice(false);
+    setIsEditing(true);
+  };
+
+  const cancelEditing = () => {
+    setFieldErrors({});
+    setIsEditing(false);
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canEdit) return;
+    const validation = validateContactInfo({
+      name: draftName,
+      mobileNumber: draftMobile,
+      email: draftEmail,
+    });
+    if (!validation.valid) {
+      setFieldErrors({
+        mobileNumber: validation.errors.mobileNumber ? t.invalidMobile : undefined,
+        email: validation.errors.email ? t.invalidEmail : undefined,
+      });
+      return;
+    }
+    const updated = saveContactInfo({
+      name: draftName,
+      mobileNumber: draftMobile,
+      email: draftEmail,
+    });
+    setContact(updated);
+    setFieldErrors({});
+    setIsEditing(false);
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 3000);
+  };
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-5" data-no-translate>
+      {/* Top Devotional Banner */}
+      <section className="flex flex-col gap-4 rounded-2xl border-2 border-[#D7AD52] bg-gradient-to-r from-[#6B1D1D] via-[#84241E] to-[#9E3514] p-5 text-[#FFF9EC] shadow-md sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <MandalLogo size="md" />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-[#FDECC8]">
+              {BRAND_TEXT.greeting} · {BRAND_TEXT.motto}
+            </p>
+            <h2 className="mt-0.5 text-xl font-extrabold tracking-tight sm:text-2xl">
+              {t.heading}
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-[#FDECC8]/95 sm:text-sm">
+              {t.subtitle}
+            </p>
+          </div>
+        </div>
+        <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#F5D37A]/70 bg-white/10 text-[#FFE59A] sm:flex">
+          <PhoneCall className="h-6 w-6" aria-hidden="true" />
+        </div>
+      </section>
+
+      {/* Main Split: Editable Contact Details + Quick Actions */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <section className="lg:col-span-2 rounded-2xl border-2 border-[#D7AD52] bg-white p-4 shadow-sm sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5D8BF] pb-3">
+            <div className="min-w-0">
+              <h3 className="flex items-center gap-2 text-base font-bold text-maroon sm:text-lg">
+                <PhoneCall className="h-5 w-5 shrink-0 text-forest" aria-hidden="true" />
+                <span>{t.detailsTitle}</span>
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#6B4E3B]">{t.detailsSub}</p>
+            </div>
+            {canEdit && !isEditing && (
+              <button
+                type="button"
+                onClick={startEditing}
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-[#D7AD52] bg-[#FFFBF2] px-3 py-1.5 text-xs font-semibold text-[#7A231D] transition hover:bg-amber-100"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t.editBtn}</span>
+              </button>
+            )}
+          </div>
+
+          {savedNotice && (
+            <p
+              role="status"
+              className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900"
+            >
+              <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{t.savedMsg}</span>
+            </p>
+          )}
+
+          {canEdit && isEditing ? (
+            <form onSubmit={handleSave} className="space-y-3.5" noValidate>
+              <div>
+                <label htmlFor="contact-edit-name" className="mb-1 block text-xs font-semibold text-[#5E4431]">
+                  {t.nameLabel}
+                </label>
+                <input
+                  id="contact-edit-name"
+                  type="text"
+                  value={draftName}
+                  onChange={(e) => setDraftName(e.target.value)}
+                  placeholder={t.namePlaceholder}
+                  className="w-full rounded-lg border border-[#C9B99B] bg-white px-3 py-2 text-sm text-[#2C1810] focus:border-maroon focus:outline-none focus:ring-2 focus:ring-maroon/15"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="contact-edit-mobile" className="mb-1 block text-xs font-semibold text-[#5E4431]">
+                    {t.mobileLabel}
+                  </label>
+                  <input
+                    id="contact-edit-mobile"
+                    type="tel"
+                    inputMode="tel"
+                    value={draftMobile}
+                    onChange={(e) => {
+                      setDraftMobile(e.target.value);
+                      if (fieldErrors.mobileNumber) setFieldErrors((p) => ({ ...p, mobileNumber: undefined }));
+                    }}
+                    placeholder={t.mobilePlaceholder}
+                    className={`w-full rounded-lg border bg-white px-3 py-2 text-sm text-[#2C1810] focus:outline-none focus:ring-2 ${
+                      fieldErrors.mobileNumber
+                        ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
+                        : 'border-[#C9B99B] focus:border-maroon focus:ring-maroon/15'
+                    }`}
+                  />
+                  {fieldErrors.mobileNumber && (
+                    <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.mobileNumber}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label htmlFor="contact-edit-email" className="mb-1 block text-xs font-semibold text-[#5E4431]">
+                    {t.emailLabel}
+                  </label>
+                  <input
+                    id="contact-edit-email"
+                    type="email"
+                    inputMode="email"
+                    value={draftEmail}
+                    onChange={(e) => {
+                      setDraftEmail(e.target.value);
+                      if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }));
+                    }}
+                    placeholder={t.emailPlaceholder}
+                    className={`w-full rounded-lg border bg-white px-3 py-2 text-sm text-[#2C1810] focus:outline-none focus:ring-2 ${
+                      fieldErrors.email
+                        ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
+                        : 'border-[#C9B99B] focus:border-maroon focus:ring-maroon/15'
+                    }`}
+                  />
+                  {fieldErrors.email && (
+                    <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.email}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="submit"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-maroon px-4 py-2 text-xs font-semibold text-[#FFF9EC] shadow-sm transition hover:bg-[#5c1618]"
+                >
+                  <Save className="h-4 w-4" aria-hidden="true" />
+                  <span>{t.saveBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={cancelEditing}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#C9B99B] bg-white px-4 py-2 text-xs font-semibold text-[#5E4431] transition hover:bg-[#F7F1E5]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                  <span>{t.cancelBtn}</span>
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {/* Name */}
+                <div className="rounded-xl border border-gold-light/80 bg-[#FFFCF5] p-3.5 space-y-1.5">
+                  <div className="flex items-center gap-2 text-maroon">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FFF4D8] text-[#9B2C2C]">
+                      <User className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className="text-xs font-bold">{t.nameLabel}</span>
+                  </div>
+                  <p className={`text-sm font-semibold break-words ${contact.name ? 'text-[#2E2620]' : 'text-[#8C7360] italic font-normal'}`}>
+                    {contact.name || t.notAdded}
+                  </p>
+                </div>
+
+                {/* Mobile Number */}
+                <div className="rounded-xl border border-gold-light/80 bg-[#FFFCF5] p-3.5 space-y-2">
+                  <div className="flex items-center gap-2 text-maroon">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FFF4D8] text-[#C85A17]">
+                      <Phone className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className="text-xs font-bold">{t.mobileLabel}</span>
+                  </div>
+                  <p className={`text-sm font-semibold break-words ${contact.mobileNumber ? 'text-[#2E2620]' : 'text-[#8C7360] italic font-normal'}`}>
+                    {contact.mobileNumber || t.notAdded}
+                  </p>
+                  {(telHref || whatsAppHref) && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {telHref && (
+                        <a
+                          href={telHref}
+                          className="inline-flex items-center gap-1 rounded-md bg-maroon px-2.5 py-1 text-[11px] font-semibold text-[#FFF9EC] transition hover:bg-[#5c1618]"
+                        >
+                          <Phone className="h-3 w-3" aria-hidden="true" />
+                          <span>{t.callBtn}</span>
+                        </a>
+                      )}
+                      {whatsAppHref && (
+                        <a
+                          href={whatsAppHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-emerald-800"
+                        >
+                          <span>{t.whatsappBtn}</span>
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Email */}
+                <div className="rounded-xl border border-gold-light/80 bg-[#FFFCF5] p-3.5 space-y-2">
+                  <div className="flex items-center gap-2 text-maroon">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FFF4D8] text-[#7A231D]">
+                      <Mail className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className="text-xs font-bold">{t.emailLabel}</span>
+                  </div>
+                  <p className={`text-sm font-semibold break-all ${contact.email ? 'text-[#2E2620]' : 'text-[#8C7360] italic font-normal'}`}>
+                    {contact.email || t.notAdded}
+                  </p>
+                  {mailtoHref && (
+                    <div className="pt-0.5">
+                      <a
+                        href={mailtoHref}
+                        className="inline-flex items-center gap-1 rounded-md border border-[#D7AD52] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#7A231D] transition hover:bg-amber-50"
+                      >
+                        <Mail className="h-3 w-3" aria-hidden="true" />
+                        <span>{t.emailBtn}</span>
+                      </a>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {!hasAnyContactDetail && canEdit && (
+                <p className="text-xs text-[#6B4E3B]">{t.emptyHintManager}</p>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* Quick Links Panel */}
+        <aside className="rounded-2xl border border-gold-light bg-[#FFFCF5] p-4 shadow-sm sm:p-5 space-y-3 h-fit">
+          <h3 className="text-base font-bold text-maroon">{t.quickLinksTitle}</h3>
+          <div className="space-y-2.5">
+            <a
+              href={MANDIR_MAP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between gap-2 rounded-xl border border-[#D7AD52] bg-[#FFF4D8]/60 px-3.5 py-3 text-xs font-semibold text-[#5E2414] transition hover:bg-[#FFF4D8]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <MapPin className="h-4 w-4 shrink-0 text-[#9B2C2C]" aria-hidden="true" />
+                {t.viewLocation}
+              </span>
+              <ExternalLink className="h-4 w-4 shrink-0 text-maroon" aria-hidden="true" />
+            </a>
+
+            <Link
+              to="/programs#path-booking"
+              className="flex items-center justify-between gap-2 rounded-xl border border-gold-light bg-white px-3.5 py-3 text-xs font-semibold text-[#2E2620] transition hover:border-maroon/40 hover:bg-cream"
+            >
+              <span className="inline-flex items-center gap-2">
+                <CalendarClock className="h-4 w-4 shrink-0 text-[#C85A17]" aria-hidden="true" />
+                {t.bookPath}
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0 text-maroon" aria-hidden="true" />
+            </Link>
+
+            <Link
+              to="/notifications"
+              className="flex items-center justify-between gap-2 rounded-xl border border-gold-light bg-white px-3.5 py-3 text-xs font-semibold text-[#2E2620] transition hover:border-maroon/40 hover:bg-cream"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Bell className="h-4 w-4 shrink-0 text-[#9B2C2C]" aria-hidden="true" />
+                {t.viewNotices}
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0 text-maroon" aria-hidden="true" />
+            </Link>
+
+            <a
+              href={INSTAGRAM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between gap-2 rounded-xl border border-[#E8B7C8] bg-[#FFF4F7] px-3.5 py-3 text-xs font-semibold text-[#87245F] transition hover:bg-[#FDE8F0]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Instagram className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {t.openInstagram}
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </a>
+          </div>
+        </aside>
+      </div>
+
+      {/* Contact Info Cards: Temple Location, Weekly Schedule, Instagram */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="rounded-2xl border border-gold-light bg-white p-4 shadow-sm space-y-2.5">
+          <div className="flex items-center gap-2 text-maroon">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FFF4D8] text-[#9B2C2C]">
+              <MapPin className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <h3 className="text-sm font-bold">{t.locationTitle}</h3>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-[#2E2620]">{MANDIR_FIXED_ADDRESS}</p>
+            <p className="text-xs text-[#6B4E3B]">{t.locationDetail}</p>
+          </div>
+          <a
+            href={MANDIR_MAP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-maroon px-3 py-1.5 text-xs font-bold text-[#FFF9EC] shadow-sm transition hover:bg-[#5c1618]"
+          >
+            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t.openMapBtn}</span>
+            <ExternalLink className="h-3 w-3 opacity-85" aria-hidden="true" />
+          </a>
+        </div>
+
+        <div className="rounded-2xl border border-gold-light bg-white p-4 shadow-sm space-y-2">
+          <div className="flex items-center gap-2 text-maroon">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FFF4D8] text-[#C85A17]">
+              <Clock className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <h3 className="text-sm font-bold">{t.timingTitle}</h3>
+          </div>
+          <p className="text-sm font-semibold text-[#2E2620]">{t.timingValue}</p>
+          <p className="text-xs leading-relaxed text-[#6B4E3B]">{t.timingSub}</p>
+        </div>
+
+        <div className="rounded-2xl border border-gold-light bg-white p-4 shadow-sm space-y-2">
+          <div className="flex items-center gap-2 text-[#87245F]">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FFF4F7] text-[#C13584]">
+              <Instagram className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <h3 className="text-sm font-bold">{t.socialTitle}</h3>
+          </div>
+          <p className="text-xs leading-relaxed text-[#6B4E3B]">{t.socialNote}</p>
+          <a
+            href={INSTAGRAM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-br from-[#833AB4] via-[#C13584] to-[#F77737] px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:opacity-90"
+          >
+            <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{INSTAGRAM_HANDLE}</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ContactUs;

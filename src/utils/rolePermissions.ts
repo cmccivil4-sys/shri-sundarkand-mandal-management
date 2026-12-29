@@ -35,6 +35,7 @@ export interface RolePermissions {
   canDeleteDirectoryMember: boolean;
   canAccessSettings: boolean;
   canEditMandalSettings: boolean;
+  canEditContactDetails: boolean;
   canAccessCloudBackup: boolean;
   canAccessFactoryReset: boolean;
 }
@@ -78,6 +79,7 @@ export function getRolePermissions(role: AppRole | null | undefined): RolePermis
     canDeleteDirectoryMember: isAdmin,
     canAccessSettings: isApprovedUser,
     canEditMandalSettings: isAdmin,
+    canEditContactDetails: isManager,
     canAccessCloudBackup: isAdmin,
     canAccessFactoryReset: isAdmin,
   };

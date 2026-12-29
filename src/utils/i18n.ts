@@ -80,6 +80,13 @@ export function getRouteHeaderTitle(pathname: string, lang: AppLanguage): string
         ? 'सूचनाएं (Notifications)'
         : 'सूचना (Notifications)';
   }
+  if (pathname === '/contact') {
+    return lang === 'en'
+      ? 'Contact Us'
+      : lang === 'hi'
+        ? 'संपर्क करें'
+        : 'संपर्क करा';
+  }
   const tabKey = ROUTE_TAB_MAP[pathname];
   if (tabKey) return TAB_LABELS[tabKey][lang];
   return lang === 'en'
