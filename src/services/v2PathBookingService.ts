@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase';
 import { getActiveMandalContext } from './supabaseLedgerService';
 
 export type V2BookingAvailability = 'AVAILABLE' | 'BOOKED';
+export type V2BookingType = 'TEMPLE' | 'HOME' | 'OTHER';
 export type V2BookingStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'RESCHEDULED' | 'CANCELLED';
 
 export interface V2BookingCalendarSlot {
@@ -10,7 +11,10 @@ export interface V2BookingCalendarSlot {
   startTime: string;
   endTime: string;
   availability: V2BookingAvailability;
+  bookingType: V2BookingType;
 }
+
+export interface V2MandalCalendarEvent { id: string; name: string; date: string; description: string | null; abstract: string | null; status: string; }
 
 export interface V2PathBookingRequest {
   id: string;
@@ -19,6 +23,7 @@ export interface V2PathBookingRequest {
   startTime: string;
   endTime: string;
   status: V2BookingStatus;
+  bookingType: V2BookingType;
   createdAt: string;
   updatedAt: string;
   // Applicant details are returned only for the request owner or a manager,
@@ -48,6 +53,7 @@ type SlotRow = {
   service_date: string;
   start_time: string;
   end_time: string;
+  booking_type: V2BookingType;
 };
 
 function db() {
@@ -76,14 +82,14 @@ export const v2PathBookingService = {
     // Slot metadata is readable to approved users; this query does not access booking rows.
     const { data: slotData, error: slotError } = await client
       .from('path_booking_slots')
-      .select('id,service_date,start_time,end_time')
+      .select('id,service_date,start_time,end_time,booking_type')
       .eq('mandal_id', mandalId)
       .eq('is_active', true)
       .gte('service_date', fromDate)
       .lte('service_date', toDate);
     if (slotError) throw slotError;
     const slotRows = (slotData ?? []) as Array<{
-      id: string; service_date: string; start_time: string; end_time: string;
+      id: string; service_date: string; start_time: string; end_time: string; booking_type: V2BookingType;
     }>;
     return safeRows.flatMap((row) => {
       const match = slotRows.find((slot) =>
@@ -98,8 +104,21 @@ export const v2PathBookingService = {
         startTime: String(row.start_time).slice(0, 5),
         endTime: String(row.end_time).slice(0, 5),
         availability: row.availability,
+        bookingType: match.booking_type,
       }];
     });
+  },
+
+  async listCalendarPrograms(fromDate: string, toDate: string): Promise<V2MandalCalendarEvent[]> {
+    const { data, error } = await db().rpc('get_path_booking_program_events', {
+      p_from_date: fromDate,
+      p_to_date: toDate,
+    });
+    if (error) throw error;
+    return ((data ?? []) as Array<{ id: string; name: string; event_date: string; description: string | null; abstract: string | null; status: string }>).map((row) => ({
+      id: row.id, name: row.name, date: String(row.event_date).slice(0, 10),
+      description: row.description, abstract: row.abstract, status: row.status,
+    }));
   },
 
   async listRequests(): Promise<V2PathBookingRequest[]> {
@@ -123,7 +142,7 @@ export const v2PathBookingService = {
     const slotIds = [...new Set(rows.map((row) => row.slot_id))];
     const { data: slotData, error: slotError } = await client
       .from('path_booking_slots')
-      .select('id,service_date,start_time,end_time')
+      .select('id,service_date,start_time,end_time,booking_type')
       .eq('mandal_id', mandalId)
       .in('id', slotIds);
     if (slotError) throw slotError;
@@ -141,6 +160,7 @@ export const v2PathBookingService = {
         startTime: String(slot.start_time).slice(0, 5),
         endTime: String(slot.end_time).slice(0, 5),
         status: row.status,
+        bookingType: slot.booking_type,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
         ...(manager ? {
@@ -154,12 +174,13 @@ export const v2PathBookingService = {
     });
   },
 
-  async createSlot(input: { serviceDate: string; startTime: string; endTime: string }): Promise<void> {
+  async createSlot(input: { serviceDate: string; startTime: string; endTime: string; bookingType: V2BookingType }): Promise<void> {
     const client = db();
     const { mandalId, role } = await getActiveMandalContext();
     if (!isManager(role)) throw new Error('Only Admin or Co-Admin can create slots.');
-    if (new Date(input.serviceDate + 'T12:00:00').getDay() !== 6) {
-      throw new Error('पाठ बुकिंगसाठी फक्त शनिवारची तारीख निवडा.');
+    const isSaturday = new Date(input.serviceDate + 'T12:00:00').getDay() === 6;
+    if ((input.bookingType === 'TEMPLE' && !isSaturday) || (input.bookingType !== 'TEMPLE' && isSaturday)) {
+      throw new Error('शनिवारसाठी मंदिर बुकिंग आणि इतर दिवसांसाठी घर/इतर ठिकाणचे पाठ बुकिंग निवडा.');
     }
     if (!input.startTime || !input.endTime || input.endTime <= input.startTime) {
       throw new Error('योग्य सुरुवातीची आणि समाप्तीची वेळ निवडा.');
@@ -169,6 +190,7 @@ export const v2PathBookingService = {
     const { error } = await client.from('path_booking_slots').insert({
       mandal_id: mandalId,
       service_date: input.serviceDate,
+      booking_type: input.bookingType,
       start_time: input.startTime,
       end_time: input.endTime,
       created_by: userData.user.id,

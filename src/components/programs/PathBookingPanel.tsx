@@ -4,6 +4,8 @@ import {
   v2PathBookingService,
   type V2BookingCalendarSlot,
   type V2PathBookingRequest,
+  type V2MandalCalendarEvent,
+  type V2BookingType,
 } from '../../services/v2PathBookingService';
 
 type Role = 'admin' | 'sub_admin' | 'member' | 'user';
@@ -30,6 +32,12 @@ function timeLabel(value: string): string {
   return date.toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 }
 
+function isValidBookingDate(value: string, type: V2BookingType): boolean {
+  if (!value) return false;
+  const weekday = new Date(`${value}T12:00:00`).getDay();
+  return type === 'TEMPLE' ? weekday === 6 : weekday !== 6;
+}
+
 const statusLabel: Record<string, string> = {
   PENDING: 'मंजुरी प्रलंबित',
   APPROVED: 'मंजूर',
@@ -48,12 +56,16 @@ const PathBookingPanel: React.FC = () => {
   const [role, setRole] = useState<Role | null>(null);
   const [slots, setSlots] = useState<V2BookingCalendarSlot[]>([]);
   const [requests, setRequests] = useState<V2PathBookingRequest[]>([]);
+  const [programEvents, setProgramEvents] = useState<V2MandalCalendarEvent[]>([]);
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date(`${today}T12:00:00`));
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState(today);
   const [selectedSlot, setSelectedSlot] = useState<V2BookingCalendarSlot | null>(null);
   const [familyName, setFamilyName] = useState('');
   const [mobile, setMobile] = useState('');
   const [address, setAddress] = useState('');
   const [instructions, setInstructions] = useState('');
   const [slotDate, setSlotDate] = useState('');
+  const [slotType, setSlotType] = useState<V2BookingType>('TEMPLE');
   const [slotStart, setSlotStart] = useState('09:00');
   const [slotEnd, setSlotEnd] = useState('10:00');
   const [loading, setLoading] = useState(true);
@@ -65,12 +77,14 @@ const PathBookingPanel: React.FC = () => {
     try {
       const context = await getActiveMandalContext();
       setRole(context.role);
-      const [calendar, ownRequests] = await Promise.all([
+      const [calendar, ownRequests, events] = await Promise.all([
         v2PathBookingService.listCalendarSlots(today, endDate),
         v2PathBookingService.listRequests(),
+        v2PathBookingService.listCalendarPrograms(today, endDate),
       ]);
       setSlots(calendar);
       setRequests(ownRequests);
+      setProgramEvents(events);
       setSelectedSlot((current) => current
         ? calendar.find((slot) => slot.availability === 'AVAILABLE' && slot.serviceDate === current.serviceDate && slot.startTime === current.startTime) ?? null
         : null);
@@ -83,13 +97,53 @@ const PathBookingPanel: React.FC = () => {
 
   useEffect(() => { void load(); }, [load]);
 
-  const groupedSlots = useMemo(() => {
-    const groups = new Map<string, V2BookingCalendarSlot[]>();
-    slots.forEach((slot) => groups.set(slot.serviceDate, [...(groups.get(slot.serviceDate) ?? []), slot]));
-    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [slots]);
+  const calendarDays = useMemo(() => {
+    const dates = new Set([...slots.map((slot) => slot.serviceDate), ...programEvents.map((event) => event.date)]);
+    return [...dates].sort((a, b) => a.localeCompare(b)).map((date) => [
+      date,
+      slots.filter((slot) => slot.serviceDate === date),
+      programEvents.filter((event) => event.date === date),
+    ] as const);
+  }, [slots, programEvents]);
+
+  const calendarGrid = useMemo(() => {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    const firstWeekday = new Date(year, month, 1, 12).getDay();
+    const daysInMonth = new Date(year, month + 1, 0, 12).getDate();
+    const cellCount = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
+    return Array.from({ length: cellCount }, (_, index) => {
+      const day = index - firstWeekday + 1;
+      if (day < 1 || day > daysInMonth) return null;
+      const date = localDate(new Date(year, month, day, 12));
+      return {
+        date,
+        day,
+        slots: slots.filter((slot) => slot.serviceDate === date),
+        events: programEvents.filter((event) => event.date === date),
+      };
+    });
+  }, [calendarMonth, slots, programEvents]);
+
+  const selectedCalendarDay = calendarDays.find(([date]) => date === selectedCalendarDate);
+  const monthStart = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1, 12);
+  const firstMonth = new Date(`${today}T12:00:00`);
+  const lastMonth = new Date(`${endDate}T12:00:00`);
+  const canGoPreviousMonth = monthStart.getFullYear() > firstMonth.getFullYear()
+    || (monthStart.getFullYear() === firstMonth.getFullYear() && monthStart.getMonth() > firstMonth.getMonth());
+  const canGoNextMonth = monthStart.getFullYear() < lastMonth.getFullYear()
+    || (monthStart.getFullYear() === lastMonth.getFullYear() && monthStart.getMonth() < lastMonth.getMonth());
+
+  const changeCalendarMonth = (offset: number) => {
+    const next = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + offset, 1, 12);
+    setCalendarMonth(next);
+    const nextDate = localDate(next);
+    setSelectedCalendarDate(nextDate < today ? today : nextDate > endDate ? endDate : nextDate);
+    setSelectedSlot(null);
+  };
 
   const manager = role !== null && isManager(role);
+  const slotDateValid = isValidBookingDate(slotDate, slotType);
 
   const submitBooking = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -122,7 +176,7 @@ const PathBookingPanel: React.FC = () => {
     event.preventDefault();
     setSaving(true); setNotice(null);
     try {
-      await v2PathBookingService.createSlot({ serviceDate: slotDate, startTime: slotStart, endTime: slotEnd });
+      await v2PathBookingService.createSlot({ serviceDate: slotDate, startTime: slotStart, endTime: slotEnd, bookingType: slotType });
       setNotice({ kind: 'ok', message: 'नवीन वेळ उपलब्ध केली आहे.' });
       await load();
     } catch (error) {
@@ -157,7 +211,7 @@ const PathBookingPanel: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-lg font-bold text-forest">पाठ बुकिंग</h3>
-          <p className="text-sm text-gray-600">शनिवारच्या उपलब्ध वेळा आणि बुकिंग विनंत्या</p>
+          <p className="text-sm text-gray-600">शनिवार मंदिर बुकिंग · इतर दिवशी घर/इतर ठिकाणी पाठ · आगामी मंडळ कार्यक्रम</p>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading || saving}
           className="rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50 disabled:opacity-50">
@@ -171,11 +225,39 @@ const PathBookingPanel: React.FC = () => {
       {manager && (
         <form onSubmit={addSlot} className="grid grid-cols-1 gap-3 rounded-xl bg-amber-50 p-3 sm:grid-cols-4">
           <div className="sm:col-span-4">
-            <h4 className="font-semibold text-gray-800">शनिवारची नवीन वेळ उपलब्ध करा</h4>
+            <h4 className="font-semibold text-gray-800">नवीन पाठ बुकिंग वेळ उपलब्ध करा</h4>
           </div>
+          <label className="text-sm text-gray-700">बुकिंग प्रकार
+            <select value={slotType} onChange={(e) => {
+              const nextType = e.target.value as V2BookingType;
+              setSlotType(nextType);
+              if (slotDate && !isValidBookingDate(slotDate, nextType)) {
+                setNotice({ kind: 'error', message: nextType === 'TEMPLE'
+                  ? 'मंदिर बुकिंगसाठी शनिवारची तारीख निवडा.'
+                  : 'घर/इतर ठिकाणच्या पाठासाठी शनिवारव्यतिरिक्त तारीख निवडा.' });
+              } else {
+                setNotice(null);
+              }
+            }} className="mt-1 w-full rounded-lg border bg-white p-2">
+              <option value="TEMPLE">शनिवार मंदिर बुकिंग</option>
+              <option value="HOME">घर येथे पाठ (इतर दिवस)</option>
+              <option value="OTHER">इतर ठिकाणी पाठ (इतर दिवस)</option>
+            </select>
+          </label>
           <label className="text-sm text-gray-700">तारीख
-            <input type="date" required min={today} max={endDate} value={slotDate} onChange={(e) => setSlotDate(e.target.value)}
+            <input type="date" required min={today} max={endDate} value={slotDate} onChange={(e) => {
+              const nextDate = e.target.value;
+              setSlotDate(nextDate);
+              if (nextDate && !isValidBookingDate(nextDate, slotType)) {
+                setNotice({ kind: 'error', message: slotType === 'TEMPLE'
+                  ? 'मंदिर बुकिंगसाठी शनिवारची तारीख निवडा.'
+                  : 'घर/इतर ठिकाणच्या पाठासाठी शनिवारव्यतिरिक्त तारीख निवडा.' });
+              } else {
+                setNotice(null);
+              }
+            }}
               className="mt-1 w-full rounded-lg border bg-white p-2" />
+            <p className="mt-1 text-xs text-stone-600">{slotType === 'TEMPLE' ? 'मंदिर बुकिंग फक्त शनिवारी उपलब्ध आहे.' : 'घर/इतर ठिकाणचे पाठ बुकिंग शनिवारव्यतिरिक्त दिवशी उपलब्ध आहे.'}</p>
           </label>
           <label className="text-sm text-gray-700">सुरुवात
             <input type="time" required value={slotStart} onChange={(e) => setSlotStart(e.target.value)}
@@ -186,46 +268,102 @@ const PathBookingPanel: React.FC = () => {
               className="mt-1 w-full rounded-lg border bg-white p-2" />
           </label>
           <div className="flex items-end">
-            <button type="submit" disabled={saving || !slotDate}
+            <button type="submit" disabled={saving || !slotDateValid}
               className="w-full rounded-lg bg-forest px-3 py-2 font-medium text-white disabled:opacity-50">वेळ जोडा</button>
           </div>
         </form>
       )}
 
       <div className="space-y-3">
-        <div className="flex flex-wrap gap-3 text-xs">
-          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-green-500" /> उपलब्ध</span>
-          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-red-500" /> बुक्ड</span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <button type="button" disabled={!canGoPreviousMonth} onClick={() => changeCalendarMonth(-1)}
+              className="rounded-lg border border-stone-300 px-3 py-2 text-sm disabled:opacity-30" aria-label="मागील महिना">‹</button>
+            <h4 className="min-w-36 text-center font-semibold text-stone-800">
+              {calendarMonth.toLocaleDateString('mr-IN', { month: 'long', year: 'numeric' })}
+            </h4>
+            <button type="button" disabled={!canGoNextMonth} onClick={() => changeCalendarMonth(1)}
+              className="rounded-lg border border-stone-300 px-3 py-2 text-sm disabled:opacity-30" aria-label="पुढील महिना">›</button>
+          </div>
+          <div className="flex flex-wrap gap-3 text-xs">
+            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-red-500" /> बुक झालेली तारीख/वेळ</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-amber-400" /> मंडळाचा कार्यक्रम</span>
+          </div>
         </div>
-        {groupedSlots.length === 0 && !loading && <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-600">पुढील ९० दिवसांसाठी वेळा उपलब्ध नाहीत.</p>}
-        {groupedSlots.map(([date, daySlots]) => (
-          <div key={date} className="rounded-xl border border-gray-200 p-3">
-            <h4 className="mb-2 font-semibold text-gray-800">{dateLabel(date)}</h4>
+
+        <div className="grid grid-cols-7 gap-1 sm:gap-2" role="grid" aria-label="पाठ बुकिंग कॅलेंडर">
+          {['रवि', 'सोम', 'मंगळ', 'बुध', 'गुरु', 'शुक्र', 'शनि'].map((weekday) => (
+            <div key={weekday} className="py-1 text-center text-xs font-semibold text-stone-500" role="columnheader">{weekday}</div>
+          ))}
+          {calendarGrid.map((day, index) => {
+            if (!day) return <div key={`blank-${index}`} className="min-h-[62px] sm:min-h-[76px]" aria-hidden="true" />;
+            const booked = day.slots.some((slot) => slot.availability === 'BOOKED');
+            const selected = selectedCalendarDate === day.date;
+            const inRange = day.date >= today && day.date <= endDate;
+            const stateClass = booked
+              ? 'border-red-300 bg-red-50 text-red-800'
+              : selected
+                ? 'border-amber-500 bg-amber-50 text-amber-950'
+                : 'border-stone-200 bg-white text-stone-800 hover:border-amber-400';
+            return (
+              <button key={day.date} type="button" role="gridcell" disabled={!inRange}
+                aria-pressed={selected} aria-label={`${dateLabel(day.date)}${booked ? ', बुकिंग आहे' : ''}${day.events.length ? ', मंडळाचा कार्यक्रम' : ''}`}
+                onClick={() => { setSelectedCalendarDate(day.date); setSelectedSlot(null); }}
+                className={`flex min-h-[62px] flex-col items-start rounded-lg border p-1.5 text-left text-sm sm:min-h-[76px] sm:p-2 ${stateClass} ${!inRange ? 'cursor-not-allowed opacity-30' : ''}`}>
+                <span className="font-semibold">{day.day}</span>
+                <span className="mt-auto w-full truncate text-[10px] sm:text-xs">
+                  {booked ? 'बुक' : day.events.length ? 'कार्यक्रम' : day.slots.length ? `${day.slots.length} वेळा` : ''}
+                </span>
+                {day.events.length > 0 && <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-amber-400" />}
+              </button>
+            );
+          })}
+        </div>
+
+        {!loading && calendarDays.length === 0 && (
+          <p className="rounded-lg bg-stone-50 p-4 text-sm text-stone-600">पुढील ९० दिवसांसाठी बुकिंग वेळा किंवा मंडळाचे कार्यक्रम उपलब्ध नाहीत.</p>
+        )}
+
+        <div className="rounded-xl border border-stone-200 p-3">
+          <h4 className="mb-3 font-semibold text-stone-800">{dateLabel(selectedCalendarDate)}</h4>
+          {selectedCalendarDay && selectedCalendarDay[1].length > 0 ? (
             <div className="flex flex-wrap gap-2">
-              {daySlots.map((slot) => {
-                const active = selectedSlot?.serviceDate === slot.serviceDate && selectedSlot?.startTime === slot.startTime;
+              {selectedCalendarDay[1].map((slot) => {
+                const active = selectedSlot?.id === slot.id;
                 return (
-                  <div key={`${slot.serviceDate}-${slot.startTime}`} className="flex items-center gap-1">
+                  <div key={slot.id} className="flex items-center gap-1">
                     <button type="button" disabled={slot.availability === 'BOOKED' || manager}
                       onClick={() => setSelectedSlot(slot)}
-                      className={`rounded-lg border px-3 py-2 text-sm ${slot.availability === 'BOOKED' ? 'border-red-200 bg-red-50 text-red-700' : active ? 'border-forest bg-green-100 text-forest' : 'border-green-200 bg-green-50 text-green-800'} ${manager ? 'cursor-default' : 'hover:border-forest'}`}>
-                      {timeLabel(slot.startTime)} – {timeLabel(slot.endTime)} · {slot.availability === 'BOOKED' ? 'BOOKED' : 'AVAILABLE'}
+                      className={`rounded-lg border px-3 py-2 text-sm ${slot.availability === 'BOOKED' ? 'border-red-300 bg-red-50 text-red-800' : active ? 'border-amber-500 bg-amber-50 text-amber-950' : 'border-stone-300 bg-white text-stone-800'} ${manager ? 'cursor-default' : 'hover:border-amber-500'}`}>
+                      {slot.bookingType === 'TEMPLE' ? 'मंदिर' : slot.bookingType === 'HOME' ? 'घर' : 'इतर ठिकाण'} · {timeLabel(slot.startTime)} – {timeLabel(slot.endTime)}{slot.availability === 'BOOKED' ? ' · बुक' : ''}
                     </button>
-                    {manager && <button type="button" onClick={() => {
-                      const slotId = slot.id;
-                      if (slotId) void removeSlot(slotId);
-                    }} className="rounded px-2 py-2 text-xs text-red-600 hover:bg-red-50" aria-label="वेळ हटवा">×</button>}
+                    {manager && <button type="button" onClick={() => { if (slot.id) void removeSlot(slot.id); }}
+                      className="rounded px-2 py-2 text-xs text-red-600 hover:bg-red-50" aria-label="वेळ हटवा">×</button>}
                   </div>
                 );
               })}
             </div>
-          </div>
-        ))}
+          ) : (
+            <p className="text-sm text-stone-500">या तारखेस बुकिंग वेळ नोंदवलेली नाही.</p>
+          )}
+          {selectedCalendarDay && selectedCalendarDay[2].length > 0 && (
+            <div className="mt-3 space-y-2 border-t border-amber-100 pt-3">
+              {selectedCalendarDay[2].map((event) => (
+                <article key={event.id} className="rounded-lg border border-amber-200 bg-[#fffaf0] p-3">
+                  <p className="font-semibold text-amber-950">{event.name}</p>
+                  <p className="text-sm text-stone-600">{event.status === 'ONGOING' ? 'सुरू' : 'नियोजित'} · मंडळाचा कार्यक्रम</p>
+                  {event.abstract && <p className="mt-1 text-sm text-stone-700">{event.abstract}</p>}
+                  {!event.abstract && event.description && <p className="mt-1 text-sm text-stone-700">{event.description}</p>}
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {!manager && selectedSlot && (
-        <form onSubmit={submitBooking} className="space-y-3 rounded-xl border border-green-200 bg-green-50 p-3">
-          <h4 className="font-semibold text-gray-800">निवडलेली वेळ: {dateLabel(selectedSlot.serviceDate)} · {timeLabel(selectedSlot.startTime)}</h4>
+        <form onSubmit={submitBooking} className="space-y-3 rounded-xl border border-amber-200 bg-[#fffaf0] p-3">
+          <h4 className="font-semibold text-gray-800">{selectedSlot.bookingType === 'TEMPLE' ? 'शनिवार मंदिर बुकिंग' : selectedSlot.bookingType === 'HOME' ? 'घर येथे पाठ बुकिंग' : 'इतर ठिकाणी पाठ बुकिंग'}: {dateLabel(selectedSlot.serviceDate)} · {timeLabel(selectedSlot.startTime)}</h4>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="text-sm text-gray-700">कुटुंबाचे नाव
               <input required minLength={2} maxLength={160} value={familyName} onChange={(e) => setFamilyName(e.target.value)}
@@ -257,7 +395,7 @@ const PathBookingPanel: React.FC = () => {
           <article key={request.id} className="rounded-xl border border-gray-200 p-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="font-medium text-gray-800">{dateLabel(request.serviceDate)} · {timeLabel(request.startTime)} – {timeLabel(request.endTime)}</p>
+                <p className="font-medium text-gray-800">{request.bookingType === 'TEMPLE' ? 'मंदिर' : request.bookingType === 'HOME' ? 'घर' : 'इतर ठिकाण'} · {dateLabel(request.serviceDate)} · {timeLabel(request.startTime)} – {timeLabel(request.endTime)}</p>
                 {manager && <div className="mt-1 text-sm text-gray-600">
                   <p>{request.familyName} · {request.mobile}</p>
                   <p>{request.address}</p>

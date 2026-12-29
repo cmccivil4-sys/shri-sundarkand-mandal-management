@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays, Wallet, RefreshCw, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
-import { loadCloudFinancialSnapshot, loadMemberDashboardSummary, loadUserDashboardOverview, buildCloudMonthSummary, buildCloudLifetimeSummary, type CloudFinancialSnapshot, type CloudScopedSummary, type MemberDashboardSummary, type UserDashboardOverview } from '../services/cloudReportingService';
+import { loadCloudFinancialSnapshot, loadUserDashboardOverview, buildCloudMonthSummary, buildCloudLifetimeSummary, type CloudFinancialSnapshot, type CloudScopedSummary, type UserDashboardOverview } from '../services/cloudReportingService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { getMonthKey } from '../utils/date';
 
@@ -32,47 +32,6 @@ const SummarySection: React.FC<{title:string;summary:CloudScopedSummary;symbol:s
   </section>
 );
 
-
-const MemberDashboardView: React.FC<{data:MemberDashboardSummary;view:'month'|'all';onView:(v:'month'|'all')=>void;onRefresh:()=>void}> = ({data,view,onView,onRefresh}) => {
-  const summary = view === 'month' ? data.current_summary : data.lifetime_summary;
-  const regularIncome = Number(summary.regular_income ?? 0);
-  const regularExpense = Number(summary.regular_expense ?? 0);
-  const programIncome = Number(summary.program_income ?? 0);
-  const programExpense = Number(summary.program_expense ?? 0);
-  const income = regularIncome + programIncome;
-  const expense = regularExpense + programExpense;
-  const symbol = data.currency_symbol || '₹';
-  return <div className="mx-auto max-w-7xl space-y-6">
-    <div className="flex flex-col justify-between gap-3 border-b pb-4 sm:flex-row sm:items-center">
-      <div><h2 className="text-2xl font-bold text-gray-900">डॅशबोर्ड</h2><p className="mt-1 text-sm text-gray-500">{data.mandal_name}</p></div>
-      <div className="flex gap-2">
-        <button onClick={()=>onView('month')} className={`rounded-lg px-3 py-2 text-sm ${view==='month'?'bg-forest text-white':'border bg-white'}`}>चालू महिना</button>
-        <button onClick={()=>onView('all')} className={`rounded-lg px-3 py-2 text-sm ${view==='all'?'bg-forest text-white':'border bg-white'}`}>सर्वकालीन</button>
-        <button onClick={onRefresh} className="rounded-lg border bg-white px-3 py-2" title="Refresh"><RefreshCw className="h-4 w-4"/></button>
-      </div>
-    </div>
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      <StatCard label="एकूण जमा" value={income} symbol={symbol} kind="income"/>
-      <StatCard label="एकूण खर्च" value={expense} symbol={symbol} kind="expense"/>
-      <StatCard label="निव्वळ शिल्लक" value={income-expense} symbol={symbol} kind="balance"/>
-    </div>
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <section className="rounded-xl border bg-white p-4 space-y-2">
-        <h3 className="font-semibold text-gray-800">नियमित मंडळ हिशोब</h3>
-        <p className="text-green-700">जमा: {money(regularIncome,symbol)}</p>
-        <p className="text-red-700">खर्च: {money(regularExpense,symbol)}</p>
-        <p className="font-semibold">शिल्लक: {money(regularIncome-regularExpense,symbol)}</p>
-      </section>
-      <section className="rounded-xl border bg-white p-4 space-y-2">
-        <h3 className="font-semibold text-gray-800">कार्यक्रम विभाग</h3>
-        <p className="text-green-700">जमा: {money(programIncome,symbol)}</p>
-        <p className="text-red-700">खर्च: {money(programExpense,symbol)}</p>
-        <p className="font-semibold">शिल्लक: {money(programIncome-programExpense,symbol)}</p>
-      </section>
-    </div>
-    <p className="text-xs text-gray-500">आपल्याला फक्त एकत्रित डॅशबोर्ड सारांश पाहण्याची परवानगी आहे. व्यवहारांचे तपशील व व्यवस्थापन विभाग उपलब्ध नाहीत.</p>
-  </div>;
-};
 
 const UserDashboardView: React.FC<{data:UserDashboardOverview;onRefresh:()=>void}> = ({data,onRefresh}) => (
   <div className="mx-auto max-w-7xl space-y-6">
@@ -107,20 +66,17 @@ const UserDashboardView: React.FC<{data:UserDashboardOverview;onRefresh:()=>void
 
 const Dashboard: React.FC = () => {
   const [snapshot,setSnapshot] = useState<CloudFinancialSnapshot|null>(null);
-  const [memberSummary,setMemberSummary] = useState<MemberDashboardSummary|null>(null);
   const [userOverview,setUserOverview] = useState<UserDashboardOverview|null>(null);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState('');
   const [view,setView] = useState<'month'|'all'>('month');
   const currentMonth = useMemo(()=>getMonthKey(new Date()),[]);
   const load = async () => {
-    setLoading(true); setError(''); setSnapshot(null); setMemberSummary(null); setUserOverview(null);
+    setLoading(true); setError(''); setSnapshot(null); setUserOverview(null);
     try {
       const context = await getActiveMandalContext();
-      if (context.role === 'user') {
+      if (context.role === 'user' || context.role === 'member') {
         setUserOverview(await loadUserDashboardOverview());
-      } else if (context.role === 'member') {
-        setMemberSummary(await loadMemberDashboardSummary());
       } else if (context.role === 'admin' || context.role === 'sub_admin') {
         setSnapshot(await loadCloudFinancialSnapshot());
       } else {
@@ -134,7 +90,6 @@ const Dashboard: React.FC = () => {
   if(loading) return <div className="p-6 text-gray-500">डॅशबोर्ड लोड होत आहे…</div>;
   if(error) return <div className="space-y-3 rounded-lg border border-red-200 bg-red-50 p-4 text-red-800"><p>{error}</p><button onClick={load} className="rounded bg-red-700 px-3 py-2 text-white">पुन्हा प्रयत्न करा</button></div>;
   if(userOverview) return <UserDashboardView data={userOverview} onRefresh={load}/>;
-  if(memberSummary) return <MemberDashboardView data={memberSummary} view={view} onView={setView} onRefresh={load}/>;
   if(!snapshot) return null;
   const monthly = buildCloudMonthSummary(snapshot.transactions,currentMonth);
   const lifetime = buildCloudLifetimeSummary(snapshot.transactions);
