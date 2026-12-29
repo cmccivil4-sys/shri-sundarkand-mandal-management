@@ -51,22 +51,6 @@ function toBookingModel(row: V2PathBookingRequest): PathBookingRequest {
   };
 }
 
-function datePlusDays(dateKey: string, days: number): string {
-  const date = new Date(`${dateKey}T12:00:00`);
-  date.setDate(date.getDate() + days);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-async function findAvailableSlot(date: string, type: PathBookingType, startTime?: string, endTime?: string, venueType?: string) {
-  const slots = await v2PathBookingService.listCalendarSlots(date, date);
-  return slots.find((slot) =>
-    slot.availability === 'AVAILABLE'
-    && slot.bookingType === toV2Type(type, venueType)
-    && (!startTime || slot.startTime === startTime)
-    && (!endTime || slot.endTime === endTime)
-  );
-}
-
 async function getRequest(id: string): Promise<PathBookingRequest> {
   const requests = await v2PathBookingService.listRequests();
   const request = requests.find((item) => item.id === id);
@@ -83,8 +67,6 @@ export const pathBookingService = {
   },
 
   async listBookings(_rangeStart?: string, _rangeEnd?: string): Promise<PathBookingListResult> {
-    const today = getLocalTodayDateKey();
-    const end = datePlusDays(today, 90);
     const requests = await v2PathBookingService.listRequests();
     const items = requests.map(toBookingModel);
     // Booking requests themselves are the source of truth; no availability-slot feed is exposed.
