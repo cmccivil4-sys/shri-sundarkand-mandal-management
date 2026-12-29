@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Bookmark,
   BookOpen,
+  ChevronLeft,
+  ChevronRight,
   DownloadCloud,
   Info,
   Maximize2,
@@ -52,6 +54,8 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
   );
   const [query, setQuery] = useState('');
   const [sectionFilter, setSectionFilter] = useState<'ALL' | SundarkandVerse['section']>('ALL');
+  const [currentPage, setCurrentPage] = useState(0);
+  const pageTouchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [wakeLockStatus, setWakeLockStatus] = useState('');
@@ -166,6 +170,42 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
     if (!source) return [];
     return filterSundarkandVerses(source.verses, query, sectionFilter);
   }, [source, query, sectionFilter]);
+
+  const versesPerPage = 5;
+  const totalPages = Math.max(1, Math.ceil(filteredVerses.length / versesPerPage));
+  const paginatedVerses = filteredVerses.slice(
+    currentPage * versesPerPage,
+    (currentPage + 1) * versesPerPage
+  );
+
+  useEffect(() => {
+    setCurrentPage(0);
+  }, [query, sectionFilter]);
+
+  useEffect(() => {
+    if (currentPage >= totalPages) setCurrentPage(Math.max(0, totalPages - 1));
+  }, [currentPage, totalPages]);
+
+  const goToPage = (nextPage: number) => {
+    setCurrentPage(Math.max(0, Math.min(totalPages - 1, nextPage)));
+  };
+
+  const handlePageTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    const touch = event.touches[0];
+    if (touch) pageTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const handlePageTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const start = pageTouchStartRef.current;
+    pageTouchStartRef.current = null;
+    const touch = event.changedTouches[0];
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+      goToPage(currentPage + (dx < 0 ? 1 : -1));
+    }
+  };
 
   const handleToggleBookmark = (verse: SundarkandVerse) => {
     updatePrefs((prev) => ({
@@ -388,8 +428,19 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
             या शोधाशी जुळणारे दोहा किंवा चौपाई आढळले नाहीत.
           </p>
         ) : (
-          <div className="space-y-3">
-            {filteredVerses.map((verse) => {
+          <div className="space-y-3" onTouchStart={handlePageTouchStart} onTouchEnd={handlePageTouchEnd}>
+            <style>{`@keyframes sundarkandPageIn { from { opacity: .55; transform: translateX(22px) rotateY(-2deg); } to { opacity: 1; transform: translateX(0) rotateY(0); } } .sundarkand-page-in { animation: sundarkandPageIn 280ms ease-out; } @media (prefers-reduced-motion: reduce) { .sundarkand-page-in { animation: none; } }`}</style>
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[#D7AD52]/70 bg-[#FFF7E7] px-3 py-2">
+              <button type="button" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 0} className="inline-flex items-center gap-1 rounded-lg border border-[#D7AD52] bg-white px-2.5 py-1.5 text-xs font-semibold text-maroon disabled:cursor-not-allowed disabled:opacity-40" aria-label="मागील पान">
+                <ChevronLeft className="h-4 w-4" /> मागील
+              </button>
+              <span className="text-xs font-bold tabular-nums text-[#6B4E3B]">पान {currentPage + 1} / {totalPages}</span>
+              <button type="button" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= totalPages - 1} className="inline-flex items-center gap-1 rounded-lg border border-[#D7AD52] bg-white px-2.5 py-1.5 text-xs font-semibold text-maroon disabled:cursor-not-allowed disabled:opacity-40" aria-label="पुढील पान">
+                पुढील <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+            <div key={currentPage} className="sundarkand-page-in space-y-3 rounded-2xl border-2 border-[#D7AD52] bg-[#FFFCF4] p-2.5 shadow-inner sm:p-4">
+            {paginatedVerses.map((verse) => {
               const isBookmarked = prefs.bookmarks.some((b) => b.verseId === verse.id);
               const isLastRead = prefs.lastVerseId === verse.id;
               return (
@@ -436,6 +487,12 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
                 </article>
               );
             })}
+            </div>
+            <div className="flex items-center justify-center gap-3 rounded-xl border border-[#D7AD52]/70 bg-[#FFF7E7] px-3 py-2">
+              <button type="button" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 0} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-maroon disabled:opacity-40">← मागील पान</button>
+              <span className="text-[11px] text-[#6B4E3B]">स्वाइप करा किंवा बटण वापरा</span>
+              <button type="button" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= totalPages - 1} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-maroon disabled:opacity-40">पुढील पान →</button>
+            </div>
           </div>
         )}
       </div>
