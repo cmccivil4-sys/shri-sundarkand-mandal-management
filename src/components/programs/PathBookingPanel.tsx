@@ -725,7 +725,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
                 मंडळाचे आगामी कार्यक्रम
               </h4>
               <p className="text-xs text-[#5E4431]">
-                पंचांग दिनदर्शिकेत व कार्यक्रम यादीत आपोआप समक्रमित ({toDevanagariDigits(upcomingPrograms.length)})
+                दिनदर्शिकेत व कार्यक्रम यादीत आपोआप समक्रमित ({toDevanagariDigits(upcomingPrograms.length)})
               </p>
             </div>
           </div>
