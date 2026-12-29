@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import {
   ArrowDownLeft,
   ArrowDownWideNarrow,
@@ -619,6 +620,9 @@ const Programs: React.FC = () => {
   const [runningBoxSort, setRunningBoxSort] = useState<'soonest' | 'newest' | 'oldest'>('newest');
   const [closedBoxQuery, setClosedBoxQuery] = useState('');
   const [closedBoxSort, setClosedBoxSort] = useState<'soonest' | 'newest' | 'oldest'>('newest');
+  const debouncedUpcomingBoxQuery = useDebouncedValue(upcomingBoxQuery, 300);
+  const debouncedRunningBoxQuery = useDebouncedValue(runningBoxQuery, 300);
+  const debouncedClosedBoxQuery = useDebouncedValue(closedBoxQuery, 300);
 
   // Add/Edit modal state
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
@@ -791,18 +795,18 @@ const Programs: React.FC = () => {
   );
 
   const visibleUpcomingBoxItems = useMemo(
-    () => filterProgramsForBox(grouped.upcoming, upcomingBoxQuery, upcomingBoxSort),
-    [grouped.upcoming, upcomingBoxQuery, upcomingBoxSort, filterProgramsForBox]
+    () => filterProgramsForBox(grouped.upcoming, debouncedUpcomingBoxQuery, upcomingBoxSort),
+    [grouped.upcoming, debouncedUpcomingBoxQuery, upcomingBoxSort, filterProgramsForBox]
   );
 
   const visibleRunningBoxItems = useMemo(
-    () => filterProgramsForBox(grouped.running, runningBoxQuery, runningBoxSort),
-    [grouped.running, runningBoxQuery, runningBoxSort, filterProgramsForBox]
+    () => filterProgramsForBox(grouped.running, debouncedRunningBoxQuery, runningBoxSort),
+    [grouped.running, debouncedRunningBoxQuery, runningBoxSort, filterProgramsForBox]
   );
 
   const visibleClosedBoxItems = useMemo(
-    () => filterProgramsForBox(grouped.closed, closedBoxQuery, closedBoxSort),
-    [grouped.closed, closedBoxQuery, closedBoxSort, filterProgramsForBox]
+    () => filterProgramsForBox(grouped.closed, debouncedClosedBoxQuery, closedBoxSort),
+    [grouped.closed, debouncedClosedBoxQuery, closedBoxSort, filterProgramsForBox]
   );
 
   const summariesByProgramId = useMemo(() => {
