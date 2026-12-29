@@ -553,7 +553,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
               id="booking-section-saturday"
               className="space-y-3.5 rounded-2xl border-2 border-[#D4A024]/70 bg-[#FFFDF9] p-4 shadow-sm sm:p-5"
             >
-              {renderBookedDateTabs(bookedSaturdayPaths, 'SATURDAY_MANDIR')}
+              {canManage && renderBookedDateTabs(bookedSaturdayPaths, 'SATURDAY_MANDIR')}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#6D1F1B] text-[#FFE59A] shadow-sm">
@@ -582,7 +582,8 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
           </button>
         </div>
 
-        {/* Preserved Saturday Booking Requests (same shared DB) */}
+        {/* Preserved Saturday Booking Requests (Admin / Co-Admin only; users/members see bookings on calendar) */}
+        {canManage && (
         <div className="border-t border-[#EAE0CC] pt-3">
           <button
             type="button"
@@ -590,8 +591,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
             className="flex w-full items-center justify-between text-xs font-semibold text-[#6D1F1B]"
           >
             <span>
-              {canManage ? 'शनिवार मंदिर बुकिंग विनंत्या' : 'माझ्या शनिवार मंदिर विनंत्या'} (
-              {toDevanagariDigits(saturdayBookings.length)})
+              शनिवार मंदिर बुकिंग विनंत्या ({toDevanagariDigits(saturdayBookings.length)})
             </span>
             {showSatList ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
@@ -624,6 +624,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
             </div>
           )}
         </div>
+        )}
       </section>
 
       {/* ── Section 2: इतर दिवशी पाठ बुकिंग ── */}
@@ -631,7 +632,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
         id="booking-section-other"
         className="space-y-3.5 rounded-2xl border-2 border-[#D45E14]/50 bg-[#FFFDF9] p-4 shadow-sm sm:p-5"
       >
-        {renderBookedDateTabs(bookedOtherDayPaths, 'OTHER_DAY')}
+        {canManage && renderBookedDateTabs(bookedOtherDayPaths, 'OTHER_DAY')}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#B85014] text-white shadow-sm">
@@ -660,7 +661,8 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
           </button>
         </div>
 
-        {/* Preserved Other-Day Booking Requests (same shared DB) */}
+        {/* Preserved Other-Day Booking Requests (Admin / Co-Admin only; users/members see bookings on calendar) */}
+        {canManage && (
         <div className="border-t border-[#EAE0CC] pt-3">
           <button
             type="button"
@@ -668,8 +670,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
             className="flex w-full items-center justify-between text-xs font-semibold text-[#B85014]"
           >
             <span>
-              {canManage ? 'इतर दिवशी पाठ बुकिंग विनंत्या' : 'माझ्या इतर दिवशी पाठ विनंत्या'} (
-              {toDevanagariDigits(otherDayBookings.length)})
+              इतर दिवशी पाठ बुकिंग विनंत्या ({toDevanagariDigits(otherDayBookings.length)})
             </span>
             {showOtherList ? (
               <ChevronUp className="h-4 w-4" />
@@ -706,6 +707,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
             </div>
           )}
         </div>
+        )}
       </section>
 
       {/* ── Section 3: मंडळाचे आगामी कार्यक्रम ── */}

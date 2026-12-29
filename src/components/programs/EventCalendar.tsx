@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarCheck2, Info, X } from 'lucide-react';
+import { Info, X } from 'lucide-react';
 import { TraditionalPanchangCalendar } from './TraditionalPanchangCalendar';
 import { BookingReceiptBanner, PathBookingFormModals } from './PathBookingFormModals';
 import {
@@ -38,6 +38,8 @@ import { pathBookingService } from '../../services/pathBookingService';
 interface EventCalendarProps {
   programs: Program[];
   onSelectProgram: (program: Program) => void;
+  activeCategory?: UnifiedCalendarCategory | 'ALL';
+  onActiveCategoryChange?: (category: UnifiedCalendarCategory | 'ALL') => void;
 }
 
 const parseInitialCategory = (raw: string | null): UnifiedCalendarCategory | 'ALL' => {
@@ -47,7 +49,12 @@ const parseInitialCategory = (raw: string | null): UnifiedCalendarCategory | 'AL
   return 'ALL';
 };
 
-export const EventCalendar: React.FC<EventCalendarProps> = ({ programs, onSelectProgram }) => {
+export const EventCalendar: React.FC<EventCalendarProps> = ({
+  programs,
+  onSelectProgram,
+  activeCategory: controlledCategory,
+  onActiveCategoryChange,
+}) => {
   const now = useMemo(() => new Date(), []);
   const todayKey = useMemo(() => getLocalTodayDateKey(now), [now]);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -76,8 +83,18 @@ export const EventCalendar: React.FC<EventCalendarProps> = ({ programs, onSelect
   const { language: appLanguage, setLanguage: setAppLanguage } = useLanguage();
   const language: CalendarLanguage = getCalendarLanguageForApp(appLanguage);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeCategory, setActiveCategory] = useState<UnifiedCalendarCategory | 'ALL'>(() =>
+  const [internalCategory, setInternalCategory] = useState<UnifiedCalendarCategory | 'ALL'>(() =>
     parseInitialCategory(searchParams.get('filter') ?? searchParams.get('calendar'))
+  );
+  const activeCategory = controlledCategory ?? internalCategory;
+  const setCategoryValue = useCallback(
+    (nextCat: UnifiedCalendarCategory | 'ALL') => {
+      if (controlledCategory === undefined) {
+        setInternalCategory(nextCat);
+      }
+      onActiveCategoryChange?.(nextCat);
+    },
+    [controlledCategory, onActiveCategoryChange]
   );
   const [shareNote, setShareNote] = useState('');
 
@@ -86,15 +103,15 @@ export const EventCalendar: React.FC<EventCalendarProps> = ({ programs, onSelect
   useEffect(() => {
     if (!urlFilterParam) return;
     const mapped = parseInitialCategory(urlFilterParam);
-    setActiveCategory(mapped);
-  }, [urlFilterParam]);
+    setCategoryValue(mapped);
+  }, [urlFilterParam, setCategoryValue]);
 
   const handleLanguageChange = (next: CalendarLanguage) => {
     setAppLanguage(next);
   };
 
   const handleCategoryChange = (nextCat: UnifiedCalendarCategory | 'ALL') => {
-    setActiveCategory(nextCat);
+    setCategoryValue(nextCat);
     if (searchParams.has('filter')) {
       setSearchParams(
         (prev) => {
@@ -345,32 +362,6 @@ export const EventCalendar: React.FC<EventCalendarProps> = ({ programs, onSelect
           onDismiss={() => setLatestReceiptBooking(null)}
           onCopied={(text) => setBookingNotice(text)}
         />
-      )}
-
-      {isBookingFilterActive && (
-        <div
-          role="note"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#D45E14] bg-gradient-to-r from-[#FFF3DF] via-[#FFF9EC] to-[#FFF3DF] px-3.5 py-2.5 text-[#5C2307] shadow-sm"
-        >
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#D45E14] text-white">
-              <CalendarCheck2 className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-xs font-extrabold sm:text-sm">{ui.bookingInstruction}</p>
-              <p className="text-[11px] font-medium text-[#7A3F14]">
-                {activeCategory === 'BOOKING_SATURDAY' ? ui.saturdayRule : ui.otherDayRule}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => handleCategoryChange('ALL')}
-            className="rounded-md bg-[#133C75] px-2.5 py-1 text-[11px] font-semibold text-[#FFE59A] transition hover:bg-[#0C2C59]"
-          >
-            {ui.allFilter}
-          </button>
-        </div>
       )}
 
       <TraditionalPanchangCalendar

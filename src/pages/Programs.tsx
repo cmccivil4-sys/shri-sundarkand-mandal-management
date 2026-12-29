@@ -10,6 +10,7 @@ import {
   ArrowUpRight,
   Bell,
   Calendar,
+  CalendarCheck2,
   CalendarDays,
   Clock,
   Edit2,
@@ -47,6 +48,7 @@ import {
   type ProgramEventCategory,
   type ProgramRecurrenceRule,
   type ProgramVisibility,
+  type UnifiedCalendarCategory,
 } from '../utils/eventCalendarSync';
 import {
   createCloudProgram,
@@ -615,6 +617,14 @@ const Programs: React.FC = () => {
     if (raw === 'important') return 'upcoming';
     return isProgramSectionView(raw) ? raw : 'overview';
   }, [searchParams, viewMode]);
+
+  const [calendarCategory, setCalendarCategory] = useState<UnifiedCalendarCategory | 'ALL'>(() => {
+    const raw = searchParams.get('filter') ?? searchParams.get('calendar');
+    if (raw === 'SATURDAY_MANDIR' || raw === 'BOOKING_SATURDAY') return 'BOOKING_SATURDAY';
+    if (raw === 'OTHER_DAY' || raw === 'BOOKING_OTHER') return 'BOOKING_OTHER';
+    if (raw === 'MANDAL_PROGRAM') return 'MANDAL_PROGRAM';
+    return 'ALL';
+  });
 
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [upcomingBoxQuery, setUpcomingBoxQuery] = useState('');
@@ -1368,31 +1378,48 @@ const Programs: React.FC = () => {
             पंचांग, कार्यक्रम व पाठ बुकिंग — एकच एकत्रित दिनदर्शिका
           </span>
         </div>
-        {/* Path Booking bar placed above the single unified calendar with booking note */}
+        {/* Single merged Path Booking banner above the unified calendar */}
         <section
           id="calendar-path-booking-footer"
-          className="flex flex-col gap-3 rounded-xl border-2 border-[#D4A024]/80 bg-[#FFF8E6] px-4 py-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-5"
+          role="note"
+          className="flex flex-col gap-3 rounded-xl border-2 border-[#D45E14]/80 bg-gradient-to-r from-[#FFF3DF] via-[#FFF9EC] to-[#FFF3DF] px-4 py-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-5"
         >
-          <div className="space-y-1">
-            <p className="text-xs font-bold text-[#6D1F1B] sm:text-sm">
-              टीप: पाठ बुकिंग करण्यासाठी खालच्या दिनदर्शिकेतील उपलब्ध तारखेवर किंवा आपल्याला हव्या असलेल्या तारखेवर क्लिक करा.
-            </p>
-            <p className="text-[11px] text-[#5E4431] sm:text-xs">
-              शनिवारसाठी मंदिर सुंदरकांड बुकिंग आणि इतर दिवसांसाठी घरी किंवा इतर ठिकाणचे पाठ बुकिंग थेट दिनदर्शिकेतून करता येईल.
-            </p>
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#D45E14] text-white shadow-sm">
+              <CalendarCheck2 className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="space-y-0.5">
+              <p className="text-xs font-extrabold text-[#6D1F1B] sm:text-sm">
+                टीप: पाठ बुकिंग करण्यासाठी खालच्या दिनदर्शिकेतील उपलब्ध तारखेवर किंवा आपल्याला हव्या असलेल्या तारखेवर क्लिक करा.
+              </p>
+              <p className="text-[11px] font-medium text-[#7A3F14] sm:text-xs">
+                {calendarCategory === 'BOOKING_SATURDAY'
+                  ? 'शनिवार · मंदिर पाठ दिवस'
+                  : calendarCategory === 'BOOKING_OTHER'
+                  ? 'रविवार ते शुक्रवार · घरी / इतर ठिकाण पाठ'
+                  : 'शनिवारसाठी मंदिर सुंदरकांड बुकिंग आणि इतर दिवसांसाठी घरी किंवा इतर ठिकाणचे पाठ बुकिंग थेट दिनदर्शिकेतून करता येईल.'}
+              </p>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => switchToTab('booking')}
-            className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-maroon px-4 py-2 text-xs font-semibold whitespace-nowrap text-[#FFF9EC] shadow-sm transition hover:bg-[#5c1618] sm:text-sm"
-          >
-            <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>पाठ बुकिंग</span>
-            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          </button>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => switchToTab('booking')}
+              className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-maroon px-4 py-2 text-xs font-semibold whitespace-nowrap text-[#FFF9EC] shadow-sm transition hover:bg-[#5c1618] sm:text-sm"
+            >
+              <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>पाठ बुकिंग</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </button>
+          </div>
         </section>
 
-        <EventCalendar programs={programs} onSelectProgram={openDetailModal} />
+        <EventCalendar
+          programs={programs}
+          onSelectProgram={openDetailModal}
+          activeCategory={calendarCategory}
+          onActiveCategoryChange={setCalendarCategory}
+        />
       </div>
       ) : loading ? (
         <div className="rounded-xl border border-gold-light bg-white p-8 text-center text-sm text-stone-500">
