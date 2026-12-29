@@ -208,7 +208,7 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
           {satConflicts.length > 0 && (
             <div className="flex items-start gap-2 rounded-lg border border-[#D8C39A] bg-[#F6EFE2] px-3 py-2 text-xs text-[#5E4431]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B85014]" />
-              <span>या वेळेत आधीच मंजूर बुकिंग आहे. कृपया वेगळी वेळ निवडा.</span>
+              <span>या वेळेत आधीच मंजूर बुकिंग आहे. तुमची विनंती Admin / Co-Admin तपासून मंजूर किंवा नाकारतील.</span>
             </div>
           )}
 
