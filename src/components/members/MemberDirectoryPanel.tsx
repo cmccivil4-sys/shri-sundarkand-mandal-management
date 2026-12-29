@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Edit2, Plus, Trash2, Phone, Mail, Search, RefreshCw, FileText } from 'lucide-react';
 import type { Member } from '../../types/Transaction';
 import {
@@ -8,6 +8,7 @@ import {
 } from '../../services/cloudDirectoryService';
 import { Modal } from '../common/Modal';
 import { usePinVerification } from '../../contexts/PinVerificationContext';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 
 interface MemberDirectoryPanelProps {
   members: Member[];
@@ -38,6 +39,7 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
   onRefresh,
 }) => {
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebouncedValue(query, 300);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Member | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -49,14 +51,16 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
   const [pendingDelete, setPendingDelete] = useState<Member | null>(null);
   const { requirePin } = usePinVerification();
 
-  const filtered = members.filter((m) => {
-    const q = query.trim().toLocaleLowerCase();
-    if (!q) return true;
-    return [m.name, m.role, m.phone ?? '', m.email ?? '', m.address ?? '']
-      .join(' ')
-      .toLocaleLowerCase()
-      .includes(q);
-  });
+  const filtered = useMemo(() => {
+    const q = debouncedQuery.trim().toLocaleLowerCase();
+    if (!q) return members;
+    return members.filter((m) =>
+      [m.name, m.role, m.phone ?? '', m.email ?? '', m.address ?? '']
+        .join(' ')
+        .toLocaleLowerCase()
+        .includes(q)
+    );
+  }, [members, debouncedQuery]);
 
   const openAdd = () => {
     setEditing(null);
