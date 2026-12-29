@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS public.bhajan_library_items (
   uploaded_by uuid REFERENCES auth.users(id),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
+  search_vector tsvector GENERATED ALWAYS AS (
+    to_tsvector('simple', coalesce(title, '') || ' ' || coalesce(first_line, '') || ' ' || coalesce(category, '') || ' ' || coalesce(language, ''))
+  ) STORED,
   UNIQUE (mandal_id, storage_path)
 );
 
