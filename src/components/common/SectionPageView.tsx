@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 
 export interface SectionPageTabItem<K extends string = string> {
@@ -44,6 +44,26 @@ export function SectionPageFrame<K extends string>({
   countClassName = 'text-amber-800',
   children,
 }: SectionPageFrameProps<K>) {
+  const tabListRef = useRef<HTMLDivElement>(null);
+  const activeTabRef = useRef<HTMLButtonElement>(null);
+  const [indicator, setIndicator] = useState({ left: 0, width: 0 });
+
+  useLayoutEffect(() => {
+    const container = tabListRef.current;
+    const activeTab = activeTabRef.current;
+    if (!container || !activeTab) return;
+    const updateIndicator = () => setIndicator({ left: activeTab.offsetLeft, width: activeTab.offsetWidth });
+    updateIndicator();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateIndicator) : null;
+    observer?.observe(container);
+    observer?.observe(activeTab);
+    window.addEventListener('resize', updateIndicator);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', updateIndicator);
+    };
+  }, [activeKey, tabs]);
+
   return (
     <section
       id={id}
@@ -69,22 +89,27 @@ export function SectionPageFrame<K extends string>({
 
         {tabs.length > 1 && (
           <div
-            className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-gold-light bg-white p-0.5"
+            ref={tabListRef}
+            className="relative inline-flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-lg border border-gold-light bg-white p-0.5"
             role="navigation"
             aria-label={`${parentLabel} विभाग`}
           >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-0.5 top-0.5 rounded-md bg-maroon transition-[transform,width] duration-300 ease-out"
+              style={{ width: indicator.width, transform: `translateX(${indicator.left}px)` }}
+            />
             {tabs.map((tab) => {
               const isActive = tab.key === activeKey;
               return (
                 <button
                   key={tab.key}
+                  ref={isActive ? activeTabRef : undefined}
                   type="button"
                   onClick={() => onSelectTab(tab.key)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition ${
-                    isActive
-                      ? 'bg-maroon text-[#FFF9EC]'
-                      : 'text-stone-700 hover:bg-cream-deep'
+                  className={`relative z-10 rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
+                    isActive ? 'text-[#FFF9EC]' : 'text-stone-700 hover:bg-cream-deep'
                   }`}
                 >
                   {tab.count !== undefined ? `${tab.label} (${tab.count})` : tab.label}
