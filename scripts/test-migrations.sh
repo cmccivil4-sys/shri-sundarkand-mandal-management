@@ -165,6 +165,7 @@ assert_migration_inventory() {
     20261228170000_restrict_dashboard_financial_visibility.sql
     20261229120000_path_booking_direct_time_requests.sql
     20261229130000_path_booking_review_wording.sql
+    20261229140000_path_booking_participant_count.sql
   )
 
   mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
@@ -191,6 +192,43 @@ assert_migration_inventory() {
 # CI; their executable integration coverage is expanded after migration
 # ordering and Supabase-only dependencies are normalized in the backend phase.
 assert_migration_inventory
+
+# Isolated contract test for the additive direct-time participant-count RPC.
+booking_db="shri_booking_participant_${suffix}"
+create_test_database "$booking_db"
+psql --set=ON_ERROR_STOP=1 --dbname="$booking_db" <<'SQL'
+CREATE TABLE public.path_bookings (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  booked_by uuid NOT NULL
+);
+
+CREATE OR REPLACE FUNCTION public.create_path_booking_request(
+  p_service_date date,
+  p_start_time time,
+  p_end_time time,
+  p_booking_type text,
+  p_family_name text,
+  p_mobile text,
+  p_address text,
+  p_special_instructions text DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_booking_id uuid;
+BEGIN
+  INSERT INTO public.path_bookings (booked_by)
+  VALUES (auth.uid())
+  RETURNING id INTO v_booking_id;
+  RETURN v_booking_id;
+END;
+$function$;
+SQL
+run_migration "$booking_db" "20261229140000_path_booking_participant_count.sql"
+psql --set=ON_ERROR_STOP=1 --dbname="$booking_db" --file="$repo_root/scripts/test-path-booking-participant-count.sql"
 
 create_test_database "$clean_db"
 for migration in \

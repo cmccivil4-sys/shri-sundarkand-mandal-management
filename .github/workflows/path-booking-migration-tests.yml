@@ -1,0 +1,67 @@
+name: Path Booking Migration Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+      - "scripts/test-migrations.sh"
+      - "scripts/test-path-booking-participant-count.sql"
+      - ".github/workflows/path-booking-migration-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+      - "scripts/test-migrations.sh"
+      - "scripts/test-path-booking-participant-count.sql"
+      - ".github/workflows/path-booking-migration-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  migration-tests:
+    name: Disposable PostgreSQL migration and RPC tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Wait for PostgreSQL
+        run: |
+          for attempt in {1..30}; do
+            if pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d postgres; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::PostgreSQL did not become ready."
+          exit 1
+
+      - name: Run migration inventory and isolated RPC tests
+        run: bash scripts/test-migrations.sh
