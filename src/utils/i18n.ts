@@ -25,6 +25,13 @@ export function normalizeAppLanguage(value: unknown): AppLanguage {
   return 'mr';
 }
 
+
+export function getPreferredAppLanguage(userMetadata: unknown): AppLanguage {
+  if (!userMetadata || typeof userMetadata !== 'object') return 'mr';
+  const preferred = (userMetadata as { preferred_language?: unknown }).preferred_language;
+  return normalizeAppLanguage(preferred);
+}
+
 export function getCalendarLanguageForApp(lang: AppLanguage): 'mr' | 'en' {
   return lang === 'en' ? 'en' : 'mr';
 }
