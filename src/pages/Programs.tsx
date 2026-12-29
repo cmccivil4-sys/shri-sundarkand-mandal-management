@@ -436,7 +436,10 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
           <img
             src={program.imageUrl}
             alt={program.name}
+            width={1200}
+            height={600}
             loading="lazy"
+            decoding="async"
             onError={() => setImageBroken(true)}
             className="h-44 sm:h-48 w-full rounded-lg border border-gold-light/50 object-cover"
           />
@@ -2025,7 +2028,10 @@ const Programs: React.FC = () => {
                 <img
                   src={selectedProgram.imageUrl}
                   alt={selectedProgram.name}
+                  width={1200}
+                  height={800}
                   loading="lazy"
+                  decoding="async"
                   onError={() => setDetailImageBroken(true)}
                   className="max-h-64 w-full object-cover"
                 />
