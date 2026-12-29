@@ -187,11 +187,9 @@ assert_migration_inventory() {
   echo "Migration inventory check passed for ${#actual_files[@]} SQL files."
 }
 
-# The executable clean-install / rerun / legacy-upgrade integration sequence
-# intentionally remains limited to the verified 01-07 chain. The inventory
-# guard above ensures later and timestamped migrations cannot silently escape
-# CI; their executable integration coverage is expanded after migration
-# ordering and Supabase-only dependencies are normalized in the backend phase.
+# The executable clean-install / rerun / legacy-upgrade sequence remains limited
+# to the verified 01-07 chain. New isolated contract fixtures below exercise the
+# participant-count and Music migrations without replaying unrelated V2 drafts.
 assert_migration_inventory
 
 # Isolated contract test for the additive direct-time participant-count RPC.
@@ -240,12 +238,12 @@ CREATE TABLE public.mandals (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
 CREATE OR REPLACE FUNCTION public.is_current_user_account_manager(p_mandal_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE
-AS $ SELECT COALESCE(current_setting('test.is_manager', true), 'false') = 'true' $;
+AS $function$ SELECT COALESCE(current_setting('test.is_manager', true), 'false') = 'true' $function$;
 
 CREATE OR REPLACE FUNCTION public.is_current_user_program_reader(p_mandal_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE
-AS $ SELECT COALESCE(current_setting('test.is_reader', true), 'false') = 'true' $;
+AS $function$ SELECT COALESCE(current_setting('test.is_reader', true), 'false') = 'true' $function$;
 SQL
 run_migration "$music_db" "20261229140000_music_playlists_cloud_persistence.sql"
 psql --set=ON_ERROR_STOP=1 --dbname="$music_db" <<'SQL'
