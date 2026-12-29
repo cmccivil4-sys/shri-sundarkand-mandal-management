@@ -24,7 +24,6 @@ import {
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { pathBookingService } from '../../services/pathBookingService';
-import { PathBookingSlotManager } from './PathBookingSlotManager';
 import { listCloudPrograms } from '../../services/cloudProgramService';
 import type { Program } from '../../types/Transaction';
 import {
@@ -467,12 +466,11 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
           <span>पाठ बुकिंग</span>
         </h3>
         <p className="mt-1 text-xs leading-relaxed text-[#5E4431] sm:text-[13px]">
-          खालीलपैकी योग्य बुकिंग पर्याय निवडा. उपलब्ध तारीख निवडण्यासाठी मुख्य एकत्रित पंचांग दिनदर्शिका उघडेल.
+          खालीलपैकी योग्य बुकिंग पर्याय निवडा. तारीख निवडल्यानंतर शनिवारची निश्चित वेळ किंवा इतर दिवसांसाठी स्वतःची वेळ भरून विनंती पाठवा.
         </p>
       </div>
 
       {noticesBlock}
-      {canManage && <PathBookingSlotManager />}
 
       {(() => {
         const renderBookedDateTabs = (list: PathBookingRequest[], type: PathBookingType) => {
