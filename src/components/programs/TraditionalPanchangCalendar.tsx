@@ -1,13 +1,11 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   CalendarCheck2,
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Clock,
   Info,
   Languages,
-  List,
   MapPin,
   Moon,
   Search,
@@ -143,7 +141,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
   monthFilteredBookingSlots = [],
   showBookingRules = false,
 }) => {
-  const [layout, setLayout] = useState<'grid' | 'list'>('grid');
+  const layout: 'grid' | 'list' = 'grid';
   const [detailDateKey, setDetailDateKey] = useState<string | null>(null);
 
   const periodIndex = viewYear * 12 + viewMonth;
@@ -390,7 +388,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 space-y-1">
             <p className="text-[11px] font-semibold tracking-wide text-[#F9C75E]">
-              {t.shriLabel} · {t.titleHeader}
+              {language === 'mr' ? 'श्री सुंदरकांड मंडळ · दिनदर्शिका' : 'Shri Sundarkand Mandal · Calendar'}
             </p>
             <div className="overflow-hidden">
               <div
@@ -484,20 +482,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setLayout((v) => (v === 'grid' ? 'list' : 'grid'))}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/30 bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/20 sm:text-xs"
-            >
-              {layout === 'grid' ? (
-                <List className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span>{layout === 'grid' ? t.listView : t.gridView}</span>
-            </button>
-          </div>
+          <div className="min-w-1" aria-hidden="true" />
         </div>
       </div>
 
@@ -656,9 +641,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                 const showBookedHighlight = isBooked && (!isPastOrToday || !isBookingAware);
                 const hasProgramOnCell = dayPrograms.length > 0;
                 const hasRedHighlightBox =
-                  cell.inCurrentMonth &&
-                  !isBookingAware &&
-                  (showBookedHighlight || hasProgramOnCell);
+                  cell.inCurrentMonth && !isBookingAware && showBookedHighlight;
                 const isUnifiedBookingOpenCell =
                   !isBookingAware &&
                   cell.inCurrentMonth &&
@@ -694,39 +677,34 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                     cellBg = 'bg-[#FEF2F2] text-[#7F1D1D] hover:bg-[#FEE2E2]';
                     accentBar = 'border-l-[4px] border-l-[#DC2626]';
                     dateColor = 'text-[#991B1B]';
-                  } else if (isUnifiedBookingOpenCell) {
-                    // Standalone unified calendar booking filter: Green highlighted box = Available
-                    cellBg = 'bg-[#ECFDF3] text-[#14532D] hover:bg-[#D7FBE5]';
-                    accentBar = 'border-l-[4px] border-l-[#16A34A]';
-                    dateColor = 'text-[#166534]';
-                  } else if (isBookingAware && isBookableCell && !isBooked) {
-                    // Green = future date eligible for a new request; server remains authoritative.
-                    cellBg = 'bg-[#ECFDF3] text-[#14532D] hover:bg-[#D7FBE5]';
-                    accentBar = 'border-l-[4px] border-l-[#16A34A]';
-                    dateColor = 'text-[#166534]';
+                  } else if (isUnifiedBookingOpenCell || (isBookingAware && isBookableCell && !isBooked)) {
+                    // Eligible dates remain neutral; only confirmed bookings receive a red highlight.
+                    cellBg = 'bg-[#FFFBF2] text-[#2E2620] hover:bg-[#FFF2D6]';
+                    accentBar = '';
+                    dateColor = 'text-[#6D1F1B]';
                   } else if (isBookingAware && isPastOrToday) {
                     cellBg = 'bg-[#F3EFE6]/90 text-[#867C6D]';
                     dateColor = isSunday ? 'text-[#A6715C]' : 'text-[#6A7382]';
                   } else if (isBookingAware && !isDayAllowed) {
                     cellBg = 'bg-[#EFEBE2]/85 text-[#8E8475]';
                     dateColor = isSunday ? 'text-[#A6715C]' : 'text-[#757D8A]';
-                  } else if (highlight === 'festival') {
+                  } else if (!isBookingFilter && highlight === 'festival') {
                     cellBg = 'bg-[#FFF0E0] text-[#5C2307] hover:bg-[#FFE3C7]';
                     accentBar = 'border-l-[3px] border-l-[#D45E14]';
                     dateColor = 'text-[#B93E14]';
-                  } else if (highlight === 'ekadashi') {
+                  } else if (!isBookingFilter && highlight === 'ekadashi') {
                     cellBg = 'bg-[#EAF7EE] text-[#144729] hover:bg-[#DAF0E1]';
                     accentBar = 'border-l-[3px] border-l-[#1D7A44]';
                     dateColor = 'text-[#145932]';
-                  } else if (highlight === 'purnima') {
+                  } else if (!isBookingFilter && highlight === 'purnima') {
                     cellBg = 'bg-[#FFF5D1] text-[#664100] hover:bg-[#FDEBA8]';
                     accentBar = 'border-l-[3px] border-l-[#D99A14]';
                     dateColor = 'text-[#9A6000]';
-                  } else if (highlight === 'amavasya') {
+                  } else if (!isBookingFilter && highlight === 'amavasya') {
                     cellBg = 'bg-[#E9EFF8] text-[#122D54] hover:bg-[#D9E5F5]';
                     accentBar = 'border-l-[3px] border-l-[#133C75]';
                     dateColor = 'text-[#0E2F60]';
-                  } else if (highlight === 'sankashti') {
+                  } else if (!isBookingFilter && highlight === 'sankashti') {
                     cellBg = 'bg-[#FFF4EB] text-[#733107] hover:bg-[#FDE6D4]';
                     accentBar = 'border-l-[3px] border-l-[#D9691A]';
                   }
@@ -760,13 +738,13 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                   ? getLocalizedPanchangShortLabel(primaryHoliday, language)
                   : '';
 
-                const isGreenAvailableCell =
+                const isSelectableBookingDate =
                   isUnifiedBookingOpenCell || (isBookingAware && isBookableCell && !isBooked);
                 const isUnavailableBookingCell =
                   cell.inCurrentMonth &&
                   (isBookingFilter || isBookingAware) &&
                   !isBooked &&
-                  !isGreenAvailableCell;
+                  !isSelectableBookingDate;
 
                 return (
                   <button
@@ -777,8 +755,8 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                     aria-label={`${formatCalendarDisplayDate(cell.dateKey, language)} — ${
                       isBooked
                         ? `${t.bookedLabel}${dayBookedEntries[0]?.shortLabel ? `: ${dayBookedEntries[0].shortLabel}` : ''}`
-                        : isGreenAvailableCell
-                        ? (language === 'mr' ? 'बुकिंग उपलब्ध आहे' : 'Booking available')
+                        : isSelectableBookingDate
+                        ? (language === 'mr' ? 'बुकिंगसाठी तारीख निवडा' : 'Select date to request booking')
                         : isUnavailableBookingCell
                         ? (language === 'mr' ? 'बुकिंग उपलब्ध नाही आहे' : 'Booking is not available')
                         : language === 'mr'
@@ -792,8 +770,6 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                         ? 'z-10 ring-2 ring-inset ring-[#E06D16]'
                         : hasRedHighlightBox || (showBookedHighlight && cell.inCurrentMonth)
                         ? 'z-10 ring-2 ring-inset ring-[#DC2626]'
-                        : isGreenAvailableCell
-                        ? 'z-10 ring-2 ring-inset ring-[#16A34A]'
                         : isToday && cell.inCurrentMonth
                         ? 'z-10 ring-2 ring-inset ring-[#133C75]'
                         : ''
@@ -823,11 +799,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                             {t.bookedLabel}
                           </span>
                         )}
-                        {!hasVisibleBookingBadge && isGreenAvailableCell && (
-                          <span className="rounded bg-[#16A34A] px-1 py-0.5 text-[7px] font-bold leading-none text-white sm:px-1.5 sm:text-[9px]">
-                            {t.availableLabel}
-                          </span>
-                        )}
+
                         {cell.inCurrentMonth &&
                           !isBookingAware &&
                           hasProgramOnCell &&
@@ -934,9 +906,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
 
                         {/* Compact mobile indicator dots */}
                         <div className="flex items-center gap-0.5 sm:hidden" aria-hidden="true">
-                          {(isBookableCell || isUnifiedBookingOpenCell) && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#1D7A44]" />
-                          )}
+        
                           {showBookedHighlight && (
                             <span className="h-1.5 w-1.5 rounded-full bg-[#DC2626]" />
                           )}
@@ -1068,10 +1038,6 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
               activeCategory === 'BOOKING_OTHER') && (
               <>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-sm border-2 border-[#16A34A] border-l-[4px] bg-[#ECFDF3]" />
-                  <span>{t.legendAvailable}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
                   <span className="h-3 w-3 rounded-sm border-2 border-[#DC2626] border-l-[4px] bg-[#FEF2F2]" />
                   <span>{t.legendBooked}</span>
                 </span>
@@ -1172,7 +1138,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                   isDetailBooked
                     ? 'border-[#DC2626] bg-[#FEF2F2] text-[#7F1D1D]'
                     : isDetailAvailableForBooking
-                    ? 'border-[#16A34A] bg-[#ECFDF3] text-[#14532D]'
+                    ? 'border-[#D8C59B] bg-[#FFF8E8] text-[#6D1F1B]'
                     : 'border-[#D8C59B] bg-[#F8F3E8] text-[#5C4A2D]'
                 }`}
               >
@@ -1217,7 +1183,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                         );
                         setDetailDateKey(null);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#15803D]"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#D45E14] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#B24C0D]"
                     >
                       <CalendarCheck2 className="h-4 w-4" aria-hidden="true" />
                       <span>
