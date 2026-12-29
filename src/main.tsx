@@ -8,6 +8,7 @@ import '@fontsource/noto-sans-devanagari/700.css';
 import App from './App';
 import { AppLifecyclePersistence } from './components/common/AppLifecyclePersistence';
 import { LanguageProvider } from './contexts/LanguageContext';
+import { ToastProvider } from './contexts/ToastContext';
 import { registerSW } from 'virtual:pwa-register';
 import './index.css';
 
@@ -25,7 +26,9 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
     <BrowserRouter>
       <AppLifecyclePersistence />
       <LanguageProvider>
-        <App />
+        <ToastProvider>
+          <App />
+        </ToastProvider>
       </LanguageProvider>
     </BrowserRouter>
   </React.StrictMode>
