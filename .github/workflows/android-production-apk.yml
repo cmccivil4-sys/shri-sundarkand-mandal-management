@@ -1,33 +1,20 @@
-name: Android Production APK
+name: Android Production Signed Release APK
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - "src/**"
-      - "public/**"
-      - "assets/**"
-      - "android/**"
-      - "capacitor.config.ts"
-      - "package.json"
-      - "bun.lock"
-      - "vite.config.ts"
-      - ".github/workflows/android-production-apk.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-production-apk-${{ github.ref }}
-  cancel-in-progress: true
+  group: android-production-signed-release
+  cancel-in-progress: false
 
 jobs:
-  build-android-production-apk:
-    name: Build Production Android APK
+  build-android-production-release:
+    name: Build and verify signed Production Release APK
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 40
     env:
       VITE_SUPABASE_URL: ${{ vars.PRODUCTION_SUPABASE_URL || 'https://xhvjjkhfpghsszxddoli.supabase.co' }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.PRODUCTION_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_IhPFCK2PWXS3UWT5mLs3lQ__BctRM7t' }}
@@ -35,11 +22,12 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      VERSION_CODE: ${{ github.run_number }}
     steps:
-      - name: Checkout source
+      - name: Checkout release source
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -60,24 +48,42 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Validate production Supabase configuration
+      - name: Validate Production configuration and mandatory signing secrets
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$VITE_SUPABASE_URL"
-          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY"
-          case "$VITE_SUPABASE_URL" in
-            https://xhvjjkhfpghsszxddoli.supabase.co) ;;
-            *) echo "::error::Production APK workflow must use the configured Production Supabase project."; exit 1 ;;
-          esac
+          test "$VITE_SUPABASE_URL" = "https://xhvjjkhfpghsszxddoli.supabase.co" || {
+            echo "::error::Production APK must target the approved Production Supabase project."
+            exit 1
+          }
+          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || {
+            echo "::error::Production Supabase publishable key is missing."
+            exit 1
+          }
+          test -n "$ANDROID_KEYSTORE_BASE64" || {
+            echo "::error::ANDROID_KEYSTORE_BASE64 is required; refusing to build an unsigned/debug APK."
+            exit 1
+          }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || {
+            echo "::error::ANDROID_KEYSTORE_PASSWORD is required."
+            exit 1
+          }
+          test -n "$ANDROID_KEY_ALIAS" || {
+            echo "::error::ANDROID_KEY_ALIAS is required."
+            exit 1
+          }
+          test -n "$ANDROID_KEY_PASSWORD" || {
+            echo "::error::ANDROID_KEY_PASSWORD is required."
+            exit 1
+          }
 
       - name: Install dependencies from frozen Bun lockfile
-        run: bun install
+        run: bun install --frozen-lockfile
 
-      - name: Build web application
+      - name: Build Production web bundle
         run: bun run build
 
-      - name: Prepare raster launcher and splash assets
+      - name: Prepare official Mandal icon and splash assets
         shell: bash
         run: |
           set -euo pipefail
@@ -92,74 +98,73 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ -d android ]; then
-            echo "Android project already exists; it will be synchronized."
-          else
+          if [ ! -d android ]; then
             npx cap add android
           fi
 
-      - name: Generate branded Android launcher icons and splash assets
+      - name: Generate branded Android launcher and splash assets
         run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#F8F1D8' --splashBackgroundColor '#F8F1D8'
 
-      - name: Sync web assets into Android
+      - name: Sync Production web assets
         run: npx cap sync android
 
-      - name: Build debug APK
-        working-directory: android
-        run: |
-          chmod +x ./gradlew
-          ./gradlew --no-daemon assembleDebug
-
-      - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: shri-sundarkand-mandal-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
-
       - name: Prepare Android release signing
-        if: env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != ''
         env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/shri-sundarkand-release.jks
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/shri-sundarkand-production-release.jks
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           test -s "$ANDROID_KEYSTORE_PATH"
-          cat > "$RUNNER_TEMP/android-release-signing.init.gradle" <<'GRADLE'
+          cat > "$RUNNER_TEMP/android-production-signing.init.gradle" <<'GRADLE'
           allprojects {
             afterEvaluate { project ->
               if (project.plugins.hasPlugin('com.android.application')) {
                 def androidExt = project.extensions.findByName('android')
-                def ciSigning = androidExt.signingConfigs.create('ciRelease')
+                def ciSigning = androidExt.signingConfigs.create('productionCi')
                 ciSigning.storeFile = new File(System.getenv('ANDROID_KEYSTORE_PATH'))
                 ciSigning.storePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
                 ciSigning.keyAlias = System.getenv('ANDROID_KEY_ALIAS')
                 ciSigning.keyPassword = System.getenv('ANDROID_KEY_PASSWORD')
                 androidExt.buildTypes.getByName('release').signingConfig = ciSigning
+                androidExt.defaultConfig.versionCode = Integer.parseInt(System.getenv('VERSION_CODE'))
               }
             }
           }
           GRADLE
 
-      - name: Build signed Release APK
-        if: env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != ''
+      - name: Build signed Production Release APK only
         working-directory: android
         env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/shri-sundarkand-release.jks
-        run: ./gradlew --no-daemon assembleRelease -I "$RUNNER_TEMP/android-release-signing.init.gradle"
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/shri-sundarkand-production-release.jks
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleRelease -I "$RUNNER_TEMP/android-production-signing.init.gradle"
 
-      - name: Upload signed Release APK
-        if: env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != ''
+      - name: Verify Release APK signature and package identity
+        working-directory: android
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          test -x "$AAPT"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.sundarkandmandal.hisabvyavasthapan'"
+          sha256sum "$APK" > app/build/outputs/apk/release/app-release.apk.sha256
+          rm -f "$RUNNER_TEMP/shri-sundarkand-production-release.jks"
+
+      - name: Upload signed Production Release APK and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: shri-sundarkand-mandal-signed-release-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          name: shri-sundarkand-mandal-production-signed-release-apk
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/apk/release/app-release.apk.sha256
           if-no-files-found: error
           retention-days: 30
-
-      - name: Explain unsigned release status
-        if: env.ANDROID_KEYSTORE_BASE64 == '' || env.ANDROID_KEYSTORE_PASSWORD == '' || env.ANDROID_KEY_ALIAS == '' || env.ANDROID_KEY_PASSWORD == ''
-        run: echo "Debug APK was built. Signed release APK is skipped until all four Android signing secrets are configured."
