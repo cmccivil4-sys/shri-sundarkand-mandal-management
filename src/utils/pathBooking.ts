@@ -138,6 +138,10 @@ export function validatePathBookingForType(
         'मंदिर पाठ बुकिंग केवळ शनिवारसाठीच उपलब्ध आहे. इतर दिवसासाठी "इतर दिवशी पाठ" पर्याय वापरा.'
       );
     }
+    if (bookingType === 'SATURDAY_MANDIR' && isSat
+      && (input.startTime !== '18:00' || input.endTime !== '21:30')) {
+      errors.push('शनिवार मंदिर पाठाची निश्चित वेळ सायंकाळी ६:०० ते रात्री ९:३० आहे.');
+    }
     if (bookingType === 'OTHER_DAY' && isSat) {
       errors.push(
         'शनिवारचा दिवस मंदिर पाठासाठी राखीव आहे. कृपया रविवार ते शुक्रवार यापैकी तारीख निवडा.'
