@@ -265,7 +265,7 @@ const Dashboard: React.FC = () => {
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 sm:space-y-6">
+    <div className="mandal-enter mx-auto max-w-7xl space-y-5 sm:space-y-6">
       {/* 0. सुंदरकांड पाठ बुकिंग (Highlighted Top Banner) */}
       <section
         id="dashboard-path-booking"
