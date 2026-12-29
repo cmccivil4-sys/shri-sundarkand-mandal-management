@@ -248,7 +248,17 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
       )}
 
       {loading && members.length === 0 ? (
-        <p className="py-4 text-sm text-gray-500">सभासद निर्देशिका लोड होत आहे…</p>
+        <div role="status" aria-label="सभासद निर्देशिका लोड होत आहे" className="space-y-2.5">
+          {Array.from({ length: 5 }, (_, index) => (
+            <div key={index} aria-hidden="true" className="flex items-center gap-3 rounded-lg border border-stone-200 bg-white p-3">
+              <div className="h-10 w-10 animate-pulse rounded-full bg-stone-200" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="h-4 w-1/3 animate-pulse rounded bg-stone-200" />
+                <div className="h-3 w-2/3 animate-pulse rounded bg-stone-100" />
+              </div>
+            </div>
+          ))}
+        </div>
       ) : filtered.length === 0 ? (
         <p className="rounded-lg border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-center text-sm text-stone-500">
           जुळणारा कोणताही सभासद आढळला नाही.
