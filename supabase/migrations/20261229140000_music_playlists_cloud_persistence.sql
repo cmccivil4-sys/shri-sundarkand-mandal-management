@@ -65,7 +65,7 @@ ALTER TABLE public.mandal_music_playlist_items
   ADD COLUMN IF NOT EXISTS artist text,
   ADD COLUMN IF NOT EXISTS duration_label text;
 
-DO $
+DO $block$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
@@ -86,7 +86,7 @@ BEGIN
       CHECK (duration_label IS NULL OR length(btrim(duration_label)) <= 40);
   END IF;
 END;
-$;
+$block$;
 
 CREATE INDEX IF NOT EXISTS mandal_music_playlist_items_order_idx
   ON public.mandal_music_playlist_items (playlist_id, is_active, sort_order);
