@@ -26,8 +26,8 @@ export const MobileBottomNavigation: React.FC = () => {
     <nav
       aria-label={strings.mainNav}
       data-no-translate
-      className="mandal-bottom-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-gold-light/80 bg-cream/95 px-2 pt-2 shadow-[0_-8px_24px_-18px_rgba(78,18,18,0.45)] backdrop-blur-lg md:hidden"
-      style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
+      className="mandal-bottom-nav fixed inset-x-0 bottom-0 z-40 grid border-t border-gold-light/80 bg-cream/95 px-2 pt-2 shadow-[0_-8px_24px_-18px_rgba(78,18,18,0.45)] backdrop-blur-lg md:hidden"
+      style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))`, paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
     >
       {tabs.map((tab) => (
         <NavLink
