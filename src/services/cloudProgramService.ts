@@ -1,7 +1,11 @@
 import { supabase } from '../lib/supabase';
 import type { Program } from '../types/Transaction';
 import { getActiveMandalContext } from './supabaseLedgerService';
-import { validateProgramPhotoFile } from '../utils/programPhotos';
+import {
+  getProgramPhotoExtension,
+  prepareProgramPhotoForUpload,
+  validateProgramPhotoFile,
+} from '../utils/programPhotos';
 import { validateProgramUpdateGuard } from '../utils/programs';
 import { emitMandalEventsChanged } from '../utils/eventCalendarSync';
 import {
@@ -229,11 +233,17 @@ export async function uploadProgramImage(file: File): Promise<string> {
   const { db, mandalId } = await context();
   const validation = validateProgramPhotoFile(file);
   if (!validation.valid) throw new Error(validation.error);
-  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const path = mandalId + '/' + crypto.randomUUID() + '.' + ext;
+
+  const uploadFile = await prepareProgramPhotoForUpload(file);
+  const extension = getProgramPhotoExtension(uploadFile.type);
+  const path = mandalId + '/' + crypto.randomUUID() + '.' + extension;
   const { error } = await db.storage
     .from('program-event-photos')
-    .upload(path, file, { cacheControl: '3600', upsert: false, contentType: file.type });
+    .upload(path, uploadFile, {
+      cacheControl: '31536000',
+      upsert: false,
+      contentType: uploadFile.type,
+    });
   if (error) throw error;
   const { data } = db.storage.from('program-event-photos').getPublicUrl(path);
   return data.publicUrl;
