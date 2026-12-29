@@ -32,9 +32,12 @@ export function AppLifecyclePersistence() {
   }, [location.pathname, navigate]);
 
   useEffect(() => {
-    const route = `${location.pathname}${location.search}${location.hash}`;
+    const safeParams = new URLSearchParams(location.search);
+    ['invite', 'code', 'token', 'token_hash', 'access_token', 'refresh_token', 'type'].forEach((key) => safeParams.delete(key));
+    const safeSearch = safeParams.toString();
+    const route = `${location.pathname}${safeSearch ? `?${safeSearch}` : ''}`;
     const scrollKey = `${SCROLL_PREFIX}${route}`;
-    if (route !== '/' && route !== '/update-password') {
+    if (location.pathname !== '/' && location.pathname !== '/update-password') {
       try { localStorage.setItem(LAST_ROUTE_KEY, route); } catch { /* storage may be unavailable */ }
     }
 
