@@ -287,3 +287,24 @@
     transform: none !important;
   }
 }
+
+
+/* Consistent tactile feedback for ordinary action buttons. */
+@layer base {
+  button:not(:disabled):not(.mandal-motion-card) {
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 140ms cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+  button:not(:disabled):not(.mandal-motion-card):active { transform: scale(0.975); }
+  button:focus-visible { outline: 2px solid rgba(184, 134, 11, 0.78); outline-offset: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled):not(.mandal-motion-card) { transition: none !important; }
+  button:not(:disabled):not(.mandal-motion-card):active { transform: none; }
+}
+.mandal-toast-enter { animation: mandal-toast-in 220ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
+@keyframes mandal-toast-in {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .mandal-toast-enter { animation: none !important; } }
