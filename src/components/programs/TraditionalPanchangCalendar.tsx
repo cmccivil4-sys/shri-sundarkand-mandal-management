@@ -383,7 +383,7 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
       id="traditional-marathi-panchang"
       className="overflow-hidden rounded-2xl border-2 border-[#D4A024] bg-[#FFFDF5] shadow-md"
     >
-      {/* ── Traditional Royal Blue, Saffron & Gold Header Banner ── */}
+      {/* ── Mandal Maroon, Saffron & Gold Header Banner ── */}
       <div className="border-b-4 border-[#E0A82E] bg-gradient-to-r from-[#6D1F1B] via-[#8B2E24] to-[#6D1F1B] px-3.5 py-3.5 text-[#FFF8E7] sm:px-5 sm:py-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 space-y-1">
@@ -664,11 +664,11 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                 let dateColor = 'text-[#A19684]';
 
                 if (cell.inCurrentMonth) {
-                  cellBg = 'bg-[#FFFBF2] text-[#1D2B40] hover:bg-[#FFF2D6]';
+                  cellBg = 'bg-[#FFFBF2] text-[#2E2620] hover:bg-[#FFF2D6]';
                   dateColor = isSunday ? 'text-[#B93E14]' : 'text-[#6D1F1B]';
 
                   if (hasRedHighlightBox) {
-                    // Red highlighted box for booked paths & any Mandal program
+                    // Red highlighted box is reserved for confirmed bookings.
                     cellBg = 'bg-[#FEF2F2] text-[#7F1D1D] hover:bg-[#FEE2E2]';
                     accentBar = 'border-l-[4px] border-l-[#DC2626]';
                     dateColor = 'text-[#991B1B]';
