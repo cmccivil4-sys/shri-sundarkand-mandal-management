@@ -169,11 +169,12 @@ export async function listLedgerTransactions(): Promise<LedgerRow[]> {
     const rows: LedgerRow[] = [];
     for (let from = 0; ; from += pageSize) {
       const { data, error } = await db.from('transactions').select(
-        'id,mandal_id,tx_type,date,category,description,amount,payment_mode,scope,department,program_id,notes,created_by,created_at,updated_at,cancelled,cancel_reason,receipt_number,receipt_required,payer,reference_number,vendor,voucher_number,document_ref,approval_status,approved_by,approved_at,approval_notes'
+        'id,mandal_id,tx_type,date,category,description,amount,payment_mode,scope,program_id,notes,created_by,created_at,updated_at,cancelled,cancel_reason,receipt_number,receipt_required,payer,reference_number,vendor,voucher_number,document_ref,approval_status,approved_by,approved_at,approval_notes'
       )
         .eq('mandal_id', mandalId)
         .order('date', { ascending: false })
         .order('created_at', { ascending: false })
+        .order('id', { ascending: true })
         .range(from, from + pageSize - 1);
       if (error) throw error;
       const page = (data ?? []) as LedgerRow[];
