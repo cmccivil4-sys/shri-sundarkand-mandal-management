@@ -27,6 +27,7 @@ import {
 import { Modal } from '../components/common/Modal';
 import { SundarkandReader } from '../components/bhajan/SundarkandReader';
 import { BhajanCoverEditor } from '../components/bhajan/BhajanCoverEditor';
+import { BhajanDocumentViewer } from '../components/bhajan/BhajanDocumentViewer';
 import { bhajanCollectionService } from '../services/bhajanCollectionService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { getRolePermissions } from '../utils/rolePermissions';
@@ -458,6 +459,27 @@ const BhajanCollection: React.FC = () => {
       setNotice({
         type: 'err',
         text: err instanceof Error ? err.message : 'दस्तऐवज काढता आला नाही.',
+      });
+    }
+  };
+
+  const handleDownloadDoc = async (doc: BhajanDocument) => {
+    if (!canManage || !doc.isRemote) return;
+    setNotice(null);
+    try {
+      const url = await bhajanCollectionService.getDownloadUrl(doc.id);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+      anchor.download = doc.fileName;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'दस्तऐवज डाउनलोड करता आला नाही.',
       });
     }
   };
@@ -1099,6 +1121,7 @@ const BhajanCollection: React.FC = () => {
                         type="button"
                         data-no-drag="true"
                         onClick={() => void handleToggleOffline(doc)}
+                        hidden={doc.isRemote}
                         title={doc.offlineAvailable ? 'ऑफलाइन सज्ज' : 'ऑफलाइन जतन करा'}
                         aria-label={
                           doc.offlineAvailable
@@ -1309,6 +1332,7 @@ const BhajanCollection: React.FC = () => {
                         type="button"
                         data-no-drag="true"
                         onClick={() => void handleToggleOffline(doc)}
+                        hidden={doc.isRemote}
                         className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
                           doc.offlineAvailable
                             ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
@@ -1460,6 +1484,16 @@ const BhajanCollection: React.FC = () => {
                   />
                   <span>{favoriteSet.has(activeDoc.id) ? 'आवडत्यात आहे' : 'आवडते करा'}</span>
                 </button>
+                {canManage && activeDoc.isRemote && (
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadDoc(activeDoc)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                  >
+                    <DownloadCloud className="h-3.5 w-3.5" />
+                    <span>Admin डाउनलोड</span>
+                  </button>
+                )}
                 {canManage && (
                   <button
                     type="button"
@@ -1476,6 +1510,8 @@ const BhajanCollection: React.FC = () => {
               <div className="rounded-xl border border-gold-light/70 bg-[#FFFCF5] p-4 whitespace-pre-line text-base leading-relaxed text-[#3B2111]">
                 {activeDoc.unicodeText}
               </div>
+            ) : activeDoc.isRemote ? (
+              <BhajanDocumentViewer document={activeDoc} />
             ) : (
               <div className="rounded-xl border border-dashed border-stone-300 bg-stone-50 p-6 text-center text-sm text-stone-600">
                 या दस्तऐवजाची पहिली ओळ: <strong>&ldquo;{activeDoc.firstLine}&rdquo;</strong>
