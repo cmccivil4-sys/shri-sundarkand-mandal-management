@@ -2,9 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Bookmark,
   BookOpen,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  DownloadCloud,
+  ChevronUp,
   Info,
   Maximize2,
   Minimize2,
@@ -38,6 +39,14 @@ const SECTION_LABELS: Record<'ALL' | SundarkandVerse['section'], string> = {
   CHHAND: 'छंद',
 };
 
+const SHORT_SECTION_LABELS: Record<SundarkandVerse['section'], string> = {
+  SHLOKA: 'श्लोक',
+  DOHA: 'दोहा',
+  SORATHA: 'सोरठा',
+  CHAUPAI: 'चौपाई',
+  CHHAND: 'छंद',
+};
+
 interface SundarkandReaderProps {
   canManageSource: boolean;
 }
@@ -52,9 +61,11 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
   const [prefs, setPrefs] = useState<SundarkandReaderPreferences>(() =>
     sundarkandReaderService.loadPreferences()
   );
+  const [isExpanded, setIsExpanded] = useState(false);
   const [query, setQuery] = useState('');
   const [sectionFilter, setSectionFilter] = useState<'ALL' | SundarkandVerse['section']>('ALL');
   const [currentPage, setCurrentPage] = useState(0);
+  const [pendingJumpVerseId, setPendingJumpVerseId] = useState<string | null>(null);
   const pageTouchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [wakeLockActive, setWakeLockActive] = useState(false);
@@ -171,23 +182,83 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
     return filterSundarkandVerses(source.verses, query, sectionFilter);
   }, [source, query, sectionFilter]);
 
-  const versesPerPage = 5;
+  const versesPerPage = 1;
   const totalPages = Math.max(1, Math.ceil(filteredVerses.length / versesPerPage));
-  const paginatedVerses = filteredVerses.slice(
-    currentPage * versesPerPage,
-    (currentPage + 1) * versesPerPage
-  );
+  const currentVerse = filteredVerses[currentPage] ?? null;
+  const prevVerse = currentPage > 0 ? filteredVerses[currentPage - 1] ?? null : null;
+  const nextVerse = currentPage < filteredVerses.length - 1 ? filteredVerses[currentPage + 1] ?? null : null;
+  const prevLabel =
+    sectionFilter === 'DOHA' || prevVerse?.section === 'DOHA'
+      ? 'मागील दोहा'
+      : prevVerse
+        ? `मागील ${SHORT_SECTION_LABELS[prevVerse.section]}`
+        : 'मागील';
+  const nextLabel =
+    sectionFilter === 'DOHA' || nextVerse?.section === 'DOHA'
+      ? 'पुढील दोहा'
+      : nextVerse
+        ? `पुढील ${SHORT_SECTION_LABELS[nextVerse.section]}`
+        : 'पुढील';
 
   useEffect(() => {
+    if (pendingJumpVerseId) return;
     setCurrentPage(0);
-  }, [query, sectionFilter]);
+  }, [query, sectionFilter, pendingJumpVerseId]);
+
+  useEffect(() => {
+    if (!pendingJumpVerseId) return;
+    const idx = filteredVerses.findIndex((v) => v.id === pendingJumpVerseId);
+    if (idx >= 0) {
+      setCurrentPage(idx);
+    }
+    setPendingJumpVerseId(null);
+  }, [filteredVerses, pendingJumpVerseId]);
 
   useEffect(() => {
     if (currentPage >= totalPages) setCurrentPage(Math.max(0, totalPages - 1));
   }, [currentPage, totalPages]);
 
   const goToPage = (nextPage: number) => {
-    setCurrentPage(Math.max(0, Math.min(totalPages - 1, nextPage)));
+    const clamped = Math.max(0, Math.min(totalPages - 1, nextPage));
+    setCurrentPage(clamped);
+    const target = filteredVerses[clamped];
+    if (target) {
+      updatePrefs((prev) => ({ ...prev, lastVerseId: target.id }));
+    }
+  };
+
+  const handleExpandToggle = async () => {
+    if (isExpanded) {
+      if (document.fullscreenElement) {
+        try {
+          await document.exitFullscreen();
+        } catch {
+          // Ignore fullscreen exit errors.
+        }
+      }
+      setIsFullscreen(false);
+      await releaseWakeLock();
+      setIsExpanded(false);
+      return;
+    }
+    setIsExpanded(true);
+    if (prefs.lastVerseId && source?.verses.some((v) => v.id === prefs.lastVerseId)) {
+      const idx = filteredVerses.findIndex((v) => v.id === prefs.lastVerseId);
+      if (idx >= 0) setCurrentPage(idx);
+    }
+  };
+
+  const handleJumpToBookmark = (verseId: string) => {
+    const directIdx = filteredVerses.findIndex((v) => v.id === verseId);
+    if (directIdx >= 0) {
+      setCurrentPage(directIdx);
+    } else {
+      setSectionFilter('ALL');
+      setQuery('');
+      setPendingJumpVerseId(verseId);
+    }
+    updatePrefs((prev) => ({ ...prev, lastVerseId: verseId }));
+    setShowBookmarks(false);
   };
 
   const handlePageTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
@@ -220,124 +291,159 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
       ref={containerRef}
       id="sundarkand-reader"
       aria-labelledby="sundarkand-reader-heading"
-      className={`rounded-2xl border-2 border-[#D7AD52] bg-gradient-to-br from-[#FFF9EC] via-[#FFFDF7] to-[#F8EBD0] shadow-md transition ${
-        isFullscreen ? 'fixed inset-0 z-50 overflow-y-auto rounded-none p-4 sm:p-6' : 'p-4 sm:p-5'
+      className={`rounded-2xl border-2 border-[#D7AD52] bg-gradient-to-br from-[#FFF9EC] via-[#FFFDF7] to-[#F8EBD0] shadow-sm transition ${
+        isFullscreen
+          ? 'fixed inset-0 z-50 overflow-y-auto rounded-none p-4 sm:p-6'
+          : isExpanded
+            ? 'p-3.5 sm:p-4'
+            : 'px-3 py-2.5 sm:px-4 sm:py-3'
       }`}
     >
-      <div className="space-y-4">
-        {/* Header */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between border-b border-gold-light/80 pb-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <BookOpen className="h-5 w-5 shrink-0 text-maroon" aria-hidden="true" />
-              <h3 id="sundarkand-reader-heading" className="text-lg font-bold text-maroon sm:text-xl">
-                सुंदरकांड वाचक (Sundarkand Reader)
-              </h3>
-              {source && (
-                <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                  मूळ पाठ • ऑफलाइन उपलब्ध
-                </span>
-              )}
-            </div>
-            <p className="mt-1 text-xs sm:text-[13px] text-[#6B4E3B] leading-relaxed">
-              गोस्वामी तुलसीदास रचित अवधी मूलपाठ — मंगलाचरण, चौपाई, दोहा / सोरठा व छंद. शोध, बुकमार्क, अक्षर आकार नियंत्रण आणि ऑफलाइन वाचन.
-            </p>
-            {source && (
-              <p className="mt-1 text-[11px] text-stone-500">
-                पाठस्रोत: IIT Kanpur Ramcharitmanas संग्रह. पाठभेद व वर्तनी आवृत्तीनुसार बदलू शकतात.
-                {' '}<a href="https://www.ramcharitmanas.iitk.ac.in/" target="_blank" rel="noreferrer" className="underline underline-offset-2">IIT Kanpur स्रोत</a>
+      <div className={isExpanded ? 'space-y-3' : ''}>
+        {/* Header — compact single row when collapsed */}
+        <div
+          className={`flex items-center justify-between gap-2.5 ${
+            isExpanded ? 'border-b border-gold-light/70 pb-2.5' : ''
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-maroon text-[#FFF9EC] shadow-sm">
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h3
+                  id="sundarkand-reader-heading"
+                  className="truncate text-sm font-bold leading-tight text-maroon sm:text-base"
+                >
+                  सुंदरकांड वाचक
+                </h3>
+                {source && (
+                  <span className="hidden shrink-0 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 sm:inline-block">
+                    ऑफलाइन उपलब्ध
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 truncate text-[11px] leading-tight text-[#6B4E3B] sm:text-xs">
+                गोस्वामी तुलसीदास • एका वेळी एक दोहा
               </p>
-            )}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() =>
-                updatePrefs((prev) => ({
-                  ...prev,
-                  fontSize: clampReaderFontSize(prev.fontSize - 2),
-                }))
-              }
-              aria-label="अक्षर आकार लहान करा"
-              className="inline-flex h-9 items-center gap-1 rounded-lg border border-gold-light bg-white px-2.5 text-xs font-semibold text-maroon hover:bg-cream-deep"
-            >
-              <Minus className="h-3.5 w-3.5" />
-              <span>A-</span>
-            </button>
-            <span className="px-1.5 text-xs font-semibold text-[#6B4E3B] tabular-nums">
-              {prefs.fontSize}px
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                updatePrefs((prev) => ({
-                  ...prev,
-                  fontSize: clampReaderFontSize(prev.fontSize + 2),
-                }))
-              }
-              aria-label="अक्षर आकार मोठा करा"
-              className="inline-flex h-9 items-center gap-1 rounded-lg border border-gold-light bg-white px-2.5 text-xs font-semibold text-maroon hover:bg-cream-deep"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>A+</span>
-            </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {!isExpanded && prefs.bookmarks.length > 0 && (
+              <span className="inline-flex h-8 items-center gap-1 rounded-lg border border-gold-light bg-white px-2 text-xs font-semibold text-maroon tabular-nums">
+                <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                {prefs.bookmarks.length}
+              </span>
+            )}
 
             <button
               type="button"
-              onClick={() => void toggleWakeLock()}
-              aria-pressed={wakeLockActive}
-              title="पठणादरम्यान स्क्रीन जागी ठेवा"
-              className={`inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition ${
-                wakeLockActive
-                  ? 'border-amber-500 bg-amber-100 text-amber-950'
-                  : 'border-gold-light bg-white text-maroon hover:bg-cream-deep'
-              }`}
+              onClick={() => void handleExpandToggle()}
+              aria-expanded={isExpanded}
+              className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-maroon px-3 text-xs font-semibold text-[#FFF9EC] shadow-sm transition hover:bg-[#5c1618]"
             >
-              <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">{wakeLockActive ? 'स्क्रीन सुरू' : 'स्क्रीन जागी ठेवा'}</span>
-            </button>
-
-            <button
-              type="button"
-              disabled
-              aria-pressed={true}
-              className="inline-flex h-9 items-center gap-1 rounded-lg border border-emerald-400 bg-emerald-50 px-2.5 text-xs font-medium text-emerald-900"
-            >
-              <DownloadCloud className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">ऑफलाइन उपलब्ध</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowBookmarks((prev) => !prev)}
-              aria-pressed={showBookmarks}
-              className={`inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition ${
-                showBookmarks
-                  ? 'border-maroon bg-maroon text-[#FFF9EC]'
-                  : 'border-gold-light bg-white text-maroon hover:bg-cream-deep'
-              }`}
-            >
-              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="tabular-nums">{prefs.bookmarks.length}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void toggleFullscreen()}
-              aria-label={isFullscreen ? 'पूर्ण स्क्रीन बंद करा' : 'पूर्ण स्क्रीन वाचन'}
-              className="inline-flex h-9 items-center gap-1 rounded-lg border border-gold-light bg-white px-2.5 text-xs font-medium text-maroon hover:bg-cream-deep"
-            >
-              {isFullscreen ? (
-                <Minimize2 className="h-3.5 w-3.5" />
+              <span>
+                {isExpanded
+                  ? 'लपवा'
+                  : prefs.lastVerseId
+                    ? 'सुरू ठेवा'
+                    : 'वाचन करा'}
+              </span>
+              {isExpanded ? (
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
               ) : (
-                <Maximize2 className="h-3.5 w-3.5" />
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              <span className="hidden sm:inline">{isFullscreen ? 'बंद करा' : 'पूर्ण स्क्रीन'}</span>
             </button>
           </div>
         </div>
 
+        {isExpanded && (
+          <>
+            {/* Compact Controls Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold-light/70 bg-white/80 px-2.5 py-1.5">
+              <div className="inline-flex items-center overflow-hidden rounded-lg border border-gold-light bg-white">
+                <button
+                  type="button"
+                  onClick={() =>
+                    updatePrefs((prev) => ({
+                      ...prev,
+                      fontSize: clampReaderFontSize(prev.fontSize - 2),
+                    }))
+                  }
+                  aria-label="अक्षर आकार लहान करा"
+                  className="inline-flex h-7 items-center gap-0.5 px-2 text-xs font-semibold text-maroon hover:bg-cream-deep"
+                >
+                  <Minus className="h-3 w-3" />
+                  <span>A-</span>
+                </button>
+                <span className="border-x border-gold-light/70 px-2 text-[11px] font-semibold text-[#6B4E3B] tabular-nums">
+                  {prefs.fontSize}px
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updatePrefs((prev) => ({
+                      ...prev,
+                      fontSize: clampReaderFontSize(prev.fontSize + 2),
+                    }))
+                  }
+                  aria-label="अक्षर आकार मोठा करा"
+                  className="inline-flex h-7 items-center gap-0.5 px-2 text-xs font-semibold text-maroon hover:bg-cream-deep"
+                >
+                  <Plus className="h-3 w-3" />
+                  <span>A+</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void toggleWakeLock()}
+                  aria-pressed={wakeLockActive}
+                  title="पठणादरम्यान स्क्रीन जागी ठेवा"
+                  className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-medium transition ${
+                    wakeLockActive
+                      ? 'border-amber-500 bg-amber-100 text-amber-950'
+                      : 'border-gold-light bg-white text-maroon hover:bg-cream-deep'
+                  }`}
+                >
+                  <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">{wakeLockActive ? 'स्क्रीन सुरू' : 'स्क्रीन जागी'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowBookmarks((prev) => !prev)}
+                  aria-pressed={showBookmarks}
+                  title="जतन केलेले बुकमार्क्स"
+                  className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-medium transition ${
+                    showBookmarks
+                      ? 'border-maroon bg-maroon text-[#FFF9EC]'
+                      : 'border-gold-light bg-white text-maroon hover:bg-cream-deep'
+                  }`}
+                >
+                  <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="tabular-nums">{prefs.bookmarks.length}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void toggleFullscreen()}
+                  aria-label={isFullscreen ? 'पूर्ण स्क्रीन बंद करा' : 'पूर्ण स्क्रीन वाचन'}
+                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-gold-light bg-white px-2 text-[11px] font-medium text-maroon hover:bg-cream-deep"
+                >
+                  {isFullscreen ? (
+                    <Minimize2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <Maximize2 className="h-3.5 w-3.5" />
+                  )}
+                  <span className="hidden sm:inline">{isFullscreen ? 'बंद' : 'पूर्ण स्क्रीन'}</span>
+                </button>
+              </div>
+            </div>
         {wakeLockStatus && (
           <p role="status" className="text-xs text-[#6B4E3B]">
             {wakeLockStatus}
@@ -386,16 +492,20 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
             ) : (
               <ul className="space-y-2">
                 {prefs.bookmarks.map((bm) => (
-                  <li
-                    key={bm.verseId}
-                    className="flex items-start justify-between gap-2 rounded-lg border border-gold-light/60 bg-cream/60 px-3 py-2 text-xs"
-                  >
-                    <div>
-                      <span className="font-semibold text-maroon">
-                        {SECTION_LABELS[bm.section]} {bm.number}
-                      </span>
-                      <p className="mt-0.5 text-stone-700">{bm.excerpt}</p>
-                    </div>
+                  <li key={bm.verseId}>
+                    <button
+                      type="button"
+                      onClick={() => handleJumpToBookmark(bm.verseId)}
+                      className="flex w-full items-start justify-between gap-2 rounded-lg border border-gold-light/60 bg-cream/60 px-3 py-2 text-left text-xs transition hover:border-maroon/40 hover:bg-cream"
+                    >
+                      <div>
+                        <span className="font-semibold text-maroon">
+                          {SECTION_LABELS[bm.section]} {bm.number}
+                        </span>
+                        <p className="mt-0.5 text-stone-700">{bm.excerpt}</p>
+                      </div>
+                      <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-maroon" aria-hidden="true" />
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -423,77 +533,133 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
               </p>
             )}
           </div>
-        ) : filteredVerses.length === 0 ? (
+        ) : !currentVerse ? (
           <p className="rounded-xl border border-dashed border-gold-light bg-white px-4 py-6 text-center text-sm text-stone-500">
             या शोधाशी जुळणारे दोहा किंवा चौपाई आढळले नाहीत.
           </p>
         ) : (
           <div className="space-y-3" onTouchStart={handlePageTouchStart} onTouchEnd={handlePageTouchEnd}>
-            <style>{`@keyframes sundarkandPageIn { from { opacity: .55; transform: translateX(22px) rotateY(-2deg); } to { opacity: 1; transform: translateX(0) rotateY(0); } } .sundarkand-page-in { animation: sundarkandPageIn 280ms ease-out; } @media (prefers-reduced-motion: reduce) { .sundarkand-page-in { animation: none; } }`}</style>
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-[#D7AD52]/70 bg-[#FFF7E7] px-3 py-2">
-              <button type="button" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 0} className="inline-flex items-center gap-1 rounded-lg border border-[#D7AD52] bg-white px-2.5 py-1.5 text-xs font-semibold text-maroon disabled:cursor-not-allowed disabled:opacity-40" aria-label="मागील पान">
-                <ChevronLeft className="h-4 w-4" /> मागील
-              </button>
-              <span className="text-xs font-bold tabular-nums text-[#6B4E3B]">पान {currentPage + 1} / {totalPages}</span>
-              <button type="button" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= totalPages - 1} className="inline-flex items-center gap-1 rounded-lg border border-[#D7AD52] bg-white px-2.5 py-1.5 text-xs font-semibold text-maroon disabled:cursor-not-allowed disabled:opacity-40" aria-label="पुढील पान">
-                पुढील <ChevronRight className="h-4 w-4" />
-              </button>
+            <style>{`@keyframes sundarkandPageIn { from { opacity: .55; transform: translateX(18px); } to { opacity: 1; transform: translateX(0); } } .sundarkand-page-in { animation: sundarkandPageIn 240ms ease-out; } @media (prefers-reduced-motion: reduce) { .sundarkand-page-in { animation: none; } }`}</style>
+
+            {/* Compact Progress & Jump Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D7AD52]/70 bg-[#FFF7E7] px-3 py-2">
+              <span className="text-xs font-bold tabular-nums text-[#6B4E3B]">
+                {SHORT_SECTION_LABELS[currentVerse.section]} {currentVerse.number} · {currentPage + 1} / {totalPages}
+              </span>
+
+              <select
+                value={currentPage}
+                onChange={(e) => goToPage(Number(e.target.value))}
+                aria-label="दोहा किंवा चौपाई निवडा"
+                className="h-8 max-w-[190px] rounded-lg border border-[#D7AD52] bg-white px-2 text-xs font-medium text-maroon focus:border-maroon focus:outline-none"
+              >
+                {filteredVerses.map((v, idx) => (
+                  <option key={v.id} value={idx}>
+                    {SHORT_SECTION_LABELS[v.section]} {v.number} ({idx + 1}/{totalPages})
+                  </option>
+                ))}
+              </select>
             </div>
-            <div key={currentPage} className="sundarkand-page-in space-y-3 rounded-2xl border-2 border-[#D7AD52] bg-[#FFFCF4] p-2.5 shadow-inner sm:p-4">
-            {paginatedVerses.map((verse) => {
+
+            {/* Single Doha / Verse Card */}
+            {(() => {
+              const verse = currentVerse;
               const isBookmarked = prefs.bookmarks.some((b) => b.verseId === verse.id);
               const isLastRead = prefs.lastVerseId === verse.id;
               return (
-                <article
+                <div
                   key={verse.id}
-                  onClick={() => updatePrefs((prev) => ({ ...prev, lastVerseId: verse.id }))}
-                  className={`rounded-xl border bg-white p-4 shadow-sm transition ${
-                    isLastRead ? 'border-maroon ring-1 ring-maroon/20' : 'border-gold-light/70'
-                  }`}
+                  className="sundarkand-page-in rounded-2xl border-2 border-[#D7AD52] bg-[#FFFCF4] p-2.5 shadow-inner sm:p-4"
                 >
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="rounded-md bg-cream px-2 py-0.5 text-xs font-semibold text-maroon">
-                      {SECTION_LABELS[verse.section]} {verse.number}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleToggleBookmark(verse);
-                      }}
-                      aria-label="बुकमार्क करा"
-                      aria-pressed={isBookmarked}
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium ${
-                        isBookmarked
-                          ? 'border-amber-400 bg-amber-50 text-amber-900'
-                          : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-                      }`}
-                    >
-                      <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{isBookmarked ? 'बुकमार्क केले' : 'बुकमार्क'}</span>
-                    </button>
-                  </div>
-                  <p
-                    className="whitespace-pre-line font-medium text-[#3B2111] leading-relaxed"
-                    style={{ fontSize: `${prefs.fontSize}px` }}
+                  <article
+                    onClick={() => updatePrefs((prev) => ({ ...prev, lastVerseId: verse.id }))}
+                    className={`rounded-xl border bg-white p-4 sm:p-5 shadow-sm transition ${
+                      isLastRead ? 'border-maroon ring-1 ring-maroon/20' : 'border-gold-light/70'
+                    }`}
                   >
-                    {verse.text}
-                  </p>
-                  {verse.meaning && (
-                    <p className="mt-2 border-t border-stone-100 pt-2 text-xs sm:text-sm text-[#6B4E3B] leading-relaxed">
-                      {verse.meaning}
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <span className="rounded-md bg-cream px-2.5 py-0.5 text-xs font-semibold text-maroon">
+                        {SECTION_LABELS[verse.section]} {verse.number}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleBookmark(verse);
+                        }}
+                        aria-label="बुकमार्क करा"
+                        aria-pressed={isBookmarked}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium ${
+                          isBookmarked
+                            ? 'border-amber-400 bg-amber-50 text-amber-900'
+                            : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                        }`}
+                      >
+                        <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{isBookmarked ? 'बुकमार्क केले' : 'बुकमार्क'}</span>
+                      </button>
+                    </div>
+                    <p
+                      className="whitespace-pre-line font-medium text-[#3B2111] leading-relaxed"
+                      style={{ fontSize: `${prefs.fontSize}px` }}
+                    >
+                      {verse.text}
                     </p>
-                  )}
-                </article>
+                    {verse.meaning && (
+                      <p className="mt-3 border-t border-stone-100 pt-2.5 text-xs sm:text-sm text-[#6B4E3B] leading-relaxed">
+                        {verse.meaning}
+                      </p>
+                    )}
+                  </article>
+                </div>
               );
-            })}
-            </div>
-            <div className="flex items-center justify-center gap-3 rounded-xl border border-[#D7AD52]/70 bg-[#FFF7E7] px-3 py-2">
-              <button type="button" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 0} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-maroon disabled:opacity-40">← मागील पान</button>
-              <span className="text-[11px] text-[#6B4E3B]">स्वाइप करा किंवा बटण वापरा</span>
-              <button type="button" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= totalPages - 1} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-maroon disabled:opacity-40">पुढील पान →</button>
+            })()}
+
+            {/* Previous / Next Doha Controls */}
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[#D7AD52]/70 bg-[#FFF7E7] px-3 py-2.5">
+              <button
+                type="button"
+                onClick={() => goToPage(currentPage - 1)}
+                disabled={currentPage === 0}
+                className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#D7AD52] bg-white px-3 py-1.5 text-xs font-semibold text-maroon transition hover:bg-cream disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label={prevLabel}
+              >
+                <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{prevLabel}</span>
+              </button>
+
+              <span className="hidden text-[11px] text-[#6B4E3B] sm:inline">
+                स्वाइप करा किंवा बटण वापरा
+              </span>
+
+              <button
+                type="button"
+                onClick={() => goToPage(currentPage + 1)}
+                disabled={currentPage >= totalPages - 1}
+                className="inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-maroon px-3.5 py-1.5 text-xs font-semibold text-[#FFF9EC] shadow-sm transition hover:bg-[#5c1618] disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label={nextLabel}
+              >
+                <span>{nextLabel}</span>
+                <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </button>
             </div>
           </div>
+        )}
+            {source && (
+              <p className="text-center text-[10.5px] text-stone-500">
+                पाठस्रोत:{' '}
+                <a
+                  href="https://www.ramcharitmanas.iitk.ac.in/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline underline-offset-2"
+                >
+                  IIT Kanpur Ramcharitmanas संग्रह
+                </a>
+                .
+              </p>
+            )}
+          </>
         )}
       </div>
     </section>
