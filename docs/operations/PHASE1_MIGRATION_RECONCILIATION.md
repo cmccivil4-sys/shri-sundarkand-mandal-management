@@ -175,3 +175,7 @@ Table differences:
 The live schema comparison confirms that Staging is not simply a newer copy of Production. It contains the V2 Bhajan/reader/music/notification schema and additional functions/policies/extensions, while Production retains a legacy booking table and functions. The environments also differ in two shared table definitions and two authenticated function grants.
 
 No change was made to resolve these differences. They must be reconciled feature-by-feature, with special attention to the role matrix, storage access, scheduled jobs, and the legacy-to-V2 booking transition.
+
+### Scope limitations for this schema snapshot
+
+This first live comparison covered public table inventory/columns, public RLS policy definitions, public function signatures/SECURITY DEFINER flags/execute privileges, and installed extensions. It did **not** yet complete a definition-level comparison of every index, constraint, trigger, view/materialized view, storage.objects policy, bucket setting, scheduled job, or full function body. The function-body spot check covered the three Production functions listed above only. These are explicit remaining audit items; do not treat this snapshot as a complete schema diff.
