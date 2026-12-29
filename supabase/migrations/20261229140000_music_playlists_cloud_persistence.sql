@@ -30,11 +30,21 @@ CREATE POLICY mandal_music_playlists_read
     OR (is_published = true AND public.is_current_user_program_reader(mandal_id))
   );
 
-DROP POLICY IF EXISTS mandal_music_playlists_manage ON public.mandal_music_playlists;
-CREATE POLICY mandal_music_playlists_manage
-  ON public.mandal_music_playlists FOR ALL TO authenticated
+DROP POLICY IF EXISTS mandal_music_playlists_manage_insert ON public.mandal_music_playlists;
+CREATE POLICY mandal_music_playlists_manage_insert
+  ON public.mandal_music_playlists FOR INSERT TO authenticated
+  WITH CHECK (public.is_current_user_account_manager(mandal_id));
+
+DROP POLICY IF EXISTS mandal_music_playlists_manage_update ON public.mandal_music_playlists;
+CREATE POLICY mandal_music_playlists_manage_update
+  ON public.mandal_music_playlists FOR UPDATE TO authenticated
   USING (public.is_current_user_account_manager(mandal_id))
   WITH CHECK (public.is_current_user_account_manager(mandal_id));
+
+DROP POLICY IF EXISTS mandal_music_playlists_manage_delete ON public.mandal_music_playlists;
+CREATE POLICY mandal_music_playlists_manage_delete
+  ON public.mandal_music_playlists FOR DELETE TO authenticated
+  USING (public.is_current_user_account_manager(mandal_id));
 
 CREATE TABLE IF NOT EXISTS public.mandal_music_playlist_items (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -54,6 +64,29 @@ CREATE TABLE IF NOT EXISTS public.mandal_music_playlist_items (
 ALTER TABLE public.mandal_music_playlist_items
   ADD COLUMN IF NOT EXISTS artist text,
   ADD COLUMN IF NOT EXISTS duration_label text;
+
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.mandal_music_playlist_items'::regclass
+      AND conname = 'mandal_music_playlist_items_artist_check'
+  ) THEN
+    ALTER TABLE public.mandal_music_playlist_items
+      ADD CONSTRAINT mandal_music_playlist_items_artist_check
+      CHECK (artist IS NULL OR length(btrim(artist)) <= 160);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.mandal_music_playlist_items'::regclass
+      AND conname = 'mandal_music_playlist_items_duration_label_check'
+  ) THEN
+    ALTER TABLE public.mandal_music_playlist_items
+      ADD CONSTRAINT mandal_music_playlist_items_duration_label_check
+      CHECK (duration_label IS NULL OR length(btrim(duration_label)) <= 40);
+  END IF;
+END;
+$;
 
 CREATE INDEX IF NOT EXISTS mandal_music_playlist_items_order_idx
   ON public.mandal_music_playlist_items (playlist_id, is_active, sort_order);
