@@ -109,7 +109,7 @@ function fileNameMatchesMime(fileName: string, mimeType: string) {
 }
 
 function safeFileName(value: unknown) {
-  const name = String(value ?? "").trim().replace(/[\\/\\r\\n\0]/g, "_").slice(0, 180);
+  const name = String(value ?? "").trim().replace(/[\/\\\r\n\0]/g, "_").slice(0, 180);
   if (!name || name === "." || name === "..") throw new Error("A valid file name is required.");
   return name;
 }
@@ -283,7 +283,7 @@ Deno.serve(async (req: Request) => {
         .eq("id", itemId).eq("mandal_id", ctx.mandalId).maybeSingle();
       if (error || !item) throw new Error("Bhajan file is not available for this account.");
 
-      const safeName = String(item.file_name || item.title).replace(/[\\r\\n\"]/g, "").slice(0, 200) || "bhajan";
+      const safeName = String(item.file_name || item.title).replace(/[\r\n"]/g, "").slice(0, 200) || "bhajan";
       const { data: signed, error: signedError } = await ctx.admin.storage.from(BUCKET)
         .createSignedUrl(item.storage_path, 300, { download: safeName });
       if (signedError || !signed?.signedUrl) throw new Error("A secure download link could not be created.");
