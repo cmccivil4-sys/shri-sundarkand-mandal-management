@@ -1269,7 +1269,7 @@ const Programs: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="inline-flex flex-wrap rounded-lg border border-gold-light bg-white p-0.5" role="tablist" aria-label="कार्यक्रम व पंचांग दिनदर्शिका विभाग">
+          <div className="inline-flex flex-wrap rounded-lg border border-gold-light bg-white p-0.5" role="tablist" aria-label="कार्यक्रम व दिनदर्शिका विभाग">
             <button
               type="button"
               role="tab"
@@ -1292,7 +1292,7 @@ const Programs: React.FC = () => {
               }`}
             >
               <Calendar className="h-3.5 w-3.5" />
-              <span>पंचांग दिनदर्शिका</span>
+              <span>दिनदर्शिका</span>
             </button>
           </div>
 
@@ -1354,7 +1354,7 @@ const Programs: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-lg border border-[#133C75]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#133C75] transition hover:bg-[#EEF4FC]"
             >
               <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>पंचांग दिनदर्शिका</span>
+              <span>दिनदर्शिका</span>
             </button>
           </div>
           <span className="text-xs font-medium text-[#6B4F39]">
@@ -1375,7 +1375,7 @@ const Programs: React.FC = () => {
             <span>कार्यक्रम यादीवर परत जा</span>
           </button>
           <span className="text-xs font-medium text-[#6B4F39]">
-            पंचांग, कार्यक्रम व पाठ बुकिंग — एकच एकत्रित दिनदर्शिका
+            दिनदर्शिका, कार्यक्रम व पाठ बुकिंग — एकच एकत्रित दिनदर्शिका
           </span>
         </div>
         {/* Single merged Path Booking banner above the unified calendar */}
@@ -1434,7 +1434,7 @@ const Programs: React.FC = () => {
           activeLabel={PROGRAM_STATUS_META[activeSectionMeta.status].sectionTitle}
           activeSubtitle={
             sectionView === 'upcoming'
-              ? 'येथे जोडलेले / संपादित केलेले कार्यक्रम Dashboard आगामी कार्यक्रम, मुख्य मराठी पंचांग दिनदर्शिका आणि दोन्ही बुकिंग कॅलेंडरमध्ये आपोआप समक्रमित होतात.'
+              ? 'येथे जोडलेले / संपादित केलेले कार्यक्रम Dashboard आगामी कार्यक्रम, मुख्य मराठी दिनदर्शिका आणि दोन्ही बुकिंग कॅलेंडरमध्ये आपोआप समक्रमित होतात.'
               : activeSectionMeta.subtitle
           }
           activeCount={activeSectionMeta.items.length}

@@ -334,7 +334,7 @@ export const EventCalendar: React.FC<EventCalendarProps> = ({
         <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
           <p className="leading-relaxed">
-            <strong>Preview मोड:</strong> नवीन <code>path_bookings</code> SQL मायग्रेशन Supabase वर लागू झाल्यानंतर सर्व बुकिंग विनंत्या कायमस्वरूपी जतन होतील.
+            <strong>सूचना:</strong> बुकिंग सेवा सध्या उपलब्ध नाही. कृपया इंटरनेट कनेक्शन तपासून पुन्हा प्रयत्न करा.
           </p>
         </div>
       )}
