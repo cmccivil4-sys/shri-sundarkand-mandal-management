@@ -629,6 +629,11 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                     cellBg = 'bg-[#FCECE9] text-[#7D211A] hover:bg-[#F9DDD7]';
                     accentBar = 'border-l-[3px] border-l-[#C43C32]';
                     dateColor = 'text-[#9A1B14]';
+                  } else if (isBookingAware && isBookableCell && !isBooked) {
+                    // Green = future date eligible for a new request; server remains authoritative.
+                    cellBg = 'bg-[#ECFDF3] text-[#14532D] hover:bg-[#D7FBE5]';
+                    accentBar = 'border-l-[3px] border-l-[#16834A]';
+                    dateColor = 'text-[#166534]';
                   } else if (isBookingAware && isPastOrToday) {
                     cellBg = 'bg-[#F3EFE6]/90 text-[#867C6D]';
                     dateColor = isSunday ? 'text-[#A6715C]' : 'text-[#6A7382]';
