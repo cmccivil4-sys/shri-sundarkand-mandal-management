@@ -1,35 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { createAccountingDraftKey, parseAccountingDraft, serializeAccountingDraft, type AccountingDraftStatus } from '../utils/accountingDraft';
 
-type DraftStatus = 'editing' | 'submitting' | 'uncertain';
-
-interface DraftEnvelope<T> {
-  version: 1;
-  updatedAt: number;
-  status: DraftStatus;
-  value: T;
-}
-
-function makeDraftKey(userId: string, formType: string, contextKey: string): string {
-  return `shri_sundarkand_accounting_draft_v1:${userId}:${formType}:${encodeURIComponent(contextKey)}`;
-}
-
-function readDraft<T>(key: string): DraftEnvelope<T> | null {
+function writeDraft<T>(key: string, value: T, status: AccountingDraftStatus): void {
   try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as DraftEnvelope<T>;
-    if (parsed.version !== 1 || !parsed.value || typeof parsed.value !== 'object') return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function writeDraft<T>(key: string, value: T, status: DraftStatus): void {
-  try {
-    const envelope: DraftEnvelope<T> = { version: 1, updatedAt: Date.now(), status, value };
-    localStorage.setItem(key, JSON.stringify(envelope));
+    localStorage.setItem(key, serializeAccountingDraft(value, status));
   } catch (error) {
     // Keep the form usable if device storage is temporarily unavailable.
     console.warn('[AccountingDraft] Could not persist draft:', error);
@@ -38,7 +13,7 @@ function writeDraft<T>(key: string, value: T, status: DraftStatus): void {
 
 export interface AccountingDraftController<T> {
   ready: boolean;
-  status: DraftStatus;
+  status: AccountingDraftStatus;
   beginSubmission: () => void;
   markSubmissionUncertain: () => void;
   clearDraft: () => void;
@@ -56,7 +31,7 @@ export function useAccountingDraft<T>(
 ): AccountingDraftController<T> {
   const [draftKey, setDraftKey] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
-  const [status, setStatus] = useState<DraftStatus>('editing');
+  const [status, setStatus] = useState<AccountingDraftStatus>('editing');
   const restoreRef = useRef(onRestore);
   restoreRef.current = onRestore;
 
@@ -70,8 +45,8 @@ export function useAccountingDraft<T>(
           if (!cancelled) setReady(true);
           return;
         }
-        const key = makeDraftKey(userId, formType, contextKey);
-        const saved = readDraft<T>(key);
+        const key = createAccountingDraftKey(userId, formType, contextKey);
+        const saved = parseAccountingDraft<T>(localStorage.getItem(key));
         if (saved && !cancelled) {
           restoreRef.current(saved.value);
           // An interrupted in-flight request is ambiguous: never auto-submit it again.
