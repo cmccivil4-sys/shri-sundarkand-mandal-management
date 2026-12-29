@@ -6,24 +6,36 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Image as ImageIcon,
   Info,
   Maximize2,
   Minimize2,
   Minus,
+  Pencil,
   Plus,
+  RotateCcw,
+  Save,
   Search,
   Sun,
 } from 'lucide-react';
+import { Modal } from '../common/Modal';
+import { BhajanCoverEditor } from './BhajanCoverEditor';
 import {
   clampReaderFontSize,
   filterSundarkandVerses,
+  getBhajanCoverThemeMeta,
+  isSafeCoverImageUrl,
   toggleBookmarkList,
+  type BhajanCoverTheme,
   type SundarkandSourcePackage,
   type SundarkandVerse,
 } from '../../utils/bhajan';
 import {
+  DEFAULT_SUNDARKAND_COVER,
   sundarkandReaderService,
+  type SundarkandCoverMeta,
   type SundarkandReaderPreferences,
+  type SundarkandVerseOverrideMap,
 } from '../../services/sundarkandReaderService';
 
 interface WakeLockSentinelLike {
@@ -71,6 +83,23 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [wakeLockStatus, setWakeLockStatus] = useState('');
   const [showBookmarks, setShowBookmarks] = useState(false);
+
+  // Editable cover photo / metadata (Admin / Co-Admin)
+  const [cover, setCover] = useState<SundarkandCoverMeta>(() => sundarkandReaderService.loadCover());
+  const [coverModalOpen, setCoverModalOpen] = useState(false);
+  const [coverDraftTitle, setCoverDraftTitle] = useState('');
+  const [coverDraftSubtitle, setCoverDraftSubtitle] = useState('');
+  const [coverDraftTheme, setCoverDraftTheme] = useState<BhajanCoverTheme>('cream');
+  const [coverDraftImageUrl, setCoverDraftImageUrl] = useState<string | undefined>(undefined);
+
+  // Editable verse text / meaning (Admin / Co-Admin)
+  const [verseOverrides, setVerseOverrides] = useState<SundarkandVerseOverrideMap>(() =>
+    sundarkandReaderService.loadVerseOverrides(),
+  );
+  const [editingVerse, setEditingVerse] = useState<SundarkandVerse | null>(null);
+  const [editVerseText, setEditVerseText] = useState('');
+  const [editVerseMeaning, setEditVerseMeaning] = useState('');
+  const [editNotice, setEditNotice] = useState('');
 
   const updatePrefs = useCallback((updater: (prev: SundarkandReaderPreferences) => SundarkandReaderPreferences) => {
     setPrefs((prev) => {
@@ -286,63 +315,201 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
     }));
   };
 
+  const openCoverEditor = () => {
+    if (!canManageSource) return;
+    setCoverDraftTitle(cover.title);
+    setCoverDraftSubtitle(cover.subtitle);
+    setCoverDraftTheme(cover.theme);
+    setCoverDraftImageUrl(cover.imageUrl);
+    setCoverModalOpen(true);
+  };
+
+  const handleSaveCover = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canManageSource) return;
+    const saved = sundarkandReaderService.saveCover({
+      title: coverDraftTitle,
+      subtitle: coverDraftSubtitle,
+      theme: coverDraftTheme,
+      imageUrl: coverDraftImageUrl,
+    });
+    setCover(saved);
+    setCoverModalOpen(false);
+    setEditNotice('सुंदरकांड वाचकाचे मुखपृष्ठ अद्ययावत केले.');
+    window.setTimeout(() => setEditNotice(''), 3000);
+  };
+
+  const handleResetCoverDraft = () => {
+    setCoverDraftTitle(DEFAULT_SUNDARKAND_COVER.title);
+    setCoverDraftSubtitle(DEFAULT_SUNDARKAND_COVER.subtitle);
+    setCoverDraftTheme(DEFAULT_SUNDARKAND_COVER.theme);
+    setCoverDraftImageUrl(undefined);
+  };
+
+  const openVerseEditor = (verse: SundarkandVerse) => {
+    if (!canManageSource) return;
+    setEditingVerse(verse);
+    setEditVerseText(verse.text);
+    setEditVerseMeaning(verse.meaning ?? '');
+  };
+
+  const reloadSource = async () => {
+    const res = await sundarkandReaderService.loadApprovedSource();
+    setSource(res.source);
+    setBackendConnected(res.backendConnected);
+  };
+
+  const handleSaveVerse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canManageSource || !editingVerse || !editVerseText.trim()) return;
+    const nextOverrides = sundarkandReaderService.saveVerseOverride(editingVerse.id, {
+      text: editVerseText,
+      meaning: editVerseMeaning,
+    });
+    setVerseOverrides(nextOverrides);
+    await reloadSource();
+    setEditingVerse(null);
+    setEditNotice(`${SHORT_SECTION_LABELS[editingVerse.section]} ${editingVerse.number} अद्ययावत केले.`);
+    window.setTimeout(() => setEditNotice(''), 3000);
+  };
+
+  const handleResetVerse = async () => {
+    if (!canManageSource || !editingVerse) return;
+    const nextOverrides = sundarkandReaderService.clearVerseOverride(editingVerse.id);
+    setVerseOverrides(nextOverrides);
+    await reloadSource();
+    setEditingVerse(null);
+    setEditNotice('मूळ पाठ पूर्ववत केला.');
+    window.setTimeout(() => setEditNotice(''), 3000);
+  };
+
+  const coverThemeMeta = getBhajanCoverThemeMeta(cover.theme);
+  const hasCoverImage = isSafeCoverImageUrl(cover.imageUrl);
+  const isCustomDarkCover = hasCoverImage || cover.theme !== 'cream';
+
   return (
     <section
       ref={containerRef}
       id="sundarkand-reader"
       aria-labelledby="sundarkand-reader-heading"
-      className={`rounded-2xl border-2 border-[#D7AD52] bg-gradient-to-br from-[#FFF9EC] via-[#FFFDF7] to-[#F8EBD0] shadow-sm transition ${
+      className={`rounded-2xl border-2 border-[#D7AD52] bg-gradient-to-br from-[#FFF9EC] via-[#FFFDF7] to-[#F8EBD0] shadow-sm transition overflow-hidden ${
         isFullscreen
           ? 'fixed inset-0 z-50 overflow-y-auto rounded-none p-4 sm:p-6'
-          : isExpanded
-            ? 'p-3.5 sm:p-4'
-            : 'px-3 py-2.5 sm:px-4 sm:py-3'
+          : ''
       }`}
     >
-      <div className={isExpanded ? 'space-y-3' : ''}>
-        {/* Header — compact single row when collapsed */}
-        <div
-          className={`flex items-center justify-between gap-2.5 ${
-            isExpanded ? 'border-b border-gold-light/70 pb-2.5' : ''
-          }`}
-        >
+      {/* Header / Cover Strip — compact single row when collapsed */}
+      <div
+        className={`relative overflow-hidden ${
+          hasCoverImage
+            ? 'bg-[#3B1810]'
+            : cover.theme !== 'cream'
+              ? coverThemeMeta.bannerClass.replace(/border-[^\s]+/g, '')
+              : ''
+        } ${
+          isExpanded
+            ? 'border-b border-gold-light/70 px-3.5 py-3 sm:px-4'
+            : 'px-3 py-2.5 sm:px-4 sm:py-3'
+        }`}
+      >
+        {hasCoverImage && (
+          <>
+            <img
+              src={cover.imageUrl}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-r from-[#2D0E0E]/85 via-[#4A1A13]/65 to-[#2D0E0E]/45"
+            />
+          </>
+        )}
+
+        <div className="relative z-10 flex items-center justify-between gap-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-maroon text-[#FFF9EC] shadow-sm">
+            <span
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg shadow-sm ${
+                isCustomDarkCover
+                  ? 'border border-[#F5D37A]/70 bg-white/15 text-[#FFE59A]'
+                  : 'bg-maroon text-[#FFF9EC]'
+              }`}
+            >
               <BookOpen className="h-4 w-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h3
                   id="sundarkand-reader-heading"
-                  className="truncate text-sm font-bold leading-tight text-maroon sm:text-base"
+                  className={`truncate text-sm font-bold leading-tight sm:text-base ${
+                    isCustomDarkCover ? 'text-[#FFF9EC]' : 'text-maroon'
+                  }`}
                 >
-                  सुंदरकांड वाचक
+                  {cover.title}
                 </h3>
                 {source && (
-                  <span className="hidden shrink-0 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 sm:inline-block">
+                  <span
+                    className={`hidden shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold sm:inline-block ${
+                      isCustomDarkCover
+                        ? 'border-emerald-300/60 bg-emerald-950/60 text-emerald-100'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    }`}
+                  >
                     ऑफलाइन उपलब्ध
                   </span>
                 )}
               </div>
-              <p className="mt-0.5 truncate text-[11px] leading-tight text-[#6B4E3B] sm:text-xs">
-                गोस्वामी तुलसीदास • एका वेळी एक दोहा
+              <p
+                className={`mt-0.5 truncate text-[11px] leading-tight sm:text-xs ${
+                  isCustomDarkCover ? 'text-[#FDECC8]' : 'text-[#6B4E3B]'
+                }`}
+              >
+                {cover.subtitle}
               </p>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
             {!isExpanded && prefs.bookmarks.length > 0 && (
-              <span className="inline-flex h-8 items-center gap-1 rounded-lg border border-gold-light bg-white px-2 text-xs font-semibold text-maroon tabular-nums">
+              <span
+                className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold tabular-nums ${
+                  isCustomDarkCover
+                    ? 'border-[#F5D37A]/60 bg-black/25 text-[#FFF9EC]'
+                    : 'border-gold-light bg-white text-maroon'
+                }`}
+              >
                 <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
                 {prefs.bookmarks.length}
               </span>
+            )}
+
+            {canManageSource && (
+              <button
+                type="button"
+                onClick={openCoverEditor}
+                title="मुखपृष्ठ व कव्हर फोटो संपादित करा"
+                aria-label="सुंदरकांड मुखपृष्ठ संपादित करा"
+                className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition ${
+                  isCustomDarkCover
+                    ? 'border-[#F5D37A]/70 bg-white/15 text-[#FFF9EC] hover:bg-white/25'
+                    : 'border-[#D7AD52] bg-[#FFFBF2] text-[#7A231D] hover:bg-amber-100'
+                }`}
+              >
+                <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">संपादित करा</span>
+              </button>
             )}
 
             <button
               type="button"
               onClick={() => void handleExpandToggle()}
               aria-expanded={isExpanded}
-              className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-maroon px-3 text-xs font-semibold text-[#FFF9EC] shadow-sm transition hover:bg-[#5c1618]"
+              className={`inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-3 text-xs font-semibold shadow-sm transition ${
+                isCustomDarkCover
+                  ? 'bg-[#FFE59A] text-[#5C1618] hover:bg-[#F7D774]'
+                  : 'bg-maroon text-[#FFF9EC] hover:bg-[#5c1618]'
+              }`}
             >
               <span>
                 {isExpanded
@@ -359,6 +526,17 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
             </button>
           </div>
         </div>
+      </div>
+
+      <div className={isExpanded ? 'space-y-3 p-3.5 sm:p-4' : ''}>
+        {editNotice && (
+          <p
+            role="status"
+            className={`${isExpanded ? '' : 'mx-3 my-2'} rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-900`}
+          >
+            {editNotice}
+          </p>
+        )}
 
         {isExpanded && (
           <>
@@ -581,23 +759,39 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
                       <span className="rounded-md bg-cream px-2.5 py-0.5 text-xs font-semibold text-maroon">
                         {SECTION_LABELS[verse.section]} {verse.number}
                       </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleToggleBookmark(verse);
-                        }}
-                        aria-label="बुकमार्क करा"
-                        aria-pressed={isBookmarked}
-                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium ${
-                          isBookmarked
-                            ? 'border-amber-400 bg-amber-50 text-amber-900'
-                            : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-                        }`}
-                      >
-                        <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{isBookmarked ? 'बुकमार्क केले' : 'बुकमार्क'}</span>
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        {canManageSource && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openVerseEditor(verse);
+                            }}
+                            aria-label={`${SHORT_SECTION_LABELS[verse.section]} ${verse.number} संपादित करा`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#D7AD52] bg-[#FFFBF2] px-2 py-1 text-xs font-medium text-[#7A231D] hover:bg-amber-100"
+                          >
+                            <Pencil className="h-3 w-3" aria-hidden="true" />
+                            <span>संपादित करा</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleBookmark(verse);
+                          }}
+                          aria-label="बुकमार्क करा"
+                          aria-pressed={isBookmarked}
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium ${
+                            isBookmarked
+                              ? 'border-amber-400 bg-amber-50 text-amber-900'
+                              : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                          }`}
+                        >
+                          <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{isBookmarked ? 'बुकमार्क केले' : 'बुकमार्क'}</span>
+                        </button>
+                      </div>
                     </div>
                     <p
                       className="whitespace-pre-line font-medium text-[#3B2111] leading-relaxed"
@@ -662,6 +856,142 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
           </>
         )}
       </div>
+
+      {/* Admin / Co-Admin Sundarkand Cover Photo & Header Edit Modal */}
+      {canManageSource && (
+        <Modal
+          isOpen={coverModalOpen}
+          onClose={() => setCoverModalOpen(false)}
+          title="सुंदरकांड मुखपृष्ठ व कव्हर फोटो संपादित करा"
+          maxWidthClass="max-w-2xl"
+        >
+          <form onSubmit={handleSaveCover} className="space-y-4">
+            <div className="grid grid-cols-1 gap-3">
+              <div>
+                <label className="mb-1 block text-xs sm:text-sm font-medium text-stone-700">
+                  शीर्षक
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={coverDraftTitle}
+                  onChange={(e) => setCoverDraftTitle(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                  placeholder="सुंदरकांड वाचक"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs sm:text-sm font-medium text-stone-700">
+                  उपशीर्षक
+                </label>
+                <input
+                  type="text"
+                  value={coverDraftSubtitle}
+                  onChange={(e) => setCoverDraftSubtitle(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                  placeholder="गोस्वामी तुलसीदास • एका वेळी एक दोहा"
+                />
+              </div>
+            </div>
+
+            <BhajanCoverEditor
+              previewTitle={coverDraftTitle}
+              previewSubtitle={coverDraftSubtitle}
+              theme={coverDraftTheme}
+              imageUrl={coverDraftImageUrl}
+              onThemeChange={setCoverDraftTheme}
+              onImageUrlChange={setCoverDraftImageUrl}
+              onResetAll={handleResetCoverDraft}
+            />
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCoverModalOpen(false)}
+                className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700"
+              >
+                रद्द करा
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-maroon px-4 py-2 text-sm font-medium text-[#FFF9EC] hover:bg-[#5c1618]"
+              >
+                <Save className="h-4 w-4" aria-hidden="true" />
+                <span>मुखपृष्ठ जतन करा</span>
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Admin / Co-Admin Edit Current Verse Modal */}
+      {canManageSource && editingVerse && (
+        <Modal
+          isOpen={Boolean(editingVerse)}
+          onClose={() => setEditingVerse(null)}
+          title={`${SHORT_SECTION_LABELS[editingVerse.section]} ${editingVerse.number} संपादित करा`}
+          maxWidthClass="max-w-2xl"
+        >
+          <form onSubmit={(e) => void handleSaveVerse(e)} className="space-y-4">
+            <div>
+              <label className="mb-1 block text-xs sm:text-sm font-medium text-stone-700">
+                पाठ मजकूर *
+              </label>
+              <textarea
+                rows={5}
+                required
+                value={editVerseText}
+                onChange={(e) => setEditVerseText(e.target.value)}
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm leading-relaxed"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs sm:text-sm font-medium text-stone-700">
+                अर्थ / टीप (ऐच्छिक)
+              </label>
+              <textarea
+                rows={3}
+                value={editVerseMeaning}
+                onChange={(e) => setEditVerseMeaning(e.target.value)}
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm leading-relaxed"
+                placeholder="मराठी किंवा हिंदी अर्थ येथे जोडा…"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              {verseOverrides[editingVerse.id] ? (
+                <button
+                  type="button"
+                  onClick={() => void handleResetVerse()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>मूळ पाठ पूर्ववत करा</span>
+                </button>
+              ) : (
+                <span />
+              )}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingVerse(null)}
+                  className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700"
+                >
+                  रद्द करा
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-maroon px-4 py-2 text-sm font-medium text-[#FFF9EC] hover:bg-[#5c1618]"
+                >
+                  <Save className="h-4 w-4" aria-hidden="true" />
+                  <span>जतन करा</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        </Modal>
+      )}
     </section>
   );
 };
