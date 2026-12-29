@@ -167,6 +167,7 @@ assert_migration_inventory() {
     20261229130000_path_booking_review_wording.sql
     20261229131535_path_booking_participant_count.sql
     20261229132427_music_playlists_cloud_persistence.sql
+    20261229140000_bhajan_library_private_storage.sql
   )
 
   mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
@@ -261,6 +262,51 @@ VALUES
   ('44444444-4444-4444-8444-444444444444','lmnopqrstuv','Private Track');
 SQL
 psql --set=ON_ERROR_STOP=1 --dbname="$music_db" --file="$repo_root/scripts/test-music-playlists-migration.sql"
+
+# Isolated contract test for private Bhajan files, metadata and reader permissions.
+bhajan_db="shri_bhajan_library_${suffix}"
+create_test_database "$bhajan_db"
+psql --set=ON_ERROR_STOP=1 --dbname="$bhajan_db" <<'SQL'
+CREATE TABLE public.mandals (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
+CREATE SCHEMA storage;
+CREATE TABLE storage.buckets (
+  id text PRIMARY KEY,
+  name text NOT NULL,
+  public boolean NOT NULL DEFAULT false,
+  file_size_limit bigint,
+  allowed_mime_types text[]
+);
+
+CREATE OR REPLACE FUNCTION public.is_current_user_account_manager(p_mandal_id uuid)
+RETURNS boolean
+LANGUAGE sql STABLE
+AS $function$ SELECT COALESCE(current_setting('test.is_manager', true), 'false') = 'true' $function$;
+
+CREATE OR REPLACE FUNCTION public.is_current_user_program_reader(p_mandal_id uuid)
+RETURNS boolean
+LANGUAGE sql STABLE
+AS $function$ SELECT COALESCE(current_setting('test.is_reader', true), 'false') = 'true' $function$;
+SQL
+run_migration "$bhajan_db" "20261229140000_bhajan_library_private_storage.sql"
+psql --set=ON_ERROR_STOP=1 --dbname="$bhajan_db" <<'SQL'
+INSERT INTO public.mandals (id)
+VALUES ('22222222-2222-4222-8222-222222222222');
+INSERT INTO auth.users (id,email)
+VALUES ('11111111-1111-4111-8111-111111111111','bhajan-test@example.invalid');
+INSERT INTO public.bhajan_library_items (
+  id,mandal_id,title,language,first_line,category,mime_type,file_size_bytes,
+  file_name,storage_path,unicode_text,is_published,uploaded_by
+) VALUES
+  ('33333333-3333-4333-8333-333333333333','22222222-2222-4222-8222-222222222222',
+   'Published Bhajan','मराठी','राम नाम','भजन','application/pdf',100,
+   'published.pdf','published/session/published.pdf','राम राम',true,
+   '11111111-1111-4111-8111-111111111111'),
+  ('44444444-4444-4444-8444-444444444444','22222222-2222-4222-8222-222222222222',
+   'Private Bhajan','मराठी','गुप्त ओळ','भजन','application/pdf',100,
+   'private.pdf','private/session/private.pdf',NULL,false,
+   '11111111-1111-4111-8111-111111111111');
+SQL
+psql --set=ON_ERROR_STOP=1 --dbname="$bhajan_db" --file="$repo_root/scripts/test-bhajan-library-migration.sql"
 
 create_test_database "$clean_db"
 for migration in \

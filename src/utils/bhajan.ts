@@ -138,6 +138,8 @@ export interface BhajanDocument {
   downloadUrl?: string;
   offlineAvailable?: boolean;
   isBuiltIn?: boolean;
+  isRemote?: boolean;
+  isPublished?: boolean;
   coverImageUrl?: string;
   coverTheme?: BhajanCoverTheme;
 }
