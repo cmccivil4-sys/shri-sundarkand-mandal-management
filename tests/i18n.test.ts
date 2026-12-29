@@ -6,6 +6,7 @@ import {
   APP_LANGUAGE_OPTIONS,
   TAB_LABELS,
   getCalendarLanguageForApp,
+  getPreferredAppLanguage,
   getRouteHeaderTitle,
   normalizeAppLanguage,
   translateUiText,
@@ -21,6 +22,21 @@ test('supports Marathi, Hindi, and English options and normalizes unknown values
   assert.equal(normalizeAppLanguage('en'), 'en');
   assert.equal(normalizeAppLanguage('fr'), 'mr');
   assert.equal(normalizeAppLanguage(null), 'mr');
+});
+
+test('loads per-user language metadata and defaults existing users to Marathi', () => {
+  assert.equal(getPreferredAppLanguage({ preferred_language: 'mr' }), 'mr');
+  assert.equal(getPreferredAppLanguage({ preferred_language: 'hi' }), 'hi');
+  assert.equal(getPreferredAppLanguage({ preferred_language: 'en' }), 'en');
+  assert.equal(getPreferredAppLanguage({ preferred_language: 'fr' }), 'mr');
+  assert.equal(getPreferredAppLanguage({}), 'mr');
+  assert.equal(getPreferredAppLanguage(null), 'mr');
+
+  const context = fs.readFileSync(path.resolve('src/contexts/LanguageContext.tsx'), 'utf8');
+  assert.ok(context.includes('preferred_language'));
+  assert.ok(context.includes('supabase.auth.updateUser'));
+  assert.ok(context.includes("event === 'SIGNED_IN'"));
+  assert.ok(context.includes("event === 'SIGNED_OUT'"));
 });
 
 test('maps app language to calendar language cleanly', () => {
