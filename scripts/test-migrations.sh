@@ -165,6 +165,7 @@ assert_migration_inventory() {
     20261228170000_restrict_dashboard_financial_visibility.sql
     20261229120000_path_booking_direct_time_requests.sql
     20261229130000_path_booking_review_wording.sql
+    20261229140000_path_booking_participant_count.sql
   )
 
   mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
