@@ -92,7 +92,7 @@ export const Sidebar: React.FC = () => {
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `flex items-center px-3 py-2.5 rounded-lg text-[14.5px] md:text-[14px] lg:text-[14.5px] leading-snug transition-colors ${
+                `flex items-center px-3 py-2.5 rounded-lg text-[14.5px] md:text-[14px] lg:text-[14.5px] leading-snug transition-all duration-200 hover:translate-x-1 ${
                   isActive
                     ? 'bg-[#F2DFB4] text-maroon font-semibold border border-gold/50'
                     : 'text-[#3D2518] font-medium hover:bg-cream-deep hover:text-maroon'
@@ -110,7 +110,7 @@ export const Sidebar: React.FC = () => {
             <NavLink
               to="/contact"
               className={({ isActive }) =>
-                `flex items-center px-3 py-2.5 rounded-lg text-[14.5px] md:text-[14px] lg:text-[14.5px] leading-snug transition-colors ${
+                `flex items-center px-3 py-2.5 rounded-lg text-[14.5px] md:text-[14px] lg:text-[14.5px] leading-snug transition-all duration-200 hover:translate-x-1 ${
                   isActive
                     ? 'bg-[#F2DFB4] text-maroon font-semibold border border-gold/50'
                     : 'text-[#3D2518] font-medium hover:bg-cream-deep hover:text-maroon'
