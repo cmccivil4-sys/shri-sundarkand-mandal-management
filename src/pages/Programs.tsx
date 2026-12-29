@@ -102,7 +102,7 @@ const ProgramCard: React.FC<ProgramCardProps> = ({
 
   return (
     <article
-      className="flex flex-col justify-between rounded-xl border border-gold-light/80 bg-white p-4 shadow-sm transition hover:border-amber-400 hover:shadow-md"
+      className="mandal-motion-card flex flex-col justify-between rounded-xl border border-gold-light/80 bg-white p-4 shadow-sm transition hover:border-amber-400 hover:shadow-md"
       data-testid={`program-card-${program.id}`}
     >
       <div className="space-y-3">
@@ -550,7 +550,7 @@ const Programs: React.FC = () => {
   const emptySummary = summarizeProgramTransactions([], '');
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="mandal-enter mx-auto max-w-7xl space-y-6">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 rounded-xl border border-gold-light bg-cream px-4 py-4 sm:flex-row sm:items-center sm:px-6">
         <div>
@@ -608,7 +608,7 @@ const Programs: React.FC = () => {
         <button
           type="button"
           onClick={() => jumpToSection('programs-upcoming')}
-          className="flex items-center justify-between rounded-xl border border-amber-200 bg-white p-4 text-left shadow-sm transition hover:border-amber-400"
+          className="mandal-motion-card flex items-center justify-between rounded-xl border border-amber-200 bg-white p-4 text-left shadow-sm transition hover:border-amber-400"
         >
           <div>
             <p className="text-sm font-medium text-stone-600">आगामी कार्यक्रम</p>
@@ -620,7 +620,7 @@ const Programs: React.FC = () => {
         <button
           type="button"
           onClick={() => jumpToSection('programs-running')}
-          className="flex items-center justify-between rounded-xl border border-emerald-200 bg-white p-4 text-left shadow-sm transition hover:border-emerald-400"
+          className="mandal-motion-card flex items-center justify-between rounded-xl border border-emerald-200 bg-white p-4 text-left shadow-sm transition hover:border-emerald-400"
         >
           <div>
             <p className="text-sm font-medium text-stone-600">सुरू असलेले कार्यक्रम</p>
@@ -632,7 +632,7 @@ const Programs: React.FC = () => {
         <button
           type="button"
           onClick={() => jumpToSection('programs-closed-folder', true)}
-          className="flex items-center justify-between rounded-xl border border-stone-300 bg-white p-4 text-left shadow-sm transition hover:border-stone-500"
+          className="mandal-motion-card flex items-center justify-between rounded-xl border border-stone-300 bg-white p-4 text-left shadow-sm transition hover:border-stone-500"
         >
           <div>
             <p className="text-sm font-medium text-stone-600">बंद झालेले कार्यक्रम</p>
