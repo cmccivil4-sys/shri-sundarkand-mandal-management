@@ -297,10 +297,28 @@ Deno.serve(async (req: Request) => {
     if (action === "update") {
       if (!ctx.isManager) throw new Error("Only Admin or Co-Admin can edit Bhajan details.");
       const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-      if (body.title !== undefined) patch.title = String(body.title).trim().slice(0, 200);
-      if (body.language !== undefined) patch.language = String(body.language).trim().slice(0, 40);
-      if (body.firstLine !== undefined) patch.first_line = String(body.firstLine).trim().slice(0, 500) || null;
-      if (body.category !== undefined) patch.category = String(body.category).trim().slice(0, 80) || null;
+      const allowedLanguages = new Set(["मराठी", "हिंदी", "संस्कृत", "इतर"]);
+      const allowedCategories = new Set(["भजन", "आरती", "स्तोत्र", "चालिसा", "कविता / अभंग", "सुंदरकांड संदर्भ"]);
+      if (body.title !== undefined) {
+        const title = String(body.title).trim();
+        if (!title || title.length > 200) throw new Error("Bhajan title is invalid.");
+        patch.title = title;
+      }
+      if (body.language !== undefined) {
+        const language = String(body.language).trim();
+        if (!allowedLanguages.has(language)) throw new Error("Bhajan language is invalid.");
+        patch.language = language;
+      }
+      if (body.firstLine !== undefined) {
+        const firstLine = String(body.firstLine).trim();
+        if (!firstLine || firstLine.length > 500) throw new Error("Bhajan first line is invalid.");
+        patch.first_line = firstLine;
+      }
+      if (body.category !== undefined) {
+        const category = String(body.category).trim();
+        if (!allowedCategories.has(category)) throw new Error("Bhajan category is invalid.");
+        patch.category = category;
+      }
       if (body.unicodeText !== undefined) {
         const unicodeText = String(body.unicodeText ?? "").trim();
         if (unicodeText.length > 100000) throw new Error("Unicode text must be 100,000 characters or less.");
