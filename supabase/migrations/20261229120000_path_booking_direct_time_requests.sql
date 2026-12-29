@@ -53,7 +53,7 @@ BEGIN
   IF p_start_time IS NULL OR p_end_time IS NULL OR p_end_time <= p_start_time THEN
     RAISE EXCEPTION 'समाप्ती वेळ सुरुवातीच्या वेळेपेक्षा नंतरची असावी.';
   END IF;
-  IF p_booking_type NOT IN ('TEMPLE', 'HOME', 'OTHER') THEN
+  IF p_booking_type IS NULL OR p_booking_type NOT IN ('TEMPLE', 'HOME', 'OTHER') THEN
     RAISE EXCEPTION 'Invalid Path Booking type.';
   END IF;
   IF p_booking_type = 'TEMPLE' THEN
