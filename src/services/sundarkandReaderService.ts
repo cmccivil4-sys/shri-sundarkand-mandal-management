@@ -37,7 +37,7 @@ export const sundarkandReaderService: SundarkandReaderAdapter = {
         sourceTitle: sundarkandText.title,
         version: 'offline-original-text-1',
         updatedAt: '2026-12-29',
-        verses: sundarkandText.verses,
+        verses: sundarkandText.verses as SundarkandSourcePackage['verses'],
       },
       backendConnected: false,
     };
