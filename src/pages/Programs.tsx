@@ -1256,7 +1256,7 @@ const Programs: React.FC = () => {
   const emptySummary = summarizeProgramTransactions([], '');
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="mandal-enter mx-auto max-w-7xl space-y-6">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 rounded-xl border border-gold-light bg-cream px-4 py-4 lg:flex-row lg:items-center lg:px-6">
         <div className="min-w-0">
