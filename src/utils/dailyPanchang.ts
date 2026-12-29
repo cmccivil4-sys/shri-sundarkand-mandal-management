@@ -7,9 +7,6 @@ import {
 import type { UnifiedCalendarCategory } from './eventCalendarSync';
 
 export type CalendarLanguage = 'mr' | 'en';
-export type CalendarStyle = 'traditional' | 'modern';
-
-export const CALENDAR_STYLE_STORAGE_KEY = 'mandal_calendar_style';
 export const CALENDAR_LANG_STORAGE_KEY = 'mandal_calendar_lang';
 
 export interface BilingualText {
@@ -174,7 +171,7 @@ export const PANCHANG_CATEGORY_LABELS: Record<PanchangCategory, BilingualText> =
 
 export const UNIFIED_CATEGORY_LABELS: Record<UnifiedCalendarCategory, BilingualText> = {
   FESTIVAL: { mr: 'धार्मिक सण व उत्सव', en: 'Festivals' },
-  PANCHANG: { mr: 'मराठी पंचांग व तिथी', en: 'Panchang & Tithi' },
+  PANCHANG: { mr: 'दिनदर्शिका व तिथी', en: 'Dindarshika & Tithi' },
   MANDAL_PROGRAM: { mr: 'मंडळाचे आगामी कार्यक्रम', en: 'Mandal Programs' },
   SUNDARKAND_PATH: { mr: 'सुंदरकांड पाठ कार्यक्रम', en: 'Sundarkand Path' },
   SPECIAL_RELIGIOUS: { mr: 'विशेष धार्मिक कार्यक्रम', en: 'Special Religious' },
@@ -580,15 +577,12 @@ export function getHighlightKind(entriesForDate: PanchangEntry[]): HighlightKind
 
 export interface CalendarUiStrings {
   traditionalLabel: string;
-  modernLabel: string;
   langToggleLabel: string;
   today: string;
   prevMonth: string;
   nextMonth: string;
   searchPlaceholder: string;
   allFilter: string;
-  downloadPdf: string;
-  downloadingPdf: string;
   listView: string;
   gridView: string;
   tithiLabel: string;
@@ -637,8 +631,6 @@ export interface CalendarUiStrings {
   shriLabel: string;
   emptyList: string;
   copiedNotice: string;
-  pdfReadyNotice: string;
-  pdfErrorNotice: string;
   upcomingInMonth: string;
   ekadashiBadge: string;
   purnimaBadge: string;
@@ -649,17 +641,14 @@ export interface CalendarUiStrings {
 
 export const CALENDAR_UI_STRINGS: Record<CalendarLanguage, CalendarUiStrings> = {
   mr: {
-    traditionalLabel: 'पंचांग दिनदर्शिका',
-    modernLabel: 'आधुनिक दिनदर्शिका',
-    langToggleLabel: 'English',
+    traditionalLabel: 'दिनदर्शिका',
+        langToggleLabel: 'English',
     today: 'आज',
     prevMonth: 'मागील महिना',
     nextMonth: 'पुढील महिना',
     searchPlaceholder: 'कार्यक्रम, तिथी, नक्षत्र किंवा नाव शोधा…',
     allFilter: 'सर्व',
-    downloadPdf: 'PDF डाउनलोड',
-    downloadingPdf: 'तयार होत आहे…',
-    listView: 'यादी',
+        listView: 'यादी',
     gridView: 'महिना',
     tithiLabel: 'तिथी',
     nakshatraLabel: 'नक्षत्र',
@@ -668,7 +657,7 @@ export const CALENDAR_UI_STRINGS: Record<CalendarLanguage, CalendarUiStrings> = 
     moonriseLabel: 'चंद्रोदय',
     approxNote:
       'नोंद: प्रमुख तिथी व उत्सव प्रमाणित आहेत; इतर दिवसांची तिथी व नक्षत्र चंद्रपूर स्थानिक वेळेनुसार अंदाजित आहेत.',
-    verifiedBadge: 'प्रमाणित पंचांग',
+    verifiedBadge: 'प्रमुख तिथी पडताळलेल्या',
     festivalsHeading: 'या तारखेचा धार्मिक उत्सव / तिथी',
     programsHeading: 'मंडळाचे आगामी कार्यक्रम',
     bookingHeading: 'पाठ बुकिंग उपलब्धता',
@@ -704,13 +693,11 @@ export const CALENDAR_UI_STRINGS: Record<CalendarLanguage, CalendarUiStrings> = 
     legendAvailable: 'उपलब्ध तारीख (बुकिंगसाठी खुली)',
     legendAvailableSat: 'उपलब्ध शनिवार',
     legendClosed: 'बंद / मागील तारीख',
-    titleHeader: 'पंचांग दिनदर्शिका',
+    titleHeader: 'दिनदर्शिका',
     shriLabel: '॥ श्री गणेशाय नमः ॥',
     emptyList: 'निवडलेल्या महिन्यात व शोध अटींनुसार कोणतीही नोंद आढळली नाही.',
     copiedNotice: 'कार्यक्रमाचा तपशील कॉपी झाला!',
-    pdfReadyNotice: 'कॅलेंडर PDF यशस्वीरीत्या डाउनलोड झाले!',
-    pdfErrorNotice: 'PDF तयार करताना अडचण आली.',
-    upcomingInMonth: 'या महिन्यातील प्रमुख नोंदी',
+        upcomingInMonth: 'या महिन्यातील प्रमुख नोंदी',
     ekadashiBadge: 'एकादशी',
     purnimaBadge: 'पौर्णिमा',
     amavasyaBadge: 'अमावस्या',
@@ -718,17 +705,14 @@ export const CALENDAR_UI_STRINGS: Record<CalendarLanguage, CalendarUiStrings> = 
     pradoshBadge: 'प्रदोष',
   },
   en: {
-    traditionalLabel: 'Panchang Dindarshika',
-    modernLabel: 'Modern Calendar',
-    langToggleLabel: 'मराठी',
+    traditionalLabel: 'Dindarshika',
+        langToggleLabel: 'मराठी',
     today: 'Today',
     prevMonth: 'Previous month',
     nextMonth: 'Next month',
     searchPlaceholder: 'Search program, Tithi, Nakshatra or name…',
     allFilter: 'All',
-    downloadPdf: 'Download PDF',
-    downloadingPdf: 'Preparing…',
-    listView: 'List',
+        listView: 'List',
     gridView: 'Month',
     tithiLabel: 'Tithi',
     nakshatraLabel: 'Nakshatra',
@@ -737,7 +721,7 @@ export const CALENDAR_UI_STRINGS: Record<CalendarLanguage, CalendarUiStrings> = 
     moonriseLabel: 'Moonrise',
     approxNote:
       'Note: Major Tithis and festivals are verified; other daily Tithi and Nakshatra values are approximate for Chandrapur (IST).',
-    verifiedBadge: 'Verified Panchang',
+    verifiedBadge: 'Key Tithis Verified',
     festivalsHeading: 'Religious Festival / Tithi on This Date',
     programsHeading: 'Mandal Programs',
     bookingHeading: 'Path Booking Availability',
@@ -773,13 +757,11 @@ export const CALENDAR_UI_STRINGS: Record<CalendarLanguage, CalendarUiStrings> = 
     legendAvailable: 'Available Date (Open for Booking)',
     legendAvailableSat: 'Open Saturday',
     legendClosed: 'Closed / Past Date',
-    titleHeader: 'Panchang Dindarshika',
+    titleHeader: 'Dindarshika',
     shriLabel: '|| Shri Ganeshaya Namah ||',
     emptyList: 'No entries found for the selected month and filters.',
     copiedNotice: 'Program details copied to clipboard!',
-    pdfReadyNotice: 'Calendar PDF downloaded successfully!',
-    pdfErrorNotice: 'Could not generate calendar PDF.',
-    upcomingInMonth: 'Key Highlights This Month',
+        upcomingInMonth: 'Key Highlights This Month',
     ekadashiBadge: 'Ekadashi',
     purnimaBadge: 'Purnima',
     amavasyaBadge: 'Amavasya',
