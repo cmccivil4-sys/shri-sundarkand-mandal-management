@@ -397,9 +397,9 @@ Production therefore cannot be declared complete for shared Bhajan Library uploa
 The live Production and Staging `create_path_booking_request` RPCs have the same eight-argument signature:
 `(p_service_date date, p_start_time time, p_end_time time, p_booking_type text, p_family_name text, p_mobile text, p_address text, p_special_instructions text)`.
 
-The live `path_bookings` table in both environments has no `participants_count` column. Main's `pathBookingPanel.tsx` has no editable **एकूण सहभागी संख्या** input; its display reads `participantsCount`, while `pathBookingService.ts` maps every returned row to `participantsCount: 1`. The RPC does not accept or persist a participant count.
+The live `path_bookings` table in both environments has no `participants_count` column. Main's `PathBookingFormModals.tsx` already includes editable **एकूण सहभागी संख्या** inputs for both Saturday and Other-Day forms, validates the entered value, and passes it to `pathBookingService.createBooking()`. However, `pathBookingService.ts` drops the value when calling `v2PathBookingService`, and `toBookingModel()` maps every returned row to `participantsCount: 1`. The live RPC does not accept or persist a participant count.
 
-This conflicts with the product-owner's confirmed latest AI Studio baseline. A reviewed additive schema/RPC change and UI/service update are required before release; do not treat a frontend-only input as complete.
+The UI input is present, but the value is not persisted or returned. A reviewed additive schema/RPC change and service mapping update are required before release; do not treat the existing frontend input as end-to-end complete.
 
 ### Production APK workflow review
 
