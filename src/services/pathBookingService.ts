@@ -85,20 +85,10 @@ export const pathBookingService = {
   async listBookings(_rangeStart?: string, _rangeEnd?: string): Promise<PathBookingListResult> {
     const today = getLocalTodayDateKey();
     const end = datePlusDays(today, 90);
-    const [requests, slots] = await Promise.all([
-      v2PathBookingService.listRequests(),
-      v2PathBookingService.listCalendarSlots(today, end),
-    ]);
+    const requests = await v2PathBookingService.listRequests();
     const items = requests.map(toBookingModel);
-    const availability: BookingAvailabilitySlot[] = slots
-      .filter((slot) => slot.availability === 'BOOKED')
-      .map((slot) => ({
-        bookingDate: slot.serviceDate,
-        bookingType: toLegacyType(slot.bookingType),
-        startTime: slot.startTime,
-        endTime: slot.endTime,
-        status: 'APPROVED' as const,
-      }));
+    // Booking requests themselves are the source of truth; no availability-slot feed is exposed.
+    const availability: BookingAvailabilitySlot[] = [];
     return { items, availability, backendConnected: true };
   },
 
@@ -108,10 +98,12 @@ export const pathBookingService = {
     const payload = { ...input, bookingType, address };
     const check = validatePathBookingForType(payload, bookingType, { todayKey: getLocalTodayDateKey() });
     if (!check.valid) throw new Error(check.errors.join(' '));
-    const slot = await findAvailableSlot(input.preferredDate, bookingType, input.startTime, input.endTime, input.venueType);
-    if (!slot) throw new Error('या तारखेस आणि वेळेस उपलब्ध स्लॉट नाही. कृपया कॅलेंडरमधील उपलब्ध वेळ निवडा.');
+    const isSaturday = bookingType === 'SATURDAY_MANDIR';
     const id = await v2PathBookingService.createRequest({
-      slotId: slot.id,
+      serviceDate: input.preferredDate,
+      startTime: isSaturday ? '18:00' : input.startTime,
+      endTime: isSaturday ? '21:30' : input.endTime,
+      bookingType: toV2Type(bookingType, input.venueType),
       familyName: input.familyName.trim(),
       mobile: normalizeIndianMobile(input.mobile),
       address,
@@ -140,9 +132,13 @@ export const pathBookingService = {
     if (action === 'RESCHEDULE') {
       const current = await getRequest(id);
       const date = patch?.preferredDate ?? current.preferredDate;
-      const slot = await findAvailableSlot(date, current.bookingType, patch?.startTime, patch?.endTime, current.venueType);
-      if (!slot) throw new Error('नवीन तारीख व वेळेस उपलब्ध स्लॉट नाही. कृपया उपलब्ध वेळ निवडा.');
-      newSlotId = slot.id;
+      const isSaturday = current.bookingType === 'SATURDAY_MANDIR';
+      newSlotId = await v2PathBookingService.createSlot({
+        serviceDate: date,
+        startTime: isSaturday ? '18:00' : (patch?.startTime ?? current.startTime),
+        endTime: isSaturday ? '21:30' : (patch?.endTime ?? current.endTime),
+        bookingType: toV2Type(current.bookingType, current.venueType),
+      });
     }
     await v2PathBookingService.reviewRequest({
       bookingId: id,
