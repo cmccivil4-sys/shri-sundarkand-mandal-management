@@ -1,3 +1,24 @@
+DO $block$
+DECLARE
+  v_bucket_public boolean;
+  v_bucket_limit bigint;
+BEGIN
+  SELECT public, file_size_limit INTO v_bucket_public, v_bucket_limit
+  FROM storage.buckets WHERE id='bhajan-library';
+  IF v_bucket_public IS DISTINCT FROM false OR v_bucket_limit <> 52428800 THEN
+    RAISE EXCEPTION 'Bhajan bucket must be private and limited to 50 MiB';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM storage.buckets
+    WHERE id='bhajan-library'
+      AND allowed_mime_types @> ARRAY['application/pdf','application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document']::text[]
+  ) THEN
+    RAISE EXCEPTION 'Bhajan bucket is missing supported PDF/Word MIME types';
+  END IF;
+END;
+$block$;
+
 SET ROLE authenticated;
 
 DO $block$
@@ -7,8 +28,6 @@ DECLARE
   v_private_id uuid := '44444444-4444-4444-8444-444444444444';
   v_new_id uuid;
   v_visible_count integer;
-  v_bucket_public boolean;
-  v_bucket_limit bigint;
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM information_schema.columns
@@ -37,20 +56,6 @@ BEGIN
   IF NOT has_table_privilege('service_role','public.bhajan_library_upload_sessions','SELECT')
      OR NOT has_table_privilege('service_role','public.bhajan_library_upload_sessions','INSERT') THEN
     RAISE EXCEPTION 'service_role is missing upload-session access';
-  END IF;
-
-  SELECT public, file_size_limit INTO v_bucket_public, v_bucket_limit
-  FROM storage.buckets WHERE id='bhajan-library';
-  IF v_bucket_public IS DISTINCT FROM false OR v_bucket_limit <> 52428800 THEN
-    RAISE EXCEPTION 'Bhajan bucket must be private and limited to 50 MiB';
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM storage.buckets
-    WHERE id='bhajan-library'
-      AND allowed_mime_types @> ARRAY['application/pdf','application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document']::text[]
-  ) THEN
-    RAISE EXCEPTION 'Bhajan bucket is missing supported PDF/Word MIME types';
   END IF;
 
   PERFORM set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
