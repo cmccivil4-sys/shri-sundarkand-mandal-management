@@ -1,4 +1,4 @@
-name: Path Booking Migration Tests
+name: Supabase Migration Contract Tests
 
 on:
   pull_request:
@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   migration-tests:
-    name: Disposable PostgreSQL migration and RPC tests
+    name: Disposable PostgreSQL migration, RPC and RLS tests
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
