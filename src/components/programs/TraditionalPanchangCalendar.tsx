@@ -1,7 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  Ban,
   CalendarCheck2,
   CalendarDays,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -258,6 +260,69 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
     }
     return map;
   }, [activeCategory, availability, bookings, language]);
+
+  const monthBookingCounts = useMemo(() => {
+    const isBookingFilterView =
+      isBookingAware ||
+      activeCategory === 'BOOKING_SATURDAY' ||
+      activeCategory === 'BOOKING_OTHER';
+    const wantSat = isBookingAware
+      ? isSaturdayMode
+      : activeCategory === 'BOOKING_SATURDAY';
+    const wantOther = isBookingAware
+      ? !isSaturdayMode
+      : activeCategory === 'BOOKING_OTHER';
+
+    let available = 0;
+    let booked = 0;
+    let unavailable = 0;
+
+    for (const cell of cells) {
+      if (!cell.inCurrentMonth) continue;
+      const summary = getDateBookingSummary(cell.dateKey, bookings, availability);
+      const isPast = cell.dateKey <= todayKey;
+      const dayTypes = confirmedBookingTypesByDate.get(cell.dateKey);
+      const isTypeBooked = wantSat
+        ? Boolean(dayTypes?.has('SATURDAY_MANDIR'))
+        : wantOther
+        ? Boolean(dayTypes?.has('OTHER_DAY'))
+        : !summary.isAvailable;
+      const isDayMatch = wantSat
+        ? summary.isSaturday
+        : wantOther
+        ? !summary.isSaturday
+        : true;
+
+      if (isBookingFilterView) {
+        if (isTypeBooked && (!isPast || !isBookingAware)) {
+          booked += 1;
+        } else if (!isPast && summary.isAvailable && isDayMatch) {
+          available += 1;
+        } else {
+          unavailable += 1;
+        }
+      } else {
+        if (!summary.isAvailable) {
+          booked += 1;
+        } else if (!isPast) {
+          available += 1;
+        } else {
+          unavailable += 1;
+        }
+      }
+    }
+
+    return { available, booked, unavailable, isBookingFilterView };
+  }, [
+    activeCategory,
+    availability,
+    bookings,
+    cells,
+    confirmedBookingTypesByDate,
+    isBookingAware,
+    isSaturdayMode,
+    todayKey,
+  ]);
 
   // Detail modal data
   const detailPanchang = detailDateKey ? panchangByDate.get(detailDateKey) ?? [] : [];
@@ -585,6 +650,56 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
           </p>
         )}
 
+        {/* Monthly Booking Status Summary Strip */}
+        {activeCategory !== 'MANDAL_PROGRAM' && (
+          <div
+            aria-label={language === 'mr' ? 'या महिन्यातील बुकिंग स्थिती सारांश' : 'Monthly booking summary'}
+            className="grid grid-cols-3 gap-2"
+          >
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-gradient-to-br from-[#ECFDF5] to-[#DCFCE7] px-2.5 py-2 text-[#14532D] shadow-sm sm:px-3">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#16A34A] text-white sm:h-8 sm:w-8">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 leading-tight">
+                <p className="text-base font-extrabold tabular-nums sm:text-lg">
+                  {formatCalendarNumber(monthBookingCounts.available, language)}
+                </p>
+                <p className="truncate text-[10px] font-semibold sm:text-[11px]">
+                  {language === 'mr' ? 'उपलब्ध तारखा' : 'Available'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 rounded-xl border border-red-300 bg-gradient-to-br from-[#FEF2F2] to-[#FEE2E2] px-2.5 py-2 text-[#7F1D1D] shadow-sm sm:px-3">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#DC2626] text-white sm:h-8 sm:w-8">
+                <CalendarCheck2 className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 leading-tight">
+                <p className="text-base font-extrabold tabular-nums sm:text-lg">
+                  {formatCalendarNumber(monthBookingCounts.booked, language)}
+                </p>
+                <p className="truncate text-[10px] font-semibold sm:text-[11px]">
+                  {language === 'mr' ? 'आरक्षित / बुक' : 'Reserved'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 rounded-xl border border-[#D8C59B] bg-[#F8F3E8] px-2.5 py-2 text-[#5C4A2D] shadow-sm sm:px-3">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#8A795E] text-white sm:h-8 sm:w-8">
+                <Ban className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 leading-tight">
+                <p className="text-base font-extrabold tabular-nums sm:text-lg">
+                  {formatCalendarNumber(monthBookingCounts.unavailable, language)}
+                </p>
+                <p className="truncate text-[10px] font-semibold sm:text-[11px]">
+                  {language === 'mr' ? 'उपलब्ध नाही' : 'Unavailable'}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* ── 7-Column Traditional Monthly Grid / List with sliding page transition ── */}
         <div
           className="overflow-hidden"
@@ -686,29 +801,29 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
 
                   if (hasRedHighlightBox) {
                     // Red highlighted box for booked paths & any Mandal program
-                    cellBg = 'bg-[#FEF2F2] text-[#7F1D1D] hover:bg-[#FEE2E2]';
+                    cellBg = 'bg-gradient-to-br from-[#FEF2F2] to-[#FEE2E2] text-[#7F1D1D] hover:from-[#FEE2E2] hover:to-[#FECACA]';
                     accentBar = 'border-l-[4px] border-l-[#DC2626]';
                     dateColor = 'text-[#991B1B]';
                   } else if (showBookedHighlight) {
                     // Booking mode: Red dates = Already booked
-                    cellBg = 'bg-[#FEF2F2] text-[#7F1D1D] hover:bg-[#FEE2E2]';
+                    cellBg = 'bg-gradient-to-br from-[#FEF2F2] to-[#FEE2E2] text-[#7F1D1D] hover:from-[#FEE2E2] hover:to-[#FECACA]';
                     accentBar = 'border-l-[4px] border-l-[#DC2626]';
                     dateColor = 'text-[#991B1B]';
                   } else if (isUnifiedBookingOpenCell) {
                     // Standalone unified calendar booking filter: Green highlighted box = Available
-                    cellBg = 'bg-[#ECFDF3] text-[#14532D] hover:bg-[#D7FBE5]';
-                    accentBar = 'border-l-[4px] border-l-[#16A34A]';
+                    cellBg = 'bg-gradient-to-br from-[#ECFDF5] to-[#DCFCE7] text-[#14532D] hover:from-[#D1FAE5] hover:to-[#BBF7D0]';
+                    accentBar = 'border-l-[4px] border-l-[#15803D]';
                     dateColor = 'text-[#166534]';
                   } else if (isBookingAware && isBookableCell && !isBooked) {
                     // Green = future date eligible for a new request; server remains authoritative.
-                    cellBg = 'bg-[#ECFDF3] text-[#14532D] hover:bg-[#D7FBE5]';
-                    accentBar = 'border-l-[4px] border-l-[#16A34A]';
+                    cellBg = 'bg-gradient-to-br from-[#ECFDF5] to-[#DCFCE7] text-[#14532D] hover:from-[#D1FAE5] hover:to-[#BBF7D0]';
+                    accentBar = 'border-l-[4px] border-l-[#15803D]';
                     dateColor = 'text-[#166534]';
                   } else if (isBookingAware && isPastOrToday) {
-                    cellBg = 'bg-[#F3EFE6]/90 text-[#867C6D]';
+                    cellBg = 'bg-[#F4F0E8]/95 text-[#7A6F5E]';
                     dateColor = isSunday ? 'text-[#A6715C]' : 'text-[#6A7382]';
                   } else if (isBookingAware && !isDayAllowed) {
-                    cellBg = 'bg-[#EFEBE2]/85 text-[#8E8475]';
+                    cellBg = 'bg-[#F4F0E8]/95 text-[#7A6F5E]';
                     dateColor = isSunday ? 'text-[#A6715C]' : 'text-[#757D8A]';
                   } else if (highlight === 'festival') {
                     cellBg = 'bg-[#FFF0E0] text-[#5C2307] hover:bg-[#FFE3C7]';
@@ -762,6 +877,13 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
 
                 const isGreenAvailableCell =
                   isUnifiedBookingOpenCell || (isBookingAware && isBookableCell && !isBooked);
+                const isAllViewOpenFutureCell =
+                  !isBookingAware &&
+                  activeCategory === 'ALL' &&
+                  cell.inCurrentMonth &&
+                  !isPastOrToday &&
+                  !isBooked &&
+                  !hasProgramOnCell;
                 const isUnavailableBookingCell =
                   cell.inCurrentMonth &&
                   (isBookingFilter || isBookingAware) &&
@@ -819,15 +941,28 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                           </span>
                         )}
                         {hasVisibleBookingBadge && (
-                          <span className="rounded bg-[#DC2626] px-1 py-0.5 text-[7.5px] font-bold leading-none text-white sm:px-1.5 sm:text-[9px]">
-                            {t.bookedLabel}
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-[#DC2626] px-1.5 py-0.5 text-[7.5px] font-bold leading-none text-white shadow-sm sm:text-[9px]">
+                            <CalendarCheck2 className="hidden h-2.5 w-2.5 sm:inline" aria-hidden="true" />
+                            <span>{t.bookedLabel}</span>
                           </span>
                         )}
                         {!hasVisibleBookingBadge && isGreenAvailableCell && (
-                          <span className="rounded bg-[#16A34A] px-1 py-0.5 text-[7px] font-bold leading-none text-white sm:px-1.5 sm:text-[9px]">
-                            {t.availableLabel}
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-[#16A34A] px-1.5 py-0.5 text-[7px] font-bold leading-none text-white shadow-sm sm:text-[9px]">
+                            <CheckCircle2 className="hidden h-2.5 w-2.5 sm:inline" aria-hidden="true" />
+                            <span>{t.availableLabel}</span>
                           </span>
                         )}
+                        {!hasVisibleBookingBadge &&
+                          !isGreenAvailableCell &&
+                          isAllViewOpenFutureCell && (
+                            <span
+                              title={language === 'mr' ? 'बुकिंग उपलब्ध आहे' : 'Booking available'}
+                              className="inline-flex items-center gap-0.5 rounded-full border border-emerald-300 bg-emerald-50/95 px-1.5 py-0.5 text-[7px] font-bold leading-none text-emerald-800 sm:text-[8.5px]"
+                            >
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" aria-hidden="true" />
+                              <span className="hidden sm:inline">{t.availableLabel}</span>
+                            </span>
+                          )}
                         {cell.inCurrentMonth &&
                           !isBookingAware &&
                           hasProgramOnCell &&
@@ -913,10 +1048,18 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                             {language === 'mr' ? 'पाठ' : 'more'}
                           </p>
                         )}
+                        {isGreenAvailableCell && (
+                          <div className="hidden items-center gap-1 rounded border border-[#16A34A]/45 bg-white/80 px-1 py-0.5 text-[8.5px] font-bold leading-tight text-[#166534] sm:flex">
+                            <CheckCircle2 className="h-2.5 w-2.5 shrink-0 text-[#16A34A]" aria-hidden="true" />
+                            <span className="truncate">
+                              {language === 'mr' ? 'बुकिंग उपलब्ध' : 'Open to book'}
+                            </span>
+                          </div>
+                        )}
                         {isUnavailableBookingCell && (
-                          <p className="hidden truncate text-[8.5px] font-medium text-[#7A6F5E] sm:block">
+                          <span className="hidden truncate rounded bg-[#E6DFD2] px-1 py-0.5 text-[8.5px] font-semibold text-[#6E6353] sm:inline-block">
                             {language === 'mr' ? 'उपलब्ध नाही' : 'Not available'}
-                          </p>
+                          </span>
                         )}
                         {dayPrograms.slice(0, 1).map((p) => (
                           <div
@@ -1061,54 +1204,55 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
         </div>
 
         {/* ── Legend & Panchang Reference Note ── */}
-        <div className="space-y-2 border-t border-[#E5D3A8] pt-2.5">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-[#2A3342]">
+        <div className="space-y-2 border-t border-[#E5D3A8] pt-3">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#2A3342]">
             {(isBookingAware ||
               activeCategory === 'BOOKING_SATURDAY' ||
-              activeCategory === 'BOOKING_OTHER') && (
+              activeCategory === 'BOOKING_OTHER') ? (
               <>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-sm border-2 border-[#16A34A] border-l-[4px] bg-[#ECFDF3]" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-[#ECFDF5] px-2.5 py-1 text-[#14532D]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#16A34A]" aria-hidden="true" />
                   <span>{t.legendAvailable}</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-sm border-2 border-[#DC2626] border-l-[4px] bg-[#FEF2F2]" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-red-300 bg-[#FEF2F2] px-2.5 py-1 text-[#7F1D1D]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#DC2626]" aria-hidden="true" />
                   <span>{t.legendBooked}</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-sm border border-[#D8CEBB] bg-[#EFEBE2]" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D8CEBB] bg-[#F4F0E8] px-2.5 py-1 text-[#5C4A2D]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#8A795E]" aria-hidden="true" />
                   <span>{language === 'mr' ? 'बुकिंग उपलब्ध नाही आहे' : 'Not Available'}</span>
                 </span>
               </>
-            )}
-            {!isBookingAware &&
-              activeCategory !== 'BOOKING_SATURDAY' &&
-              activeCategory !== 'BOOKING_OTHER' && (
+            ) : (
               <>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-sm border-l-[3px] border-[#E6A476] border-l-[#D45E14] bg-[#FFF0E0]" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-[#ECFDF5] px-2.5 py-1 text-[#14532D]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#16A34A]" aria-hidden="true" />
+                  <span>{language === 'mr' ? 'उपलब्ध तारीख' : 'Available'}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-red-300 bg-[#FEF2F2] px-2.5 py-1 text-[#7F1D1D]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#DC2626]" aria-hidden="true" />
+                  <span>{t.legendBooked}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E6A476] bg-[#FFF0E0] px-2.5 py-1 text-[#5C2307]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#D45E14]" aria-hidden="true" />
                   <span>{t.legendFestival}</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-sm border-l-[3px] border-[#8FC8A4] border-l-[#1D7A44] bg-[#EAF7EE]" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#8FC8A4] bg-[#EAF7EE] px-2.5 py-1 text-[#144729]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#1D7A44]" aria-hidden="true" />
                   <span>{t.legendEkadashi}</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-sm border-l-[3px] border-[#E6C062] border-l-[#D99A14] bg-[#FFF5D1]" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E6C062] bg-[#FFF5D1] px-2.5 py-1 text-[#664100]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#D99A14]" aria-hidden="true" />
                   <span>{t.legendPurnima}</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-sm border-l-[3px] border-[#8DA4C7] border-l-[#133C75] bg-[#E9EFF8]" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#8DA4C7] bg-[#E9EFF8] px-2.5 py-1 text-[#122D54]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#133C75]" aria-hidden="true" />
                   <span>{t.legendAmavasya}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-sm border-2 border-[#DC2626] border-l-[4px] bg-[#FEF2F2]" />
-                  <span>{t.legendBooked}</span>
                 </span>
               </>
             )}
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-sm border border-[#DC2626] bg-[#FEE2E2]" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-red-300 bg-[#FEE2E2] px-2.5 py-1 text-[#7F1D1D]">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#B91C1C]" aria-hidden="true" />
               <span>{t.legendProgram}</span>
             </span>
           </div>
@@ -1177,20 +1321,39 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-bold">
-                      {t.existingBookingsHeading}:{' '}
-                      {isDetailBooked
-                        ? `${detailBookedUserNames ? `${detailBookedUserNames} — ` : ''}${detailBookedTypeMessage}`
-                        : isDetailAvailableForBooking
-                        ? language === 'mr'
-                          ? 'बुकिंग उपलब्ध आहे'
-                          : 'Booking is available'
-                        : detailUnavailableText}
-                    </p>
-                    <p className="text-[11px] opacity-90">
-                      {detailBooking.isSaturday ? t.saturdayRule : t.otherDayRule}
-                    </p>
+                  <div className="flex items-start gap-2.5">
+                    <span
+                      className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-sm ${
+                        isDetailBooked
+                          ? 'bg-[#DC2626]'
+                          : isDetailAvailableForBooking
+                          ? 'bg-[#16A34A]'
+                          : 'bg-[#8A795E]'
+                      }`}
+                    >
+                      {isDetailBooked ? (
+                        <CalendarCheck2 className="h-4 w-4" aria-hidden="true" />
+                      ) : isDetailAvailableForBooking ? (
+                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Ban className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </span>
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-bold">
+                        {t.existingBookingsHeading}:{' '}
+                        {isDetailBooked
+                          ? `${detailBookedUserNames ? `${detailBookedUserNames} — ` : ''}${detailBookedTypeMessage}`
+                          : isDetailAvailableForBooking
+                          ? language === 'mr'
+                            ? 'बुकिंग उपलब्ध आहे'
+                            : 'Booking is available'
+                          : detailUnavailableText}
+                      </p>
+                      <p className="text-[11px] opacity-90">
+                        {detailBooking.isSaturday ? t.saturdayRule : t.otherDayRule}
+                      </p>
+                    </div>
                   </div>
 
                   {canBookDetailDate && onSelectAvailableDate && (
