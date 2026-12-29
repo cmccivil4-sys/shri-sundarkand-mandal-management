@@ -55,7 +55,7 @@ The 16 un-timestamped legacy SQL files on `main` are baseline/legacy scripts. Do
 
 GitHub comparison for `main...staging` reports:
 - 55 commits ahead on staging.
-- 188 commits behind staging (main contains 188 commits not present in staging).
+- 188 commits behind main (staging does not contain 188 commits present in main).
 - Status: `diverged`.
 
 Do not merge PR #95 (staging -> main) as a bulk synchronization. It is a large divergent branch integration and must be decomposed into reviewed, feature-scoped changes.
@@ -126,3 +126,52 @@ Production migration execution remains blocked until:
 ## Audit conclusion
 
 The current migration history is not safe to synchronize automatically. The discrepancy is not simply a missing set of migrations: the two environments have independent historical naming, re-timestamping, and environment-specific changes. The correct next action is source-SQL recovery plus read-only schema comparison, not bulk migration replay or history repair.
+
+## Read-only live schema comparison (added 2026-12-29)
+
+A read-only inspection of the `public` schema, RLS policies, public-schema functions and installed extensions was completed for both projects.
+
+### Tables and columns
+
+| Comparison | Production | Staging |
+|---|---:|---:|
+| Public tables | 20 | 31 |
+| Public RLS policies | 36 | 63 |
+| Public functions | 116 | 120 |
+| SECURITY DEFINER public functions | 68 | 71 |
+
+Table differences:
+- Production-only table: `path_bookings_legacy` (legacy booking table).
+- Staging-only tables (12): `bhajan_library_items`, `sundarkand_reader_sections`, `sundarkand_reader_bookmarks`, `mandal_music_playlists`, `mandal_music_playlist_items`, `birthday_notification_settings`, `birthday_notification_logs`, `app_release_metadata`, `mandal_notifications`, `bhajan_library_upload_sessions`, `birthday_notification_sms_webhook_tokens`, `birthday_notification_sms_events`.
+- Two shared tables have staging-only columns:
+  - `programs.related_links`.
+  - `mandal_directory_members.date_of_birth`, `birthday_sms_opt_in`, `birthday_sms_opt_in_at`, `birthday_sms_consent_method`.
+
+### RLS policy comparison
+
+- The 36 Production policies matched by table and policy name have identical policy definitions in Staging.
+- Staging has 31 additional policies associated mainly with its extra Bhajan, Sundarkand reader, music, notification and release-metadata tables.
+- Production has four policies on `path_bookings_legacy`, which does not exist in Staging.
+- This is a structural feature difference, not evidence that either environment is automatically safe or unsafe. Each additional policy still needs review against the intended role matrix.
+
+### Function and execute-permission differences
+
+- Production has 116 public-schema functions; Staging has 120.
+- Production has 68 SECURITY DEFINER functions; Staging has 71.
+- Production has four legacy path-booking functions not found in Staging: `decide_path_booking`, `delete_path_booking`, `get_path_booking_availability`, and `validate_path_booking_rules`.
+- Staging has additional V2 reader/search, member dashboard, and other functions absent from Production.
+- The common `get_mandal_financial_summary(uuid,text)` and `submit_expense_for_approval(...)` functions have EXECUTE for `authenticated` in Production but not in Staging. Their function bodies include `auth.uid()` and active-member checks, but this permission difference can still cause frontend behavior to differ between environments.
+- Production's `validate_path_booking_rules()` is a SECURITY DEFINER trigger function with the default function ACL, which means the default PUBLIC execute grant is present. It returns `trigger` and is not a normal RPC entry point, but the grant should be reviewed and narrowed as a security-hygiene item.
+- The comparison found no anonymous EXECUTE on the inspected SECURITY DEFINER functions in Staging. The Production trigger-function grant above is the one anonymous EXECUTE difference identified in this comparison.
+
+### Installed extension differences
+
+- Staging has `pg_cron` 1.6.4 and `pg_net` 0.20.4 installed.
+- Production did not report either extension as installed.
+- This is relevant to the birthday scheduler/worker implementation. Do not install extensions in Production until their exact use, configuration, required secrets, job definitions and operational readiness have been verified.
+
+### Interpretation
+
+The live schema comparison confirms that Staging is not simply a newer copy of Production. It contains the V2 Bhajan/reader/music/notification schema and additional functions/policies/extensions, while Production retains a legacy booking table and functions. The environments also differ in two shared table definitions and two authenticated function grants.
+
+No change was made to resolve these differences. They must be reconciled feature-by-feature, with special attention to the role matrix, storage access, scheduled jobs, and the legacy-to-V2 booking transition.
