@@ -1,3 +1,4 @@
+import sundarkandText from '../data/sundarkand.json';
 import type { SundarkandBookmark, SundarkandSourcePackage } from '../utils/bhajan';
 
 export interface SundarkandReaderPreferences {
@@ -31,7 +32,13 @@ const DEFAULT_PREFS: SundarkandReaderPreferences = {
 export const sundarkandReaderService: SundarkandReaderAdapter = {
   async loadApprovedSource() {
     return {
-      source: null,
+      source: {
+        approvedByMandal: false,
+        sourceTitle: sundarkandText.title,
+        version: 'offline-original-text-1',
+        updatedAt: '2026-12-29',
+        verses: sundarkandText.verses as SundarkandSourcePackage['verses'],
+      },
       backendConnected: false,
     };
   },
