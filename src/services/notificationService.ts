@@ -78,14 +78,6 @@ function readLocalPreviewNotifications(): MandalNotification[] {
   }
 }
 
-function writeLocalPreviewNotifications(items: MandalNotification[]): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(LOCAL_PREVIEW_KEY, JSON.stringify(sortNotifications(items)));
-  } catch {
-    // Ignore storage errors
-  }
-}
 
 async function resolveActorContext(): Promise<{
   mandalId: string;
