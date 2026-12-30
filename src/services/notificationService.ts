@@ -250,7 +250,7 @@ export const notificationService = {
       throw new Error('फक्त Admin आणि Co-Admin सूचना हटवू शकतात.');
     }
 
-    if (supabase && !id.startsWith('notif-')) {
+    if (supabase) {
       const { error } = await supabase
         .from('mandal_notice_board')
         .delete()
