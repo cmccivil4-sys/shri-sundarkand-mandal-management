@@ -71,13 +71,8 @@ export function canQueueOfflineAction(
       return false;
 
     case 'transaction':
-      if (
-        operation === 'CREATE_INCOME' ||
-        operation === 'CREATE_EXPENSE' ||
-        operation === 'UPDATE' ||
-        operation === 'CANCEL' ||
-        operation === 'REVIEW'
-      ) {
+      if (operation === 'CREATE_INCOME') return isAdmin;
+      if (operation === 'CREATE_EXPENSE' || operation === 'UPDATE' || operation === 'CANCEL' || operation === 'REVIEW') {
         return isManager;
       }
       return false;
