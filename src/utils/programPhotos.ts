@@ -151,6 +151,32 @@ export async function prepareProgramPhotoForUpload(file: File): Promise<File> {
   }
 }
 
+
+/**
+ * Extracts an object path only from this project's public event-photo URL and
+ * the active Mandal folder. External URLs and traversal attempts are rejected.
+ */
+export function getProgramPhotoObjectPath(
+  imageUrl: string | null | undefined,
+  publicPrefix: string,
+  mandalId: string
+): string | null {
+  if (!imageUrl || !publicPrefix || !mandalId || !imageUrl.startsWith(publicPrefix)) return null;
+  const encodedPath = imageUrl.slice(publicPrefix.length).split(/[?#]/, 1)[0];
+  let objectPath: string;
+  try {
+    objectPath = decodeURIComponent(encodedPath);
+  } catch {
+    return null;
+  }
+  const segments = objectPath.split('/');
+  if (
+    !objectPath.startsWith(`${mandalId}/`) ||
+    segments.some((segment) => !segment || segment === '.' || segment === '..')
+  ) return null;
+  return objectPath;
+}
+
 export function formatProgramPhotoSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
   if (bytes < 1024 * 1024) {
