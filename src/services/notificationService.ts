@@ -37,47 +37,6 @@ interface DbNotificationRow {
   updated_at: string;
 }
 
-const LOCAL_PREVIEW_KEY = 'shri_sundarkand_v1_notifications_local';
-
-function mapDbRow(row: DbNotificationRow): MandalNotification {
-  return {
-    id: row.id,
-    title: row.title,
-    message: row.message,
-    category: row.category,
-    pinned: Boolean(row.pinned),
-    createdByUserId: row.created_by ?? undefined,
-    createdByName: row.created_by_name ?? undefined,
-    createdByRole: row.created_by_role ?? undefined,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-function isMissingBackendRelation(error: unknown): boolean {
-  const msg = String((error as { message?: string })?.message ?? '');
-  const code = String((error as { code?: string })?.code ?? '');
-  return (
-    code === '42P01' ||
-    code === 'PGRST205' ||
-    code === 'PGRST202' ||
-    code === '42883' ||
-    /does not exist|schema cache|not found/i.test(msg)
-  );
-}
-
-function readLocalPreviewNotifications(): MandalNotification[] {
-  try {
-    if (typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem(LOCAL_PREVIEW_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? sortNotifications(parsed as MandalNotification[]) : [];
-  } catch {
-    return [];
-  }
-}
-
 
 async function resolveActorContext(): Promise<{
   mandalId: string;
@@ -108,7 +67,7 @@ export const notificationService = {
       if (cached) {
         return { items: sortNotifications(cached.data), backendConnected: false };
       }
-      return { items: readLocalPreviewNotifications(), backendConnected: false };
+      return { items: [], backendConnected: false };
     }
 
     if (supabase) {
@@ -150,7 +109,7 @@ export const notificationService = {
       }
     }
 
-    return { items: readLocalPreviewNotifications(), backendConnected: false };
+    return { items: [], backendConnected: false };
   },
 
   async createNotification(input: NotificationInput): Promise<{
