@@ -47,6 +47,7 @@ type ProgramRow = {
   notify_enabled?: boolean | null;
   notify_version?: number | null;
   image_url: string | null;
+  related_links?: Program['relatedLinks'] | null;
 };
 
 const map = (r: ProgramRow): Program => ({
@@ -66,13 +67,13 @@ const map = (r: ProgramRow): Program => ({
   notifyEnabled: Boolean(r.notify_enabled),
   notifyVersion: typeof r.notify_version === 'number' ? r.notify_version : 1,
   imageUrl: r.image_url ?? undefined,
+  relatedLinks: Array.isArray(r.related_links)
+    ? r.related_links.filter(
+        (link): link is { label: string; url: string } =>
+          Boolean(link) && typeof link.label === 'string' && typeof link.url === 'string'
+      )
+    : undefined,
 });
-
-function isMissingColumnError(error: unknown): boolean {
-  const msg = String((error as { message?: string })?.message ?? '');
-  const code = String((error as { code?: string })?.code ?? '');
-  return code === '42703' || code === 'PGRST204' || /column .* does not exist|schema cache/i.test(msg);
-}
 
 async function context() {
   if (!supabase) throw new Error('Supabase configuration is missing.');
@@ -179,13 +180,10 @@ export async function createCloudProgram(
       recurrence_rule: input.recurrenceRule ?? 'NONE',
       notify_enabled: Boolean(input.notifyEnabled),
       notify_version: 1,
+      related_links: input.relatedLinks ?? null,
     };
 
-    let { data, error } = await db.from('programs').insert(extendedPayload).select('*').single();
-    if (error && isMissingColumnError(error)) {
-      // Graceful compatibility before the latest SQL migration is pushed
-      ({ data, error } = await db.from('programs').insert(basePayload).select('*').single());
-    }
+    const { data, error } = await db.from('programs').insert(extendedPayload).select('*').single();
     if (error) throw error;
 
     const created = map(data as ProgramRow);
@@ -272,19 +270,17 @@ export async function updateCloudProgram(
     if (input.visibility !== undefined) extendedPatch.visibility = input.visibility;
     if (input.recurrenceRule !== undefined) extendedPatch.recurrence_rule = input.recurrenceRule;
     if (input.notifyEnabled !== undefined) extendedPatch.notify_enabled = Boolean(input.notifyEnabled);
+    if (input.relatedLinks !== undefined) extendedPatch.related_links = input.relatedLinks;
     if (scheduleChanged && typeof currentRow.notify_version === 'number') {
       extendedPatch.notify_version = currentRow.notify_version + 1;
     }
 
-    let { data, error } = await db
+    const { data, error } = await db
       .from('programs')
       .update(extendedPatch)
       .eq('id', id)
       .select('*')
       .single();
-    if (error && isMissingColumnError(error)) {
-      ({ data, error } = await db.from('programs').update(basePatch).eq('id', id).select('*').single());
-    }
     if (error) throw error;
 
     const updated = map(data as ProgramRow);
