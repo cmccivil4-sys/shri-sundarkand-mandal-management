@@ -600,6 +600,7 @@ const Programs: React.FC = () => {
   const [transactions, setTransactions] = useState<LedgerRow[]>([]);
   const [settings, setSettings] = useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [canAddIncome, setCanAddIncome] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -715,8 +716,10 @@ const Programs: React.FC = () => {
     if (!silent) setLoading(true);
     try {
       const ctx = await getActiveMandalContext();
-      const canManage = getRolePermissions(ctx.role).canManagePrograms;
+      const permissions = getRolePermissions(ctx.role);
+      const canManage = permissions.canManagePrograms;
       setIsAdmin(canManage);
+      setCanAddIncome(permissions.canAddIncome);
 
       const [programList, txList, cloudSettings] = await Promise.all([
         listCloudPrograms(),
@@ -2166,7 +2169,7 @@ const Programs: React.FC = () => {
             {/* Add Income / Expense locked strictly to selectedProgram.id */}
             {selectedProgram.status !== 'COMPLETED' && (
               <div className="flex flex-wrap items-center gap-2">
-                {isAdmin && (
+                {canAddIncome && (
                   <button
                     type="button"
                     onClick={() => setEntryMode((m) => (m === 'INCOME' ? 'NONE' : 'INCOME'))}
@@ -2195,7 +2198,7 @@ const Programs: React.FC = () => {
               </div>
             )}
 
-            {entryMode === 'INCOME' && isAdmin && selectedProgram.status !== 'COMPLETED' && (
+            {entryMode === 'INCOME' && canAddIncome && selectedProgram.status !== 'COMPLETED' && (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3">
                 <h4 className="mb-2 text-sm font-semibold text-emerald-900">
                   नवीन जमा नोंद — {selectedProgram.name}
