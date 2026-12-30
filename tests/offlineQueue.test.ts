@@ -61,8 +61,12 @@ test('offline permission matrix strictly enforces Admin, Co-Admin, Member, and U
   assert.equal(canQueueOfflineAction('member', 'path_booking', 'DELETE'), false);
   assert.equal(canQueueOfflineAction('user', 'path_booking', 'DELETE'), false);
 
-  // Hisab / Ledger: Admin & Co-Admin only
-  for (const op of ['CREATE_INCOME', 'CREATE_EXPENSE', 'UPDATE', 'CANCEL', 'REVIEW']) {
+  // Income creation is Admin-only; Co-Admin expense entries remain requests for approval.
+  assert.equal(canQueueOfflineAction('admin', 'transaction', 'CREATE_INCOME'), true);
+  assert.equal(canQueueOfflineAction('sub_admin', 'transaction', 'CREATE_INCOME'), false);
+  assert.equal(canQueueOfflineAction('member', 'transaction', 'CREATE_INCOME'), false);
+  assert.equal(canQueueOfflineAction('user', 'transaction', 'CREATE_INCOME'), false);
+  for (const op of ['CREATE_EXPENSE', 'UPDATE', 'CANCEL', 'REVIEW']) {
     assert.equal(canQueueOfflineAction('admin', 'transaction', op), true);
     assert.equal(canQueueOfflineAction('sub_admin', 'transaction', op), true);
     assert.equal(canQueueOfflineAction('member', 'transaction', op), false);
