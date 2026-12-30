@@ -20,6 +20,8 @@ export interface BaseTransaction {
   updatedAt: string; // timestamp
   cancelled?: boolean;
   cancelReason?: string;
+  syncState?: 'PENDING_SYNC' | 'NEEDS_ATTENTION';
+  syncError?: string;
 }
 
 export interface IncomeTransaction extends BaseTransaction {
@@ -58,6 +60,8 @@ export interface Program {
   notifyVersion?: number;
   imageUrl?: string;
   relatedLinks?: ProgramLink[];
+  syncState?: 'PENDING_SYNC' | 'NEEDS_ATTENTION';
+  syncError?: string;
 }
 
 export interface Summary {
@@ -80,6 +84,8 @@ export interface Member {
   notes?: string;
   createdAt: string;
   updatedAt: string;
+  syncState?: 'PENDING_SYNC' | 'NEEDS_ATTENTION';
+  syncError?: string;
 }
 
 export interface MandalSettings {

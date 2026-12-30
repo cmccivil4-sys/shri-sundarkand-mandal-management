@@ -20,6 +20,8 @@ export interface PathBookingRequest {
   adminNote?: string | null;
   createdAt: string;
   updatedAt: string;
+  syncState?: 'PENDING_SYNC' | 'NEEDS_ATTENTION';
+  syncError?: string;
 }
 
 export interface PathBookingInput {

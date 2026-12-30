@@ -114,13 +114,13 @@ test('Panchang Darshika highlights booked paths and programs in red boxes and re
   assert.ok(emitCalls.length >= 4, `Expected >=4 emitMandalEventsChanged() calls, got ${emitCalls.length}`);
 });
 
-test('TraditionalPanchangCalendar animates month changes like sliding pages with touch swipe and reduced-motion support', () => {
+test('TraditionalPanchangCalendar animates month changes with 3D page flip, touch swipe, and reduced-motion support', () => {
   const calendarSrc = fs.readFileSync(
     path.resolve('src/components/programs/TraditionalPanchangCalendar.tsx'),
     'utf8'
   );
-  assert.match(calendarSrc, /mandal-cal-page-next/);
-  assert.match(calendarSrc, /mandal-cal-page-prev/);
+  assert.match(calendarSrc, /getFlipClassName\(slideDirRef\.current, 'calendar'\)/);
+  assert.match(calendarSrc, /page-flip-stage/);
   assert.match(calendarSrc, /mandal-cal-title-next/);
   assert.match(calendarSrc, /mandal-cal-title-prev/);
   assert.match(calendarSrc, /onTouchStart=\{handleTouchStart\}/);
@@ -129,9 +129,9 @@ test('TraditionalPanchangCalendar animates month changes like sliding pages with
   assert.match(calendarSrc, /key=\{`list-\$\{viewYear\}-\$\{viewMonth\}`\}/);
 
   const cssSrc = fs.readFileSync(path.resolve('src/index.css'), 'utf8');
-  assert.match(cssSrc, /@keyframes mandal-cal-slide-next/);
-  assert.match(cssSrc, /@keyframes mandal-cal-slide-prev/);
-  assert.match(cssSrc, /prefers-reduced-motion: reduce[\s\S]*\.mandal-cal-page-next/);
+  assert.match(cssSrc, /@keyframes cal-book-flip-next/);
+  assert.match(cssSrc, /@keyframes cal-book-flip-prev/);
+  assert.match(cssSrc, /prefers-reduced-motion: reduce[\s\S]*\.cal-flip-next/);
 });
 
 test('Single unified calendar handles Panchang, Programs, and both Path Booking types with zero duplicate calendars', () => {

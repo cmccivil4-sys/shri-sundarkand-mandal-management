@@ -1,11 +1,26 @@
 import { supabase } from '../lib/supabase';
 import type { Member } from '../types/Transaction';
 import {
+  isBrowserOffline,
   isLikelyNetworkError,
   readOfflineCache,
+  readOfflineSnapshotAsync,
   writeOfflineCache,
   type CachedMandalContext,
 } from '../utils/offlineCache';
+import { idbGetAllQueueItems } from '../utils/offlineDb';
+import {
+  canQueueOfflineAction,
+  createTempOfflineId,
+  isTempOfflineId,
+  mergePendingMembersIntoList,
+  offlinePermissionDeniedMessage,
+} from '../utils/offlineQueue';
+import { enqueueOfflineAction } from './offlineSyncService';
+
+interface OfflineCallOptions {
+  skipOfflineQueue?: boolean;
+}
 
 type DirectoryRow = {
   id: string; name: string; designation: string; phone: string | null;
@@ -71,8 +86,20 @@ async function context() {
   if(m.length > 1) throw new Error('एकापेक्षा जास्त सक्रिय मंडळ सदस्यत्वे आढळली. कृपया मुख्य प्रशासकाशी संपर्क साधा.');
   return {db:supabase,userId:u.user.id,mandalId:m[0].mandal_id};
 }
+function getCachedActor(): CachedMandalContext | null {
+  return readOfflineCache<CachedMandalContext>('mandal_context')?.data ?? null;
+}
+
 export async function listCloudMembers():Promise<Member[]> {
-  let mandalId: string | undefined;
+  let mandalId: string | undefined = getCachedActor()?.mandalId;
+  const mergePending = async (members: Member[], mId?: string) => {
+    const queueItems = await idbGetAllQueueItems();
+    return mergePendingMembersIntoList(members, queueItems, mId);
+  };
+  if (isBrowserOffline()) {
+    const cached = await readOfflineSnapshotAsync<Member[]>('members', mandalId ? { mandalId } : undefined);
+    if (cached) return mergePending(cached.data, mandalId);
+  }
   try {
     const ctx = await context();
     mandalId = ctx.mandalId;
@@ -84,7 +111,7 @@ export async function listCloudMembers():Promise<Member[]> {
     if (error) throw error;
     const members = (data ?? []).map((r: DirectoryRow) => mapMember(r));
     writeOfflineCache('members', members, { mandalId });
-    return members;
+    return mergePending(members, mandalId);
   } catch (err) {
     if (isLikelyNetworkError(err)) {
       let targetMandalId = mandalId;
@@ -95,73 +122,195 @@ export async function listCloudMembers():Promise<Member[]> {
           targetMandalId = readOfflineCache<CachedMandalContext>('mandal_context', { userId })?.data.mandalId;
         }
       }
-      const cached = readOfflineCache<Member[]>('members', targetMandalId ? { mandalId: targetMandalId } : undefined);
-      if (cached) return cached.data;
+      const cached = await readOfflineSnapshotAsync<Member[]>('members', targetMandalId ? { mandalId: targetMandalId } : undefined);
+      if (cached) return mergePending(cached.data, targetMandalId);
     }
     throw formatDirectoryError(err, 'सभासद निर्देशिका लोड करता आली नाही.');
   }
 }
-export async function createCloudMember(input:Omit<Member,'id'|'createdAt'|'updatedAt'>):Promise<Member> {
+export async function createCloudMember(
+  input:Omit<Member,'id'|'createdAt'|'updatedAt'>,
+  options?: OfflineCallOptions
+):Promise<Member> {
   const trimmedName = input.name.trim();
   if (!trimmedName) throw new Error('कृपया सभासदाचे पूर्ण नाव प्रविष्ट करा.');
-  const {db,userId,mandalId}=await context();
-  const {data,error}=await db.from('mandal_directory_members').insert({
-    mandal_id:mandalId,name:trimmedName,designation:input.role?.trim()||'सदस्य',
-    phone:input.phone?.trim()||null,email:input.email?.trim()||null,address:input.address?.trim()||null,
-    joined_date:input.joinedDate||null,active:input.active,notes:input.notes?.trim()||null,created_by:userId
-  }).select('*').single();
-  if(error) throw formatDirectoryError(error, 'सभासद नोंद जतन करता आली नाही.');
-  return mapMember(data as DirectoryRow);
-}
-export async function updateCloudMember(id:string,updates:Partial<Member>):Promise<Member> {
-  const {db,userId,mandalId}=await context();
-  const patch:Record<string,unknown>={updated_by:userId};
-  if(updates.name!==undefined) {
-    const trimmedName = updates.name.trim();
-    if (!trimmedName) throw new Error('कृपया सभासदाचे पूर्ण नाव प्रविष्ट करा.');
-    patch.name=trimmedName;
+
+  const queueOffline = async (): Promise<Member> => {
+    const actor = getCachedActor();
+    if (!actor) throw new Error('ऑफलाइन सभासद नोंद करण्यासाठी आधी ऑनलाइन Sign in आवश्यक आहे.');
+    if (!canQueueOfflineAction(actor.role, 'member', 'CREATE')) {
+      throw new Error(offlinePermissionDeniedMessage('member'));
+    }
+    const tempId = createTempOfflineId('member');
+    const queued = await enqueueOfflineAction({
+      entity: 'member',
+      operation: 'CREATE',
+      payload: { ...input, name: trimmedName } as unknown as Record<string, unknown>,
+      mandalId: actor.mandalId,
+      userId: actor.userId,
+      role: actor.role,
+      tempId,
+      label: `नवीन सभासद: ${trimmedName}`,
+    });
+    return {
+      ...input,
+      id: queued.tempId ?? tempId,
+      name: trimmedName,
+      role: input.role?.trim() || 'सदस्य',
+      createdAt: queued.createdAt,
+      updatedAt: queued.updatedAt,
+      syncState: 'PENDING_SYNC',
+    };
+  };
+
+  if (!options?.skipOfflineQueue && isBrowserOffline()) {
+    return queueOffline();
   }
-  if(updates.role!==undefined) patch.designation=updates.role.trim()||'सदस्य';
-  if(updates.phone!==undefined) patch.phone=updates.phone.trim()||null;
-  if(updates.email!==undefined) patch.email=updates.email.trim()||null;
-  if(updates.address!==undefined) patch.address=updates.address.trim()||null;
-  if(updates.joinedDate!==undefined) patch.joined_date=updates.joinedDate||null;
-  if(updates.active!==undefined) patch.active=updates.active;
-  if(updates.notes!==undefined) patch.notes=updates.notes.trim()||null;
-  const {data,error}=await db
-    .from('mandal_directory_members')
-    .update(patch)
-    .eq('id',id)
-    .eq('mandal_id',mandalId)
-    .select('*')
-    .single();
-  if(error) throw formatDirectoryError(error, 'सभासद माहिती अद्यतनित करता आली नाही.');
-  return mapMember(data as DirectoryRow);
+
+  try {
+    const {db,userId,mandalId}=await context();
+    const {data,error}=await db.from('mandal_directory_members').insert({
+      mandal_id:mandalId,name:trimmedName,designation:input.role?.trim()||'सदस्य',
+      phone:input.phone?.trim()||null,email:input.email?.trim()||null,address:input.address?.trim()||null,
+      joined_date:input.joinedDate||null,active:input.active,notes:input.notes?.trim()||null,created_by:userId
+    }).select('*').single();
+    if(error) throw formatDirectoryError(error, 'सभासद नोंद जतन करता आली नाही.');
+    return mapMember(data as DirectoryRow);
+  } catch (err) {
+    if (!options?.skipOfflineQueue && isLikelyNetworkError(err)) {
+      return queueOffline();
+    }
+    throw err;
+  }
+}
+export async function updateCloudMember(
+  id:string,
+  updates:Partial<Member>,
+  options?: OfflineCallOptions
+):Promise<Member> {
+  if (updates.name !== undefined && !updates.name.trim()) {
+    throw new Error('कृपया सभासदाचे पूर्ण नाव प्रविष्ट करा.');
+  }
+
+  const queueOffline = async (): Promise<Member> => {
+    const actor = getCachedActor();
+    if (!actor) throw new Error('ऑफलाइन संपादनासाठी आधी ऑनलाइन Sign in आवश्यक आहे.');
+    if (!canQueueOfflineAction(actor.role, 'member', 'UPDATE')) {
+      throw new Error(offlinePermissionDeniedMessage('member'));
+    }
+    const cached = await readOfflineSnapshotAsync<Member[]>('members', { mandalId: actor.mandalId });
+    const existing = cached?.data.find((m) => m.id === id);
+    const queued = await enqueueOfflineAction({
+      entity: 'member',
+      operation: 'UPDATE',
+      targetId: id,
+      payload: updates as unknown as Record<string, unknown>,
+      mandalId: actor.mandalId,
+      userId: actor.userId,
+      role: actor.role,
+      label: `सभासद संपादन: ${updates.name?.trim() || existing?.name || id.slice(0, 8)}`,
+    });
+    return {
+      ...(existing ?? { id, name: updates.name ?? '', active: true, createdAt: queued.createdAt, updatedAt: queued.updatedAt }),
+      ...updates,
+      id,
+      updatedAt: queued.updatedAt,
+      syncState: 'PENDING_SYNC',
+    };
+  };
+
+  if (!options?.skipOfflineQueue && (isBrowserOffline() || isTempOfflineId(id))) {
+    return queueOffline();
+  }
+
+  try {
+    const {db,userId,mandalId}=await context();
+    const patch:Record<string,unknown>={updated_by:userId};
+    if(updates.name!==undefined) {
+      patch.name=updates.name.trim();
+    }
+    if(updates.role!==undefined) patch.designation=updates.role.trim()||'सदस्य';
+    if(updates.phone!==undefined) patch.phone=updates.phone.trim()||null;
+    if(updates.email!==undefined) patch.email=updates.email.trim()||null;
+    if(updates.address!==undefined) patch.address=updates.address.trim()||null;
+    if(updates.joinedDate!==undefined) patch.joined_date=updates.joinedDate||null;
+    if(updates.active!==undefined) patch.active=updates.active;
+    if(updates.notes!==undefined) patch.notes=updates.notes.trim()||null;
+    const {data,error}=await db
+      .from('mandal_directory_members')
+      .update(patch)
+      .eq('id',id)
+      .eq('mandal_id',mandalId)
+      .select('*')
+      .single();
+    if(error) throw formatDirectoryError(error, 'सभासद माहिती अद्यतनित करता आली नाही.');
+    return mapMember(data as DirectoryRow);
+  } catch (err) {
+    if (!options?.skipOfflineQueue && isLikelyNetworkError(err)) {
+      return queueOffline();
+    }
+    throw err;
+  }
 }
 
-export async function deleteCloudMember(id: string, reason?: string): Promise<void> {
-  const { db, mandalId } = await context();
-  const { error } = await db.rpc('delete_mandal_directory_member', {
-    p_mandal_id: mandalId,
-    p_member_id: id,
-    p_reason: reason?.trim() || null,
-  });
-  if (!error) return;
-  if (error.code === 'PGRST202' || (error.message ?? '').includes('Could not find the function')) {
-    const { data: deletedRows, error: deleteError } = await db
-      .from('mandal_directory_members')
-      .delete()
-      .eq('id', id)
-      .eq('mandal_id', mandalId)
-      .select('id');
-    if (deleteError) {
-      throw new Error('सभासद हटवण्यासाठी मुख्य प्रशासक परवानगी आणि Supabase migration 13_main_admin_delete_member.sql लागू असणे आवश्यक आहे.');
+export async function deleteCloudMember(
+  id: string,
+  reason?: string,
+  options?: OfflineCallOptions
+): Promise<void> {
+  const queueOffline = async (): Promise<void> => {
+    const actor = getCachedActor();
+    if (!actor) throw new Error('ऑफलाइन हटवण्यासाठी आधी ऑनलाइन Sign in आवश्यक आहे.');
+    if (!canQueueOfflineAction(actor.role, 'member', 'DELETE')) {
+      throw new Error(offlinePermissionDeniedMessage('member'));
     }
-    if (!deletedRows || deletedRows.length === 0) {
-      throw new Error('फक्त मुख्य प्रशासक (Main Admin) सभासद कायमचे हटवू शकतात किंवा हा सभासद आढळला नाही.');
-    }
+    await enqueueOfflineAction({
+      entity: 'member',
+      operation: 'DELETE',
+      targetId: id,
+      payload: { id, reason },
+      mandalId: actor.mandalId,
+      userId: actor.userId,
+      role: actor.role,
+      label: `सभासद हटवणे: ${id.slice(0, 8)}`,
+    });
+  };
+
+  if (!options?.skipOfflineQueue && (isBrowserOffline() || isTempOfflineId(id))) {
+    await queueOffline();
     return;
   }
-  throw formatDirectoryError(error, 'सभासद हटवता आला नाही.');
+
+  try {
+    const { db, mandalId } = await context();
+    const { error } = await db.rpc('delete_mandal_directory_member', {
+      p_mandal_id: mandalId,
+      p_member_id: id,
+      p_reason: reason?.trim() || null,
+    });
+    if (!error) return;
+    if (error.code === 'PGRST202' || (error.message ?? '').includes('Could not find the function')) {
+      const { data: deletedRows, error: deleteError } = await db
+        .from('mandal_directory_members')
+        .delete()
+        .eq('id', id)
+        .eq('mandal_id', mandalId)
+        .select('id');
+      if (deleteError) {
+        throw new Error('सभासद हटवण्यासाठी मुख्य प्रशासक परवानगी आणि Supabase migration 13_main_admin_delete_member.sql लागू असणे आवश्यक आहे.');
+      }
+      if (!deletedRows || deletedRows.length === 0) {
+        throw new Error('फक्त मुख्य प्रशासक (Main Admin) सभासद कायमचे हटवू शकतात किंवा हा सभासद आढळला नाही.');
+      }
+      return;
+    }
+    throw formatDirectoryError(error, 'सभासद हटवता आला नाही.');
+  } catch (err) {
+    if (!options?.skipOfflineQueue && isLikelyNetworkError(err)) {
+      await queueOffline();
+      return;
+    }
+    throw err;
+  }
 }
 

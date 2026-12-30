@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { LockKeyhole, LogOut } from 'lucide-react';
+import { LockKeyhole, LogOut, RefreshCw } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { usePinVerification } from '../../contexts/PinVerificationContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -8,6 +8,7 @@ import { getRouteHeaderTitle } from '../../utils/i18n';
 import { LanguageSelector } from '../common/LanguageSelector';
 import { MandalLogo } from '../common/BrandAssets';
 import { clearOfflineCache } from '../../utils/offlineCache';
+import { emitLiveRefreshRequested, getPullRefreshStrings } from '../../utils/pullToRefresh';
 
 export const Header: React.FC = () => {
   const location = useLocation();
@@ -31,6 +32,15 @@ export const Header: React.FC = () => {
   }, []);
 
   const title = getRouteHeaderTitle(location.pathname, language);
+  const refreshStrings = getPullRefreshStrings(language);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefreshClick = () => {
+    setRefreshing(true);
+    emitLiveRefreshRequested();
+    window.setTimeout(() => setRefreshing(false), 900);
+  };
+
   const signOut = async () => {
     clearOfflineCache();
     if (supabase) await supabase.auth.signOut();
@@ -51,6 +61,21 @@ export const Header: React.FC = () => {
         <span className="hidden xl:block max-w-52 truncate text-[13px] text-[#F3E2B8]" data-no-translate>
           {email}
         </span>
+        <button
+          type="button"
+          onClick={handleRefreshClick}
+          data-no-translate
+          data-testid="header-refresh-btn"
+          aria-label={refreshStrings.headerAria}
+          title={refreshStrings.headerAria}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-gold-light/50 bg-maroon-dark/50 px-2 sm:px-2.5 py-1.5 sm:py-2 text-xs sm:text-[13px] lg:text-sm font-medium text-[#FFF9EC] hover:bg-maroon-dark transition whitespace-nowrap shrink-0"
+        >
+          <RefreshCw
+            className={`h-3.5 w-3.5 sm:h-4 sm:w-4 text-gold-light ${refreshing ? 'animate-spin' : ''}`}
+            aria-hidden="true"
+          />
+          <span className="hidden lg:inline">{refreshStrings.headerLabel}</span>
+        </button>
         <LanguageSelector variant="header" />
         <button
           type="button"

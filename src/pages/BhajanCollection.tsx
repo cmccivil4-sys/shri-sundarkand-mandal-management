@@ -33,6 +33,13 @@ import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { getRolePermissions } from '../utils/rolePermissions';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import {
+  getAdjacentIndex,
+  getFlipClassName,
+  isHorizontalFlipSwipe,
+  type FlipDirection,
+} from '../utils/pageFlip';
+import { toDevanagariDigits } from '../utils/marathiCalendar';
+import {
   DEFAULT_BHAJAN_COLLECTION_COVER,
   applyBhajanOrder,
   filterBhajanDocuments,
@@ -99,6 +106,8 @@ const BhajanCollection: React.FC = () => {
 
   // Reader modal for Unicode text
   const [activeDoc, setActiveDoc] = useState<BhajanDocument | null>(null);
+  const [readerFlipDir, setReaderFlipDir] = useState<FlipDirection>('none');
+  const readerTouchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   // Edit Bhajan modal (Admin / Co-Admin only)
   const [editingDoc, setEditingDoc] = useState<BhajanDocument | null>(null);
@@ -322,6 +331,61 @@ const BhajanCollection: React.FC = () => {
       }),
     [documents, debouncedQuery, languageFilter, categoryFilter]
   );
+
+  const readerList = useMemo(() => {
+    if (!activeDoc) return filteredDocs;
+    return filteredDocs.some((d) => d.id === activeDoc.id) ? filteredDocs : documents;
+  }, [activeDoc, filteredDocs, documents]);
+
+  const activeDocIndex = useMemo(() => {
+    if (!activeDoc) return -1;
+    return readerList.findIndex((d) => d.id === activeDoc.id);
+  }, [activeDoc, readerList]);
+
+  const flipReaderTo = useCallback(
+    (direction: 'next' | 'prev') => {
+      if (activeDocIndex < 0 || readerList.length <= 1) return;
+      const targetIdx = getAdjacentIndex(activeDocIndex, readerList.length, direction);
+      if (targetIdx === activeDocIndex || !readerList[targetIdx]) return;
+      setReaderFlipDir(direction);
+      setActiveDoc(readerList[targetIdx]);
+    },
+    [activeDocIndex, readerList]
+  );
+
+  useEffect(() => {
+    if (!activeDoc) {
+      setReaderFlipDir('none');
+      return;
+    }
+    const handleKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        flipReaderTo('next');
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        flipReaderTo('prev');
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [activeDoc, flipReaderTo]);
+
+  const handleReaderTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    const touch = e.touches[0];
+    if (touch) readerTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const handleReaderTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = readerTouchStartRef.current;
+    readerTouchStartRef.current = null;
+    const touch = e.changedTouches[0];
+    if (!start || !touch) return;
+    const swipeDir = isHorizontalFlipSwipe(touch.clientX - start.x, touch.clientY - start.y, 48);
+    if (swipeDir) flipReaderTo(swipeDir);
+  };
 
   const resetUploadForm = () => {
     setTitle('');
@@ -1407,7 +1471,17 @@ const BhajanCollection: React.FC = () => {
         maxWidthClass="max-w-3xl"
       >
         {activeDoc && (
-          <div className="space-y-4">
+          <div
+            data-no-pull-refresh
+            onTouchStart={handleReaderTouchStart}
+            onTouchEnd={handleReaderTouchEnd}
+            className="page-flip-stage space-y-4 overflow-x-hidden"
+          >
+            <div
+              key={activeDoc.id}
+              data-testid="bhajan-reader-page"
+              className={`space-y-4 rounded-xl ${getFlipClassName(readerFlipDir, 'book')}`}
+            >
             {(isSafeCoverImageUrl(activeDoc.coverImageUrl) ||
               (activeDoc.coverTheme && activeDoc.coverTheme !== 'cream')) && (
               <div
@@ -1518,6 +1592,40 @@ const BhajanCollection: React.FC = () => {
                 <p className="mt-2 text-xs text-stone-500">
                   या स्थानिक नोंदीसाठी पूर्ण Unicode मजकूर जोडलेला नाही.
                 </p>
+              </div>
+            )}
+            </div>
+
+            {readerList.length > 1 && activeDocIndex >= 0 && (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-[#D7AD52]/70 bg-[#FFF7E7] px-3 py-2.5">
+                <button
+                  type="button"
+                  onClick={() => flipReaderTo('prev')}
+                  disabled={activeDocIndex <= 0}
+                  data-testid="bhajan-flip-prev-btn"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#D7AD52] bg-white px-3 py-1.5 text-xs font-semibold text-maroon transition hover:bg-cream disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>मागील भजन</span>
+                </button>
+                <div className="text-center">
+                  <span className="inline-block rounded-md bg-white/90 px-2.5 py-0.5 text-xs font-bold text-maroon tabular-nums border border-gold-light/70">
+                    {toDevanagariDigits(activeDocIndex + 1)} / {toDevanagariDigits(readerList.length)}
+                  </span>
+                  <p className="mt-0.5 hidden text-[10.5px] text-[#6B4E3B] sm:block">
+                    पान उलटण्यासाठी स्वाइप करा
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => flipReaderTo('next')}
+                  disabled={activeDocIndex >= readerList.length - 1}
+                  data-testid="bhajan-flip-next-btn"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-lg bg-maroon px-3.5 py-1.5 text-xs font-semibold text-[#FFF9EC] shadow-sm transition hover:bg-[#5c1618] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <span>पुढील भजन</span>
+                  <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </button>
               </div>
             )}
           </div>

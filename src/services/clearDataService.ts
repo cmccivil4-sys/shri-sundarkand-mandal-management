@@ -10,6 +10,8 @@
  * The function never touches any unrelated storage (other sites' LocalStorage,
  * other IndexedDB databases, or source code files).
  */
+import { deleteOfflineDatabase } from '../utils/offlineDb';
+
 export async function clearAllAppData(): Promise<{
   localStorageRemoved: string[];
   indexedDbDeleted: boolean;
@@ -76,7 +78,12 @@ export async function clearAllAppData(): Promise<{
 
   try {
     const dbDeleted = await Promise.race([deletePromise, timeoutPromise]);
-    return { localStorageRemoved: removedKeys, indexedDbDeleted: dbDeleted };
+    const offlineDb = await deleteOfflineDatabase();
+    return {
+      localStorageRemoved: removedKeys,
+      indexedDbDeleted: dbDeleted && offlineDb.deleted,
+      ...(offlineDb.error ? { error: offlineDb.error } : {}),
+    };
   } catch (e) {
     return { localStorageRemoved: removedKeys, indexedDbDeleted: false, error: (e as Error).message };
   }

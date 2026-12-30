@@ -203,6 +203,150 @@
   .mandal-cal-title-prev {
     animation: mandal-cal-title-slide-prev 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+
+  /* 3D Page-Flip System (Bhajans, Sundarkand Granth, and Calendar) */
+  .page-flip-stage {
+    perspective: 1400px;
+    perspective-origin: center center;
+  }
+
+  .page-flip-next,
+  .page-flip-prev {
+    position: relative;
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+    will-change: transform, opacity;
+  }
+
+  .page-flip-next {
+    transform-origin: left center;
+    animation: granth-flip-next 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .page-flip-prev {
+    transform-origin: right center;
+    animation: granth-flip-prev 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .page-flip-next::after,
+  .page-flip-prev::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    opacity: 0;
+    animation: granth-page-sheen 460ms ease-out both;
+  }
+
+  .page-flip-next::after {
+    background: linear-gradient(
+      90deg,
+      rgba(90, 32, 12, 0.16) 0%,
+      rgba(255, 248, 224, 0.28) 22%,
+      rgba(255, 255, 255, 0) 58%
+    );
+  }
+
+  .page-flip-prev::after {
+    background: linear-gradient(
+      270deg,
+      rgba(90, 32, 12, 0.16) 0%,
+      rgba(255, 248, 224, 0.28) 22%,
+      rgba(255, 255, 255, 0) 58%
+    );
+  }
+
+  .cal-flip-next,
+  .cal-flip-prev {
+    position: relative;
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+    will-change: transform, opacity;
+  }
+
+  .cal-flip-next {
+    transform-origin: left center;
+    animation: cal-book-flip-next 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .cal-flip-prev {
+    transform-origin: right center;
+    animation: cal-book-flip-prev 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes granth-flip-next {
+  0% {
+    opacity: 0.25;
+    transform: rotateY(-30deg) translate3d(18px, 0, 0) scale(0.97);
+    box-shadow: -18px 8px 30px -14px rgba(78, 18, 18, 0.38);
+  }
+  55% {
+    opacity: 0.96;
+    transform: rotateY(4deg) translate3d(-2px, 0, 0) scale(1.002);
+  }
+  100% {
+    opacity: 1;
+    transform: rotateY(0deg) translate3d(0, 0, 0) scale(1);
+    box-shadow: 0 0 0 rgba(78, 18, 18, 0);
+  }
+}
+
+@keyframes granth-flip-prev {
+  0% {
+    opacity: 0.25;
+    transform: rotateY(30deg) translate3d(-18px, 0, 0) scale(0.97);
+    box-shadow: 18px 8px 30px -14px rgba(78, 18, 18, 0.38);
+  }
+  55% {
+    opacity: 0.96;
+    transform: rotateY(-4deg) translate3d(2px, 0, 0) scale(1.002);
+  }
+  100% {
+    opacity: 1;
+    transform: rotateY(0deg) translate3d(0, 0, 0) scale(1);
+    box-shadow: 0 0 0 rgba(78, 18, 18, 0);
+  }
+}
+
+@keyframes granth-page-sheen {
+  0% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+@keyframes cal-book-flip-next {
+  0% {
+    opacity: 0.22;
+    transform: rotateY(-24deg) translate3d(20px, 0, 0) scale(0.975);
+    box-shadow: -20px 10px 34px -14px rgba(19, 60, 117, 0.34);
+  }
+  60% {
+    opacity: 0.98;
+    transform: rotateY(2.5deg) translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: rotateY(0deg) translate3d(0, 0, 0) scale(1);
+    box-shadow: 0 0 0 rgba(19, 60, 117, 0);
+  }
+}
+
+@keyframes cal-book-flip-prev {
+  0% {
+    opacity: 0.22;
+    transform: rotateY(24deg) translate3d(-20px, 0, 0) scale(0.975);
+    box-shadow: 20px 10px 34px -14px rgba(19, 60, 117, 0.34);
+  }
+  60% {
+    opacity: 0.98;
+    transform: rotateY(-2.5deg) translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: rotateY(0deg) translate3d(0, 0, 0) scale(1);
+    box-shadow: 0 0 0 rgba(19, 60, 117, 0);
+  }
 }
 
 @keyframes mandal-card-enter {
@@ -281,7 +425,13 @@
   .mandal-cal-page-next,
   .mandal-cal-page-prev,
   .mandal-cal-title-next,
-  .mandal-cal-title-prev {
+  .mandal-cal-title-prev,
+  .page-flip-next,
+  .page-flip-prev,
+  .page-flip-next::after,
+  .page-flip-prev::after,
+  .cal-flip-next,
+  .cal-flip-prev {
     animation: none !important;
     transition: none !important;
     transform: none !important;

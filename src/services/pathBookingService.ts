@@ -11,6 +11,23 @@ import {
   type PathBookingType,
 } from '../utils/pathBooking';
 import { emitMandalEventsChanged } from '../utils/eventCalendarSync';
+import {
+  isBrowserOffline,
+  isLikelyNetworkError,
+  readOfflineCache,
+  readOfflineSnapshotAsync,
+  writeOfflineCache,
+  type CachedMandalContext,
+} from '../utils/offlineCache';
+import { idbGetAllQueueItems } from '../utils/offlineDb';
+import {
+  canQueueOfflineAction,
+  createTempOfflineId,
+  isTempOfflineId,
+  mergePendingBookingsIntoList,
+  offlinePermissionDeniedMessage,
+} from '../utils/offlineQueue';
+import { enqueueOfflineAction } from './offlineSyncService';
 
 export interface PathBookingListResult {
   items: PathBookingRequest[];
@@ -22,6 +39,10 @@ export interface PathBookingSlotOption {
   id: string;
   startTime: string;
   endTime: string;
+}
+
+interface OfflineCallOptions {
+  skipOfflineQueue?: boolean;
 }
 
 const toV2Type = (type: PathBookingType, venueType?: string): V2BookingType =>
@@ -42,13 +63,18 @@ function toBookingModel(row: V2PathBookingRequest): PathBookingRequest {
     startTime: row.startTime,
     endTime: row.endTime,
     address: row.address ?? '',
-    participantsCount: row.participantsCount ?? 1,
+    participantsCount: 1,
     notes: row.specialInstructions ?? undefined,
     status: row.status as PathBookingStatus,
     adminNote: row.adminNotes ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+function getCachedActor(): CachedMandalContext | null {
+  const entry = readOfflineCache<CachedMandalContext>('mandal_context');
+  return entry?.data ?? null;
 }
 
 async function getRequest(id: string): Promise<PathBookingRequest> {
@@ -58,79 +84,280 @@ async function getRequest(id: string): Promise<PathBookingRequest> {
   return toBookingModel(request);
 }
 
+async function readCachedAndMergeBookings(mandalId?: string): Promise<PathBookingListResult | null> {
+  const cached = await readOfflineSnapshotAsync<PathBookingListResult>(
+    'path_bookings',
+    mandalId ? { mandalId } : undefined
+  );
+  const queueItems = await idbGetAllQueueItems();
+  const baseItems = cached?.data?.items ?? [];
+  const merged = mergePendingBookingsIntoList(baseItems, queueItems, mandalId);
+  if (!cached && merged.length === 0) return null;
+  return {
+    items: merged,
+    availability: cached?.data?.availability ?? [],
+    backendConnected: false,
+  };
+}
+
 export const pathBookingService = {
   async listAvailableSlots(date: string, type: PathBookingType, venueType?: string): Promise<PathBookingSlotOption[]> {
-    const slots = await v2PathBookingService.listCalendarSlots(date, date);
-    return slots
-      .filter((slot) => slot.availability === 'AVAILABLE' && slot.bookingType === toV2Type(type, venueType))
-      .map((slot) => ({ id: slot.id, startTime: slot.startTime, endTime: slot.endTime }));
+    if (isBrowserOffline()) return [];
+    try {
+      const slots = await v2PathBookingService.listCalendarSlots(date, date);
+      return slots
+        .filter((slot) => slot.availability === 'AVAILABLE' && slot.bookingType === toV2Type(type, venueType))
+        .map((slot) => ({ id: slot.id, startTime: slot.startTime, endTime: slot.endTime }));
+    } catch (err) {
+      if (isLikelyNetworkError(err)) return [];
+      throw err;
+    }
   },
 
   async listBookings(_rangeStart?: string, _rangeEnd?: string): Promise<PathBookingListResult> {
-    const requests = await v2PathBookingService.listRequests();
-    const items = requests.map(toBookingModel);
-    // Booking requests themselves are the source of truth; no availability-slot feed is exposed.
-    const availability: BookingAvailabilitySlot[] = [];
-    return { items, availability, backendConnected: true };
+    const cachedActor = getCachedActor();
+    if (isBrowserOffline()) {
+      const offline = await readCachedAndMergeBookings(cachedActor?.mandalId);
+      if (offline) return offline;
+    }
+
+    try {
+      const requests = await v2PathBookingService.listRequests();
+      const serverItems = requests.map(toBookingModel);
+      const result: PathBookingListResult = {
+        items: serverItems,
+        availability: [],
+        backendConnected: true,
+      };
+      if (cachedActor?.mandalId) {
+        writeOfflineCache('path_bookings', result, { mandalId: cachedActor.mandalId });
+      } else {
+        writeOfflineCache('path_bookings', result);
+      }
+      const queueItems = await idbGetAllQueueItems();
+      const mergedItems = mergePendingBookingsIntoList(serverItems, queueItems, cachedActor?.mandalId);
+      return { items: mergedItems, availability: [], backendConnected: true };
+    } catch (err) {
+      if (isLikelyNetworkError(err)) {
+        const offline = await readCachedAndMergeBookings(cachedActor?.mandalId);
+        if (offline) return offline;
+      }
+      throw err;
+    }
   },
 
-  async createBooking(input: PathBookingInput): Promise<PathBookingRequest> {
+  async createBooking(
+    input: PathBookingInput,
+    options?: OfflineCallOptions
+  ): Promise<PathBookingRequest> {
     const bookingType = input.bookingType ?? 'OTHER_DAY';
     const address = bookingType === 'SATURDAY_MANDIR' ? MANDIR_FIXED_ADDRESS : input.address.trim();
-    const payload = { ...input, bookingType, address };
-    const check = validatePathBookingForType(payload, bookingType, { todayKey: getLocalTodayDateKey() });
-    if (!check.valid) throw new Error(check.errors.join(' '));
     const isSaturday = bookingType === 'SATURDAY_MANDIR';
-    const id = await v2PathBookingService.createRequest({
-      serviceDate: input.preferredDate,
-      startTime: isSaturday ? '18:00' : input.startTime,
-      endTime: isSaturday ? '21:30' : input.endTime,
-      bookingType: toV2Type(bookingType, input.venueType),
+    const startTime = isSaturday ? '18:00' : input.startTime;
+    const endTime = isSaturday ? '21:30' : input.endTime;
+    const payload: PathBookingInput = {
+      ...input,
+      bookingType,
+      address,
+      startTime,
+      endTime,
       familyName: input.familyName.trim(),
       mobile: normalizeIndianMobile(input.mobile),
-      address,
-      specialInstructions: input.notes?.trim(),
-      participantsCount: input.participantsCount ?? 1,
-    });
-    emitMandalEventsChanged();
-    return getRequest(id);
+      notes: input.notes?.trim(),
+    };
+    const check = validatePathBookingForType(payload, bookingType, { todayKey: getLocalTodayDateKey() });
+    if (!check.valid) throw new Error(check.errors.join(' '));
+
+    const queueOffline = async (): Promise<PathBookingRequest> => {
+      const actor = getCachedActor();
+      if (!actor) {
+        throw new Error('ऑफलाइन बुकिंग जतन करण्यासाठी आधी एकदा ऑनलाइन Sign in आवश्यक आहे.');
+      }
+      if (!canQueueOfflineAction(actor.role, 'path_booking', 'CREATE')) {
+        throw new Error(offlinePermissionDeniedMessage('path_booking'));
+      }
+      const tempId = createTempOfflineId('booking');
+      const queued = await enqueueOfflineAction({
+        entity: 'path_booking',
+        operation: 'CREATE',
+        payload: payload as unknown as Record<string, unknown>,
+        mandalId: actor.mandalId,
+        userId: actor.userId,
+        role: actor.role,
+        tempId,
+        label: `पाठ बुकिंग विनंती: ${payload.familyName} (${payload.preferredDate})`,
+      });
+      emitMandalEventsChanged();
+      // NEVER mark an offline booking request as APPROVED/confirmed before server approval.
+      return {
+        id: queued.tempId ?? tempId,
+        bookingType,
+        venueType: payload.venueType ?? (isSaturday ? 'MANDIR' : 'HOME'),
+        familyName: payload.familyName,
+        mobile: payload.mobile,
+        preferredDate: payload.preferredDate,
+        startTime,
+        endTime,
+        address,
+        participantsCount: Number(payload.participantsCount ?? 1) || 1,
+        notes: payload.notes,
+        status: 'PENDING',
+        adminNote: null,
+        createdAt: queued.createdAt,
+        updatedAt: queued.updatedAt,
+        syncState: 'PENDING_SYNC',
+      };
+    };
+
+    if (!options?.skipOfflineQueue && isBrowserOffline()) {
+      return queueOffline();
+    }
+
+    try {
+      const id = await v2PathBookingService.createRequest({
+        serviceDate: payload.preferredDate,
+        startTime,
+        endTime,
+        bookingType: toV2Type(bookingType, payload.venueType),
+        familyName: payload.familyName,
+        mobile: payload.mobile,
+        address,
+        specialInstructions: payload.notes,
+      });
+      emitMandalEventsChanged();
+      return getRequest(id);
+    } catch (err) {
+      if (!options?.skipOfflineQueue && isLikelyNetworkError(err)) {
+        return queueOffline();
+      }
+      throw err;
+    }
   },
 
-  async deleteBooking(id: string): Promise<void> {
-    // V2 keeps an audit trail: cancellation replaces destructive deletion.
-    await v2PathBookingService.reviewRequest({ bookingId: id, action: 'CANCEL' });
-    emitMandalEventsChanged();
+  async deleteBooking(id: string, options?: OfflineCallOptions): Promise<void> {
+    const queueOffline = async (): Promise<void> => {
+      const actor = getCachedActor();
+      if (!actor) throw new Error('ऑफलाइन बदलासाठी आधी ऑनलाइन Sign in आवश्यक आहे.');
+      if (!canQueueOfflineAction(actor.role, 'path_booking', 'DELETE')) {
+        throw new Error(offlinePermissionDeniedMessage('path_booking'));
+      }
+      await enqueueOfflineAction({
+        entity: 'path_booking',
+        operation: 'DELETE',
+        targetId: id,
+        payload: { bookingId: id },
+        mandalId: actor.mandalId,
+        userId: actor.userId,
+        role: actor.role,
+        label: 'पाठ बुकिंग रद्दीकरण विनंती',
+      });
+      emitMandalEventsChanged();
+    };
+
+    if (!options?.skipOfflineQueue && (isBrowserOffline() || isTempOfflineId(id))) {
+      await queueOffline();
+      return;
+    }
+
+    try {
+      // V2 keeps an audit trail: cancellation replaces destructive deletion.
+      await v2PathBookingService.reviewRequest({ bookingId: id, action: 'CANCEL' });
+      emitMandalEventsChanged();
+    } catch (err) {
+      if (!options?.skipOfflineQueue && isLikelyNetworkError(err)) {
+        await queueOffline();
+        return;
+      }
+      throw err;
+    }
   },
 
   async updateBookingStatus(
     id: string,
     status: Exclude<PathBookingStatus, 'PENDING'>,
-    patch?: { preferredDate?: string; startTime?: string; endTime?: string; adminNote?: string }
+    patch?: { preferredDate?: string; startTime?: string; endTime?: string; adminNote?: string },
+    options?: OfflineCallOptions
   ): Promise<PathBookingRequest> {
-    const action = status === 'APPROVED' ? 'APPROVE'
-      : status === 'REJECTED' ? 'REJECT'
-      : status === 'RESCHEDULED' ? 'RESCHEDULE'
-      : 'CANCEL';
-    let newSlotId: string | undefined;
-    if (action === 'RESCHEDULE') {
-      const current = await getRequest(id);
-      const date = patch?.preferredDate ?? current.preferredDate;
-      const isSaturday = current.bookingType === 'SATURDAY_MANDIR';
-      newSlotId = await v2PathBookingService.createSlot({
-        serviceDate: date,
-        startTime: isSaturday ? '18:00' : (patch?.startTime ?? current.startTime),
-        endTime: isSaturday ? '21:30' : (patch?.endTime ?? current.endTime),
-        bookingType: toV2Type(current.bookingType, current.venueType),
+    const queueOffline = async (): Promise<PathBookingRequest> => {
+      const actor = getCachedActor();
+      if (!actor) throw new Error('ऑफलाइन बदलासाठी आधी ऑनलाइन Sign in आवश्यक आहे.');
+      if (!canQueueOfflineAction(actor.role, 'path_booking', 'UPDATE_STATUS')) {
+        throw new Error(offlinePermissionDeniedMessage('path_booking'));
+      }
+      const cached = await readCachedAndMergeBookings(actor.mandalId);
+      const existing = cached?.items.find((b) => b.id === id);
+      const queued = await enqueueOfflineAction({
+        entity: 'path_booking',
+        operation: 'UPDATE_STATUS',
+        targetId: id,
+        payload: { status, patch },
+        mandalId: actor.mandalId,
+        userId: actor.userId,
+        role: actor.role,
+        label: `पाठ बुकिंग स्थिती बदल: ${existing?.familyName ?? id.slice(0, 8)} → ${status}`,
       });
+      emitMandalEventsChanged();
+      if (existing) {
+        return {
+          ...existing,
+          adminNote: patch?.adminNote ?? existing.adminNote,
+          updatedAt: queued.updatedAt,
+          syncState: 'PENDING_SYNC',
+        };
+      }
+      return {
+        id,
+        bookingType: 'OTHER_DAY',
+        venueType: 'HOME',
+        familyName: '',
+        mobile: '',
+        preferredDate: patch?.preferredDate ?? '',
+        startTime: patch?.startTime ?? '18:00',
+        endTime: patch?.endTime ?? '21:30',
+        address: '',
+        participantsCount: 1,
+        status: 'PENDING',
+        adminNote: patch?.adminNote ?? null,
+        createdAt: queued.createdAt,
+        updatedAt: queued.updatedAt,
+        syncState: 'PENDING_SYNC',
+      };
+    };
+
+    if (!options?.skipOfflineQueue && (isBrowserOffline() || isTempOfflineId(id))) {
+      return queueOffline();
     }
-    await v2PathBookingService.reviewRequest({
-      bookingId: id,
-      action,
-      newSlotId,
-      adminNotes: patch?.adminNote,
-    });
-    if (action === 'RESCHEDULE') emitMandalEventsChanged();
-    else emitMandalEventsChanged();
-    return getRequest(id);
+
+    try {
+      const action = status === 'APPROVED' ? 'APPROVE'
+        : status === 'REJECTED' ? 'REJECT'
+        : status === 'RESCHEDULED' ? 'RESCHEDULE'
+        : 'CANCEL';
+      let newSlotId: string | undefined;
+      if (action === 'RESCHEDULE') {
+        const current = await getRequest(id);
+        const date = patch?.preferredDate ?? current.preferredDate;
+        const isSaturday = current.bookingType === 'SATURDAY_MANDIR';
+        newSlotId = await v2PathBookingService.createSlot({
+          serviceDate: date,
+          startTime: isSaturday ? '18:00' : (patch?.startTime ?? current.startTime),
+          endTime: isSaturday ? '21:30' : (patch?.endTime ?? current.endTime),
+          bookingType: toV2Type(current.bookingType, current.venueType),
+        });
+      }
+      await v2PathBookingService.reviewRequest({
+        bookingId: id,
+        action,
+        newSlotId,
+        adminNotes: patch?.adminNote,
+      });
+      emitMandalEventsChanged();
+      return getRequest(id);
+    } catch (err) {
+      if (!options?.skipOfflineQueue && isLikelyNetworkError(err)) {
+        return queueOffline();
+      }
+      throw err;
+    }
   },
 };

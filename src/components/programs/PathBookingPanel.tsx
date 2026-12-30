@@ -270,11 +270,23 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
               {PATH_BOOKING_TYPE_LABELS[b.bookingType]} · {PATH_VENUE_TYPE_LABELS[b.venueType]}
             </p>
           </div>
-          <span
-            className={`rounded-md border px-2 py-0.5 text-[10.5px] font-semibold ${PATH_BOOKING_STATUS_CLASSES[b.status]}`}
-          >
-            {PATH_BOOKING_STATUS_LABELS[b.status]}
-          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {b.syncState === 'PENDING_SYNC' && (
+              <span className="rounded-md border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10.5px] font-semibold text-amber-900">
+                प्रलंबित Sync
+              </span>
+            )}
+            {b.syncState === 'NEEDS_ATTENTION' && (
+              <span className="rounded-md border border-red-300 bg-red-100 px-2 py-0.5 text-[10.5px] font-semibold text-red-900">
+                लक्ष आवश्यक
+              </span>
+            )}
+            <span
+              className={`rounded-md border px-2 py-0.5 text-[10.5px] font-semibold ${PATH_BOOKING_STATUS_CLASSES[b.status]}`}
+            >
+              {PATH_BOOKING_STATUS_LABELS[b.status]}
+            </span>
+          </div>
         </div>
         <p className="font-medium text-stone-800">
           {formatMarathiDisplayDate(b.preferredDate)} · {b.startTime} – {b.endTime}
@@ -287,6 +299,11 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
           </span>
         </p>
         {b.notes && <p className="italic text-stone-600">टीप: {b.notes}</p>}
+        {b.syncError && (
+          <p className="rounded border border-red-200 bg-red-50 px-2 py-1 text-red-800">
+            Sync सूचना: {b.syncError}
+          </p>
+        )}
         {b.adminNote && (
           <p className="rounded border border-blue-200 bg-blue-50 px-2 py-1 text-blue-900">
             प्रशासक टीप: {b.adminNote}

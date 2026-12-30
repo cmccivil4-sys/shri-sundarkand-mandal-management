@@ -1,4 +1,5 @@
 import type { AppLanguage } from './i18n';
+import { idbClearSnapshots, idbGetSnapshot, idbPutSnapshot } from './offlineDb';
 
 export const OFFLINE_CACHE_PREFIX = 'shri_sundarkand_v1_offline_';
 export const OFFLINE_AUTO_SAVE_PREF_KEY = 'shri_sundarkand_v1_pref_offline_auto_save';
@@ -105,22 +106,38 @@ export function writeOfflineCache<T>(
   data: T,
   meta?: { userId?: string; mandalId?: string; savedAt?: string }
 ): boolean {
-  const storage = getStorage();
-  if (!storage) return false;
   const entry: OfflineCacheEntry<T> = {
     data,
     savedAt: meta?.savedAt ?? new Date().toISOString(),
     ...(meta?.userId ? { userId: meta.userId } : {}),
     ...(meta?.mandalId ? { mandalId: meta.mandalId } : {}),
   };
+  // Always persist durably to IndexedDB (handles large datasets beyond localStorage's ~5 MB limit)
+  void idbPutSnapshot(key, entry).catch(() => undefined);
+
+  const storage = getStorage();
+  if (!storage) {
+    notifyCacheUpdated();
+    return true;
+  }
   try {
     storage.setItem(OFFLINE_CACHE_PREFIX + key, JSON.stringify(entry));
     notifyCacheUpdated();
     return true;
   } catch {
-    // Storage quota exceeded or blocked in private browsing mode
+    // localStorage quota exceeded — IndexedDB mirror still holds the durable snapshot
+    notifyCacheUpdated();
     return false;
   }
+}
+
+export async function readOfflineSnapshotAsync<T>(
+  key: OfflineCacheKey,
+  expect?: { userId?: string; mandalId?: string }
+): Promise<OfflineCacheEntry<T> | null> {
+  const idbEntry = await idbGetSnapshot<T>(key, expect).catch(() => null);
+  if (idbEntry) return idbEntry;
+  return readOfflineCache<T>(key, expect);
 }
 
 export function readOfflineCache<T>(
@@ -160,6 +177,7 @@ export function removeOfflineCacheKey(key: OfflineCacheKey): void {
 }
 
 export function clearOfflineCache(): string[] {
+  void idbClearSnapshots().catch(() => undefined);
   const storage = getStorage();
   if (!storage) return [];
   const removed: string[] = [];

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { BhajanCoverEditor } from './BhajanCoverEditor';
+import { getFlipClassName, getFlipDirection, type FlipDirection } from '../../utils/pageFlip';
 import {
   clampReaderFontSize,
   filterSundarkandVerses,
@@ -77,6 +78,12 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
   const [query, setQuery] = useState('');
   const [sectionFilter, setSectionFilter] = useState<'ALL' | SundarkandVerse['section']>('ALL');
   const [currentPage, setCurrentPage] = useState(0);
+  const prevPageRef = useRef(0);
+  const pageFlipDirRef = useRef<FlipDirection>('none');
+  if (prevPageRef.current !== currentPage) {
+    pageFlipDirRef.current = getFlipDirection(prevPageRef.current, currentPage);
+    prevPageRef.current = currentPage;
+  }
   const [pendingJumpVerseId, setPendingJumpVerseId] = useState<string | null>(null);
   const pageTouchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -745,9 +752,10 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
               const isBookmarked = prefs.bookmarks.some((b) => b.verseId === verse.id);
               const isLastRead = prefs.lastVerseId === verse.id;
               return (
+                <div className="page-flip-stage overflow-x-hidden" data-no-pull-refresh>
                 <div
                   key={verse.id}
-                  className="sundarkand-page-in rounded-2xl border-2 border-[#D7AD52] bg-[#FFFCF4] p-2.5 shadow-inner sm:p-4"
+                  className={`${getFlipClassName(pageFlipDirRef.current, 'book')} rounded-2xl border-2 border-[#D7AD52] bg-[#FFFCF4] p-2.5 shadow-inner sm:p-4`}
                 >
                   <article
                     onClick={() => updatePrefs((prev) => ({ ...prev, lastVerseId: verse.id }))}
@@ -805,6 +813,7 @@ export const SundarkandReader: React.FC<SundarkandReaderProps> = ({ canManageSou
                       </p>
                     )}
                   </article>
+                </div>
                 </div>
               );
             })()}

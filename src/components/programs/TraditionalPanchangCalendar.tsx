@@ -20,6 +20,11 @@ import {
 import type { Program } from '../../types/Transaction';
 import { Modal } from '../common/Modal';
 import {
+  getFlipClassName,
+  getFlipDirection,
+  isHorizontalFlipSwipe,
+} from '../../utils/pageFlip';
+import {
   DEFAULT_PANCHANG_LOCATION,
   toDevanagariDigits,
   type MarathiMonthSpan,
@@ -152,15 +157,10 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
   const prevPeriodRef = useRef<number>(periodIndex);
   const slideDirRef = useRef<'none' | 'next' | 'prev'>('none');
   if (prevPeriodRef.current !== periodIndex) {
-    slideDirRef.current = periodIndex > prevPeriodRef.current ? 'next' : 'prev';
+    slideDirRef.current = getFlipDirection(prevPeriodRef.current, periodIndex);
     prevPeriodRef.current = periodIndex;
   }
-  const pageSlideClass =
-    slideDirRef.current === 'next'
-      ? 'mandal-cal-page-next'
-      : slideDirRef.current === 'prev'
-      ? 'mandal-cal-page-prev'
-      : '';
+  const pageSlideClass = getFlipClassName(slideDirRef.current, 'calendar');
   const titleSlideClass =
     slideDirRef.current === 'next'
       ? 'mandal-cal-title-next'
@@ -179,13 +179,24 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
     touchStartRef.current = null;
     const touch = e.changedTouches[0];
     if (!start || !touch) return;
-    const dx = touch.clientX - start.x;
-    const dy = touch.clientY - start.y;
-    if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-      if (dx < 0) onNextMonth();
-      else onPrevMonth();
-    }
+    const dir = isHorizontalFlipSwipe(touch.clientX - start.x, touch.clientY - start.y, 50);
+    if (dir === 'next') onNextMonth();
+    else if (dir === 'prev') onPrevMonth();
   };
+
+  React.useEffect(() => {
+    if (detailDateKey) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) {
+        return;
+      }
+      if (e.key === 'ArrowRight') onNextMonth();
+      else if (e.key === 'ArrowLeft') onPrevMonth();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [detailDateKey, onNextMonth, onPrevMonth]);
 
   const t = CALENDAR_UI_STRINGS[language];
   const isBookingAware = Boolean(bookingMode && onSelectAvailableDate);
@@ -700,9 +711,10 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
           </div>
         )}
 
-        {/* ── 7-Column Traditional Monthly Grid / List with sliding page transition ── */}
+        {/* ── 7-Column Traditional Monthly Grid / List with 3D page-flip transition ── */}
         <div
-          className="overflow-hidden"
+          className="page-flip-stage overflow-x-hidden"
+          data-no-pull-refresh
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
@@ -1413,11 +1425,23 @@ export const TraditionalPanchangCalendar: React.FC<TraditionalPanchangCalendarPr
                             </span>
                           </p>
                         </div>
-                        <span
-                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${PATH_BOOKING_STATUS_CLASSES[b.status]}`}
-                        >
-                          {PATH_BOOKING_STATUS_LABELS[b.status]}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          {b.syncState === 'PENDING_SYNC' && (
+                            <span className="rounded border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                              प्रलंबित Sync
+                            </span>
+                          )}
+                          {b.syncState === 'NEEDS_ATTENTION' && (
+                            <span className="rounded border border-red-300 bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-900">
+                              लक्ष आवश्यक
+                            </span>
+                          )}
+                          <span
+                            className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${PATH_BOOKING_STATUS_CLASSES[b.status]}`}
+                          >
+                            {PATH_BOOKING_STATUS_LABELS[b.status]}
+                          </span>
+                        </div>
                       </div>
                     ))}
                   </div>

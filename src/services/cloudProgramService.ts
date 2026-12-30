@@ -9,11 +9,26 @@ import {
 import { validateProgramUpdateGuard } from '../utils/programs';
 import { emitMandalEventsChanged } from '../utils/eventCalendarSync';
 import {
+  isBrowserOffline,
   isLikelyNetworkError,
   readOfflineCache,
+  readOfflineSnapshotAsync,
   writeOfflineCache,
   type CachedMandalContext,
 } from '../utils/offlineCache';
+import { idbGetAllQueueItems } from '../utils/offlineDb';
+import {
+  canQueueOfflineAction,
+  createTempOfflineId,
+  isTempOfflineId,
+  mergePendingProgramsIntoList,
+  offlinePermissionDeniedMessage,
+} from '../utils/offlineQueue';
+import { enqueueOfflineAction } from './offlineSyncService';
+
+interface OfflineCallOptions {
+  skipOfflineQueue?: boolean;
+}
 
 type ProgramRow = {
   id: string;
@@ -69,8 +84,20 @@ async function context() {
   return { db: supabase, mandalId: ctx.mandalId, userId: u.user.id };
 }
 
+function getCachedActor(): CachedMandalContext | null {
+  return readOfflineCache<CachedMandalContext>('mandal_context')?.data ?? null;
+}
+
 export async function listCloudPrograms(): Promise<Program[]> {
-  let mandalId: string | undefined;
+  let mandalId: string | undefined = getCachedActor()?.mandalId;
+  const mergePending = async (programs: Program[], mId?: string) => {
+    const queueItems = await idbGetAllQueueItems();
+    return mergePendingProgramsIntoList(programs, queueItems, mId);
+  };
+  if (isBrowserOffline()) {
+    const cached = await readOfflineSnapshotAsync<Program[]>('programs', mandalId ? { mandalId } : undefined);
+    if (cached) return mergePending(cached.data, mandalId);
+  }
   try {
     const ctx = await context();
     mandalId = ctx.mandalId;
@@ -82,7 +109,7 @@ export async function listCloudPrograms(): Promise<Program[]> {
     if (error) throw error;
     const programs = (data ?? []).map((r: ProgramRow) => map(r));
     writeOfflineCache('programs', programs, { mandalId });
-    return programs;
+    return mergePending(programs, mandalId);
   } catch (err) {
     if (isLikelyNetworkError(err)) {
       let targetMandalId = mandalId;
@@ -93,115 +120,221 @@ export async function listCloudPrograms(): Promise<Program[]> {
           targetMandalId = readOfflineCache<CachedMandalContext>('mandal_context', { userId })?.data.mandalId;
         }
       }
-      const cached = readOfflineCache<Program[]>('programs', targetMandalId ? { mandalId: targetMandalId } : undefined);
-      if (cached) return cached.data;
+      const cached = await readOfflineSnapshotAsync<Program[]>('programs', targetMandalId ? { mandalId: targetMandalId } : undefined);
+      if (cached) return mergePending(cached.data, targetMandalId);
     }
     throw err;
   }
 }
 
-export async function createCloudProgram(input: Omit<Program, 'id'>): Promise<Program> {
-  const { db, mandalId, userId } = await context();
-  const basePayload: Record<string, unknown> = {
-    mandal_id: mandalId,
-    name: input.name.trim(),
-    date: input.date,
-    description: input.description?.trim() || null,
-    abstract: input.abstract?.trim() || null,
-    status: input.status,
-    image_url: input.imageUrl || null,
-    created_by: userId,
-  };
-  const extendedPayload: Record<string, unknown> = {
-    ...basePayload,
-    title_en: input.titleEn?.trim() || null,
-    end_date: input.endDate?.trim() || null,
-    event_time: input.eventTime?.trim() || null,
-    location: input.location?.trim() || null,
-    category: input.category ?? 'MANDAL_PROGRAM',
-    visibility: input.visibility ?? 'PUBLIC',
-    recurrence_rule: input.recurrenceRule ?? 'NONE',
-    notify_enabled: Boolean(input.notifyEnabled),
-    notify_version: 1,
+export async function createCloudProgram(
+  input: Omit<Program, 'id'>,
+  options?: OfflineCallOptions
+): Promise<Program> {
+  const queueOffline = async (): Promise<Program> => {
+    const actor = getCachedActor();
+    if (!actor) throw new Error('ऑफलाइन कार्यक्रम जतन करण्यासाठी आधी ऑनलाइन Sign in आवश्यक आहे.');
+    if (!canQueueOfflineAction(actor.role, 'program', 'CREATE')) {
+      throw new Error(offlinePermissionDeniedMessage('program'));
+    }
+    const tempId = createTempOfflineId('prog');
+    await enqueueOfflineAction({
+      entity: 'program',
+      operation: 'CREATE',
+      payload: input as unknown as Record<string, unknown>,
+      mandalId: actor.mandalId,
+      userId: actor.userId,
+      role: actor.role,
+      tempId,
+      label: `नवीन कार्यक्रम: ${input.name.trim()} (${input.date})`,
+    });
+    emitMandalEventsChanged();
+    return { ...input, id: tempId, syncState: 'PENDING_SYNC' };
   };
 
-  let { data, error } = await db.from('programs').insert(extendedPayload).select('*').single();
-  if (error && isMissingColumnError(error)) {
-    // Graceful compatibility before the latest SQL migration is pushed
-    ({ data, error } = await db.from('programs').insert(basePayload).select('*').single());
+  if (!options?.skipOfflineQueue && isBrowserOffline()) {
+    return queueOffline();
   }
-  if (error) throw error;
 
-  const created = map(data as ProgramRow);
-  emitMandalEventsChanged();
-  return created;
+  try {
+    const { db, mandalId, userId } = await context();
+    const basePayload: Record<string, unknown> = {
+      mandal_id: mandalId,
+      name: input.name.trim(),
+      date: input.date,
+      description: input.description?.trim() || null,
+      abstract: input.abstract?.trim() || null,
+      status: input.status,
+      image_url: input.imageUrl || null,
+      created_by: userId,
+    };
+    const extendedPayload: Record<string, unknown> = {
+      ...basePayload,
+      title_en: input.titleEn?.trim() || null,
+      end_date: input.endDate?.trim() || null,
+      event_time: input.eventTime?.trim() || null,
+      location: input.location?.trim() || null,
+      category: input.category ?? 'MANDAL_PROGRAM',
+      visibility: input.visibility ?? 'PUBLIC',
+      recurrence_rule: input.recurrenceRule ?? 'NONE',
+      notify_enabled: Boolean(input.notifyEnabled),
+      notify_version: 1,
+    };
+
+    let { data, error } = await db.from('programs').insert(extendedPayload).select('*').single();
+    if (error && isMissingColumnError(error)) {
+      // Graceful compatibility before the latest SQL migration is pushed
+      ({ data, error } = await db.from('programs').insert(basePayload).select('*').single());
+    }
+    if (error) throw error;
+
+    const created = map(data as ProgramRow);
+    emitMandalEventsChanged();
+    return created;
+  } catch (err) {
+    if (!options?.skipOfflineQueue && isLikelyNetworkError(err)) {
+      return queueOffline();
+    }
+    throw err;
+  }
 }
 
 export async function updateCloudProgram(
   id: string,
-  input: Partial<Omit<Program, 'id'>>
+  input: Partial<Omit<Program, 'id'>>,
+  options?: OfflineCallOptions
 ): Promise<Program> {
-  const { db, userId } = await context();
-  const { data: currentRow, error: currentErr } = await db
-    .from('programs')
-    .select('*')
-    .eq('id', id)
-    .single();
-  if (currentErr) throw currentErr;
+  const queueOffline = async (): Promise<Program> => {
+    const actor = getCachedActor();
+    if (!actor) throw new Error('ऑफलाइन संपादनासाठी आधी ऑनलाइन Sign in आवश्यक आहे.');
+    if (!canQueueOfflineAction(actor.role, 'program', 'UPDATE')) {
+      throw new Error(offlinePermissionDeniedMessage('program'));
+    }
+    const cached = await readOfflineSnapshotAsync<Program[]>('programs', { mandalId: actor.mandalId });
+    const existing = cached?.data.find((p) => p.id === id);
+    await enqueueOfflineAction({
+      entity: 'program',
+      operation: 'UPDATE',
+      targetId: id,
+      payload: input as unknown as Record<string, unknown>,
+      mandalId: actor.mandalId,
+      userId: actor.userId,
+      role: actor.role,
+      label: `कार्यक्रम संपादन: ${input.name?.trim() || existing?.name || id.slice(0, 8)}`,
+    });
+    emitMandalEventsChanged();
+    return {
+      ...(existing ?? { id, name: input.name ?? '', date: input.date ?? '', status: input.status ?? 'PLANNED' }),
+      ...input,
+      id,
+      syncState: 'PENDING_SYNC',
+    };
+  };
 
-  const guard = validateProgramUpdateGuard(
-    { status: currentRow.status as Program['status'], date: String(currentRow.date) },
-    { status: input.status, date: input.date }
-  );
-  if (!guard.allowed) throw new Error(guard.error);
-
-  const basePatch: Record<string, unknown> = { updated_by: userId };
-  if (input.name !== undefined) basePatch.name = input.name.trim();
-  if (input.date !== undefined) basePatch.date = input.date;
-  if (input.description !== undefined) basePatch.description = input.description.trim() || null;
-  if (input.abstract !== undefined) basePatch.abstract = input.abstract.trim() || null;
-  if (input.status !== undefined) basePatch.status = input.status;
-  if (input.imageUrl !== undefined) basePatch.image_url = input.imageUrl || null;
-
-  const scheduleChanged =
-    (input.date !== undefined && input.date !== String(currentRow.date).slice(0, 10)) ||
-    (input.eventTime !== undefined && input.eventTime !== (currentRow.event_time ?? undefined)) ||
-    (input.endDate !== undefined && input.endDate !== (currentRow.end_date ?? undefined));
-
-  const extendedPatch: Record<string, unknown> = { ...basePatch };
-  if (input.titleEn !== undefined) extendedPatch.title_en = input.titleEn.trim() || null;
-  if (input.endDate !== undefined) extendedPatch.end_date = input.endDate.trim() || null;
-  if (input.eventTime !== undefined) extendedPatch.event_time = input.eventTime.trim() || null;
-  if (input.location !== undefined) extendedPatch.location = input.location.trim() || null;
-  if (input.category !== undefined) extendedPatch.category = input.category;
-  if (input.visibility !== undefined) extendedPatch.visibility = input.visibility;
-  if (input.recurrenceRule !== undefined) extendedPatch.recurrence_rule = input.recurrenceRule;
-  if (input.notifyEnabled !== undefined) extendedPatch.notify_enabled = Boolean(input.notifyEnabled);
-  if (scheduleChanged && typeof currentRow.notify_version === 'number') {
-    extendedPatch.notify_version = currentRow.notify_version + 1;
+  if (!options?.skipOfflineQueue && (isBrowserOffline() || isTempOfflineId(id))) {
+    return queueOffline();
   }
 
-  let { data, error } = await db
-    .from('programs')
-    .update(extendedPatch)
-    .eq('id', id)
-    .select('*')
-    .single();
-  if (error && isMissingColumnError(error)) {
-    ({ data, error } = await db.from('programs').update(basePatch).eq('id', id).select('*').single());
-  }
-  if (error) throw error;
+  try {
+    const { db, userId } = await context();
+    const { data: currentRow, error: currentErr } = await db
+      .from('programs')
+      .select('*')
+      .eq('id', id)
+      .single();
+    if (currentErr) throw currentErr;
 
-  const updated = map(data as ProgramRow);
-  emitMandalEventsChanged();
-  return updated;
+    const guard = validateProgramUpdateGuard(
+      { status: currentRow.status as Program['status'], date: String(currentRow.date) },
+      { status: input.status, date: input.date }
+    );
+    if (!guard.allowed) throw new Error(guard.error);
+
+    const basePatch: Record<string, unknown> = { updated_by: userId };
+    if (input.name !== undefined) basePatch.name = input.name.trim();
+    if (input.date !== undefined) basePatch.date = input.date;
+    if (input.description !== undefined) basePatch.description = input.description.trim() || null;
+    if (input.abstract !== undefined) basePatch.abstract = input.abstract.trim() || null;
+    if (input.status !== undefined) basePatch.status = input.status;
+    if (input.imageUrl !== undefined) basePatch.image_url = input.imageUrl || null;
+
+    const scheduleChanged =
+      (input.date !== undefined && input.date !== String(currentRow.date).slice(0, 10)) ||
+      (input.eventTime !== undefined && input.eventTime !== (currentRow.event_time ?? undefined)) ||
+      (input.endDate !== undefined && input.endDate !== (currentRow.end_date ?? undefined));
+
+    const extendedPatch: Record<string, unknown> = { ...basePatch };
+    if (input.titleEn !== undefined) extendedPatch.title_en = input.titleEn.trim() || null;
+    if (input.endDate !== undefined) extendedPatch.end_date = input.endDate.trim() || null;
+    if (input.eventTime !== undefined) extendedPatch.event_time = input.eventTime.trim() || null;
+    if (input.location !== undefined) extendedPatch.location = input.location.trim() || null;
+    if (input.category !== undefined) extendedPatch.category = input.category;
+    if (input.visibility !== undefined) extendedPatch.visibility = input.visibility;
+    if (input.recurrenceRule !== undefined) extendedPatch.recurrence_rule = input.recurrenceRule;
+    if (input.notifyEnabled !== undefined) extendedPatch.notify_enabled = Boolean(input.notifyEnabled);
+    if (scheduleChanged && typeof currentRow.notify_version === 'number') {
+      extendedPatch.notify_version = currentRow.notify_version + 1;
+    }
+
+    let { data, error } = await db
+      .from('programs')
+      .update(extendedPatch)
+      .eq('id', id)
+      .select('*')
+      .single();
+    if (error && isMissingColumnError(error)) {
+      ({ data, error } = await db.from('programs').update(basePatch).eq('id', id).select('*').single());
+    }
+    if (error) throw error;
+
+    const updated = map(data as ProgramRow);
+    emitMandalEventsChanged();
+    return updated;
+  } catch (err) {
+    if (!options?.skipOfflineQueue && isLikelyNetworkError(err)) {
+      return queueOffline();
+    }
+    throw err;
+  }
 }
 
-export async function deleteCloudProgram(id: string): Promise<void> {
-  const { db } = await context();
-  const { error } = await db.from('programs').delete().eq('id', id);
-  if (error) throw error;
-  emitMandalEventsChanged();
+export async function deleteCloudProgram(id: string, options?: OfflineCallOptions): Promise<void> {
+  const queueOffline = async (): Promise<void> => {
+    const actor = getCachedActor();
+    if (!actor) throw new Error('ऑफलाइन हटवण्यासाठी आधी ऑनलाइन Sign in आवश्यक आहे.');
+    if (!canQueueOfflineAction(actor.role, 'program', 'DELETE')) {
+      throw new Error(offlinePermissionDeniedMessage('program'));
+    }
+    await enqueueOfflineAction({
+      entity: 'program',
+      operation: 'DELETE',
+      targetId: id,
+      payload: { id },
+      mandalId: actor.mandalId,
+      userId: actor.userId,
+      role: actor.role,
+      label: `कार्यक्रम हटवणे: ${id.slice(0, 8)}`,
+    });
+    emitMandalEventsChanged();
+  };
+
+  if (!options?.skipOfflineQueue && (isBrowserOffline() || isTempOfflineId(id))) {
+    await queueOffline();
+    return;
+  }
+
+  try {
+    const { db } = await context();
+    const { error } = await db.from('programs').delete().eq('id', id);
+    if (error) throw error;
+    emitMandalEventsChanged();
+  } catch (err) {
+    if (!options?.skipOfflineQueue && isLikelyNetworkError(err)) {
+      await queueOffline();
+      return;
+    }
+    throw err;
+  }
 }
 
 /** Optional notification deduplication log helper (prevents duplicate reminders/changes). */
