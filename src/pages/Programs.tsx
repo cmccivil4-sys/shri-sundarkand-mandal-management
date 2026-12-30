@@ -53,6 +53,7 @@ import {
 import {
   createCloudProgram,
   uploadProgramImage,
+  cleanupProgramImageUpload,
   deleteCloudProgram,
   listCloudPrograms,
   updateCloudProgram,
@@ -1004,8 +1005,10 @@ const Programs: React.FC = () => {
       if (!pinOk) return;
 
       setIsSavingForm(true);
+      let uploadedImageUrl: string | undefined;
       try {
         const imageUrl = imageFile ? await uploadProgramImage(imageFile) : form.imageUrl;
+        if (imageFile) uploadedImageUrl = imageUrl;
         await updateCloudProgram(editingProgram.id, {
           name: form.name,
           titleEn: form.titleEn,
@@ -1033,6 +1036,7 @@ const Programs: React.FC = () => {
         setFormError('');
         await loadAll(true);
       } catch (error) {
+        await cleanupProgramImageUpload(uploadedImageUrl);
         setFormError(error instanceof Error ? error.message : 'कार्यक्रम जतन करता आला नाही.');
       } finally {
         setIsSavingForm(false);
@@ -1044,9 +1048,11 @@ const Programs: React.FC = () => {
     if (!pinOk) return;
 
     setIsSavingForm(true);
+    let uploadedImageUrl: string | undefined;
     try {
       // New programs ALWAYS start in आगामी कार्यक्रम (PLANNED)
       const imageUrl = imageFile ? await uploadProgramImage(imageFile) : undefined;
+      uploadedImageUrl = imageUrl;
       await createCloudProgram({
         name: form.name,
         titleEn: form.titleEn,
@@ -1074,6 +1080,7 @@ const Programs: React.FC = () => {
       setFormError('');
       await loadAll(true);
     } catch (error) {
+      await cleanupProgramImageUpload(uploadedImageUrl);
       setFormError(error instanceof Error ? error.message : 'कार्यक्रम जतन करता आला नाही.');
     } finally {
       setIsSavingForm(false);
