@@ -24,6 +24,15 @@ jobs:
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       VERSION_CODE: ${{ github.run_number }}
     steps:
+      - name: Restrict Production APK workflow to main branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Production APK builds are permitted only from the main branch after all release gates are approved."
+            exit 1
+          fi
+
       - name: Checkout release source
         uses: actions/checkout@v4
 
