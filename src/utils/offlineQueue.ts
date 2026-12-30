@@ -46,7 +46,8 @@ export function createOfflineQueueId(): string {
  * Enforces the approved offline permissions matrix:
  * - Path booking CREATE: Admin, Co-Admin, Member, User
  * - Path booking APPROVE/CANCEL/REJECT/RESCHEDULE/DELETE: Admin, Co-Admin only
- * - Hisab (transactions) add/edit/delete/cancel/review: Admin, Co-Admin only
+ * - Income creation and directly approved expenses: Admin only
+ * - Expense requests and ledger edit/cancel/review: Admin, Co-Admin only
  * - Programs create/update/delete: Admin, Co-Admin only
  * - Members create/update/delete: Admin, Co-Admin only
  * - Notifications create/update/delete: Admin, Co-Admin only
@@ -71,13 +72,8 @@ export function canQueueOfflineAction(
       return false;
 
     case 'transaction':
-      if (
-        operation === 'CREATE_INCOME' ||
-        operation === 'CREATE_EXPENSE' ||
-        operation === 'UPDATE' ||
-        operation === 'CANCEL' ||
-        operation === 'REVIEW'
-      ) {
+      if (operation === 'CREATE_INCOME') return isAdmin;
+      if (operation === 'CREATE_EXPENSE' || operation === 'UPDATE' || operation === 'CANCEL' || operation === 'REVIEW') {
         return isManager;
       }
       return false;
