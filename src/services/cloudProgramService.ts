@@ -88,6 +88,75 @@ function getCachedActor(): CachedMandalContext | null {
   return readOfflineCache<CachedMandalContext>('mandal_context')?.data ?? null;
 }
 
+const PROGRAM_PHOTO_BUCKET = 'program-event-photos';
+
+async function removeProgramImageIfUnreferenced(
+  db: NonNullable<typeof supabase>,
+  mandalId: string,
+  imageUrl: string | null | undefined
+): Promise<void> {
+  if (!imageUrl) return;
+  const bucket = db.storage.from(PROGRAM_PHOTO_BUCKET);
+  const marker = '__program_photo_path__';
+  const markerUrl = bucket.getPublicUrl(marker).data.publicUrl;
+  const markerIndex = markerUrl.lastIndexOf(marker);
+  if (markerIndex < 0) return;
+  const publicPrefix = markerUrl.slice(0, markerIndex);
+  if (!imageUrl.startsWith(publicPrefix)) return;
+
+  const encodedPath = imageUrl.slice(publicPrefix.length).split(/[?#]/, 1)[0];
+  let objectPath: string;
+  try {
+    objectPath = decodeURIComponent(encodedPath);
+  } catch {
+    return;
+  }
+  const segments = objectPath.split('/');
+  if (
+    !objectPath.startsWith(`${mandalId}/`) ||
+    segments.some((segment) => !segment || segment === '.' || segment === '..')
+  ) return;
+
+  // A photo can be intentionally reused by more than one program; only remove
+  // it after the final database reference has disappeared.
+  const { data: references, error: referenceError } = await db
+    .from('programs')
+    .select('id')
+    .eq('mandal_id', mandalId)
+    .eq('image_url', imageUrl)
+    .limit(1);
+  if (referenceError) throw referenceError;
+  if ((references ?? []).length > 0) return;
+
+  const { error } = await bucket.remove([objectPath]);
+  if (error) throw error;
+}
+
+async function cleanupProgramImage(
+  db: NonNullable<typeof supabase>,
+  mandalId: string,
+  imageUrl: string | null | undefined
+): Promise<void> {
+  try {
+    await removeProgramImageIfUnreferenced(db, mandalId, imageUrl);
+  } catch (error) {
+    // Photo cleanup is best-effort: never turn a successful program save/delete
+    // into a failed operation. The leftover object can be reviewed separately.
+    console.warn('[Programs] Could not remove an unreferenced event photo.', error);
+  }
+}
+
+/** Removes an uploaded photo after a program save fails, if no program references it. */
+export async function cleanupProgramImageUpload(imageUrl: string | null | undefined): Promise<void> {
+  if (!imageUrl) return;
+  try {
+    const { db, mandalId } = await context();
+    await cleanupProgramImage(db, mandalId, imageUrl);
+  } catch (error) {
+    console.warn('[Programs] Could not clean up an unused uploaded event photo.', error);
+  }
+}
+
 export async function listCloudPrograms(): Promise<Program[]> {
   let mandalId: string | undefined = getCachedActor()?.mandalId;
   const mergePending = async (programs: Program[], mId?: string) => {
@@ -236,7 +305,7 @@ export async function updateCloudProgram(
   }
 
   try {
-    const { db, userId } = await context();
+    const { db, mandalId, userId } = await context();
     const { data: currentRow, error: currentErr } = await db
       .from('programs')
       .select('*')
@@ -288,6 +357,9 @@ export async function updateCloudProgram(
     if (error) throw error;
 
     const updated = map(data as ProgramRow);
+    if (input.imageUrl !== undefined && input.imageUrl !== (currentRow.image_url ?? undefined)) {
+      await cleanupProgramImage(db, mandalId, currentRow.image_url);
+    }
     emitMandalEventsChanged();
     return updated;
   } catch (err) {
@@ -324,9 +396,17 @@ export async function deleteCloudProgram(id: string, options?: OfflineCallOption
   }
 
   try {
-    const { db } = await context();
-    const { error } = await db.from('programs').delete().eq('id', id);
+    const { db, mandalId } = await context();
+    const { data: currentRow, error: currentError } = await db
+      .from('programs')
+      .select('image_url')
+      .eq('mandal_id', mandalId)
+      .eq('id', id)
+      .maybeSingle();
+    if (currentError) throw currentError;
+    const { error } = await db.from('programs').delete().eq('mandal_id', mandalId).eq('id', id);
     if (error) throw error;
+    await cleanupProgramImage(db, mandalId, currentRow?.image_url);
     emitMandalEventsChanged();
   } catch (err) {
     if (!options?.skipOfflineQueue && isLikelyNetworkError(err)) {
