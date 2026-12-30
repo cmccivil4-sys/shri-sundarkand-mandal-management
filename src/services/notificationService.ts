@@ -38,6 +38,22 @@ interface DbNotificationRow {
 }
 
 
+function mapDbRow(row: DbNotificationRow): MandalNotification {
+  return {
+    id: row.id, title: row.title, message: row.message, category: row.category,
+    pinned: Boolean(row.pinned),
+    createdByUserId: row.created_by ?? undefined,
+    createdByName: row.created_by_name ?? undefined,
+    createdByRole: row.created_by_role ?? undefined,
+    createdAt: row.created_at, updatedAt: row.updated_at,
+  };
+}
+
+function isMissingBackendRelation(error: unknown): boolean {
+  const msg = String((error as { message?: string })?.message ?? '');
+  const code = String((error as { code?: string })?.code ?? '');
+  return code === '42P01' || code === 'PGRST205' || code === 'PGRST202' || code === '42883' || /does not exist|schema cache|not found/i.test(msg);
+}
 async function resolveActorContext(): Promise<{
   mandalId: string;
   role: AppRole;
@@ -186,7 +202,7 @@ export const notificationService = {
       if (!check.valid) throw new Error(check.errors[0]);
     }
 
-    if (supabase && !id.startsWith('notif-')) {
+    if (supabase) {
       const dbPatch: Record<string, unknown> = {
         updated_by: actor.userId,
         updated_at: new Date().toISOString(),
@@ -252,15 +268,12 @@ export const notificationService = {
         emitNotificationsChanged();
         return { backendConnected: true };
       }
-      if (!isMissingBackendRelation(error)) {
-        throw new Error(error.message || 'सूचना हटवता आली नाही.');
+      if (error) {
+        throw new Error(isMissingBackendRelation(error)
+          ? 'सामायिक सूचना फलकाची डेटाबेस रचना उपलब्ध नाही. कृपया migration लागू झाल्यानंतर पुन्हा प्रयत्न करा.'
+          : error.message || 'सूचना हटवता आली नाही.');
       }
     }
-
-    const next = readLocalPreviewNotifications().filter((n) => n.id !== id);
-    writeLocalPreviewNotifications(next);
-    writeOfflineCache('notifications', next, { mandalId: actor.mandalId });
-    emitNotificationsChanged();
-    return { backendConnected: false };
+    throw new Error('सूचना हटवण्यासाठी सर्व्हर उपलब्ध नाही.');
   },
 };
