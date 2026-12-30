@@ -37,56 +37,23 @@ interface DbNotificationRow {
   updated_at: string;
 }
 
-const LOCAL_PREVIEW_KEY = 'shri_sundarkand_v1_notifications_local';
 
 function mapDbRow(row: DbNotificationRow): MandalNotification {
   return {
-    id: row.id,
-    title: row.title,
-    message: row.message,
-    category: row.category,
+    id: row.id, title: row.title, message: row.message, category: row.category,
     pinned: Boolean(row.pinned),
     createdByUserId: row.created_by ?? undefined,
     createdByName: row.created_by_name ?? undefined,
     createdByRole: row.created_by_role ?? undefined,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    createdAt: row.created_at, updatedAt: row.updated_at,
   };
 }
 
 function isMissingBackendRelation(error: unknown): boolean {
   const msg = String((error as { message?: string })?.message ?? '');
   const code = String((error as { code?: string })?.code ?? '');
-  return (
-    code === '42P01' ||
-    code === 'PGRST205' ||
-    code === 'PGRST202' ||
-    code === '42883' ||
-    /does not exist|schema cache|not found/i.test(msg)
-  );
+  return code === '42P01' || code === 'PGRST205' || code === 'PGRST202' || code === '42883' || /does not exist|schema cache|not found/i.test(msg);
 }
-
-function readLocalPreviewNotifications(): MandalNotification[] {
-  try {
-    if (typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem(LOCAL_PREVIEW_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? sortNotifications(parsed as MandalNotification[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalPreviewNotifications(items: MandalNotification[]): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(LOCAL_PREVIEW_KEY, JSON.stringify(sortNotifications(items)));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
 async function resolveActorContext(): Promise<{
   mandalId: string;
   role: AppRole;
@@ -116,14 +83,14 @@ export const notificationService = {
       if (cached) {
         return { items: sortNotifications(cached.data), backendConnected: false };
       }
-      return { items: readLocalPreviewNotifications(), backendConnected: false };
+      return { items: [], backendConnected: false };
     }
 
     if (supabase) {
       try {
         const ctx = await getActiveMandalContext();
         const { data, error } = await supabase
-          .from('mandal_notifications')
+          .from('mandal_notice_board')
           .select(
             'id,mandal_id,title,message,category,pinned,created_by,created_by_name,created_by_role,created_at,updated_at'
           )
@@ -136,10 +103,9 @@ export const notificationService = {
           writeOfflineCache('notifications', items, { mandalId: ctx.mandalId });
           return { items, backendConnected: true };
         }
-        if (!isMissingBackendRelation(error)) {
-          throw error;
-        }
+        throw new Error('सामायिक सूचना फलकाची डेटाबेस रचना उपलब्ध नाही. कृपया नवीनतम ॲप migration लागू झाल्यानंतर पुन्हा प्रयत्न करा.');
       } catch (err) {
+        if (!isLikelyNetworkError(err)) throw err;
         if (isLikelyNetworkError(err)) {
           const { data: sessionData } = await supabase.auth
             .getSession()
@@ -159,7 +125,7 @@ export const notificationService = {
       }
     }
 
-    return { items: readLocalPreviewNotifications(), backendConnected: false };
+    return { items: [], backendConnected: false };
   },
 
   async createNotification(input: NotificationInput): Promise<{
@@ -181,7 +147,7 @@ export const notificationService = {
 
     if (supabase) {
       const { data, error } = await supabase
-        .from('mandal_notifications')
+        .from('mandal_notice_board')
         .insert({
           mandal_id: actor.mandalId,
           title,
@@ -209,30 +175,13 @@ export const notificationService = {
         emitNotificationsChanged();
         return { item, backendConnected: true };
       }
-      if (error && !isMissingBackendRelation(error)) {
-        throw new Error(error.message || 'सूचना जतन करता आली नाही.');
+      if (error) {
+        throw new Error(isMissingBackendRelation(error)
+          ? 'सामायिक सूचना फलकाची डेटाबेस रचना उपलब्ध नाही. कृपया migration लागू झाल्यानंतर पुन्हा प्रयत्न करा.'
+          : error.message || 'सूचना जतन करता आली नाही.');
       }
     }
-
-    // Graceful local preview fallback when SQL migration is not yet executed
-    const now = new Date().toISOString();
-    const item: MandalNotification = {
-      id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      title,
-      message,
-      category: input.category,
-      pinned,
-      createdByUserId: actor.userId,
-      createdByName: actor.displayName,
-      createdByRole: actor.role,
-      createdAt: now,
-      updatedAt: now,
-    };
-    const next = sortNotifications([item, ...readLocalPreviewNotifications()]);
-    writeLocalPreviewNotifications(next);
-    writeOfflineCache('notifications', next, { mandalId: actor.mandalId });
-    emitNotificationsChanged();
-    return { item, backendConnected: false };
+    throw new Error('सूचना जतन करण्यासाठी सर्व्हर उपलब्ध नाही.');
   },
 
   async updateNotification(
@@ -253,7 +202,7 @@ export const notificationService = {
       if (!check.valid) throw new Error(check.errors[0]);
     }
 
-    if (supabase && !id.startsWith('notif-')) {
+    if (supabase) {
       const dbPatch: Record<string, unknown> = {
         updated_by: actor.userId,
         updated_at: new Date().toISOString(),
@@ -264,7 +213,7 @@ export const notificationService = {
       if (patch.pinned !== undefined) dbPatch.pinned = Boolean(patch.pinned);
 
       const { data, error } = await supabase
-        .from('mandal_notifications')
+        .from('mandal_notice_board')
         .update(dbPatch)
         .eq('id', id)
         .eq('mandal_id', actor.mandalId)
@@ -286,27 +235,13 @@ export const notificationService = {
         emitNotificationsChanged();
         return { item: updated, backendConnected: true };
       }
-      if (error && !isMissingBackendRelation(error)) {
-        throw new Error(error.message || 'सूचना अपडेट करता आली नाही.');
+      if (error) {
+        throw new Error(isMissingBackendRelation(error)
+          ? 'सामायिक सूचना फलकाची डेटाबेस रचना उपलब्ध नाही. कृपया migration लागू झाल्यानंतर पुन्हा प्रयत्न करा.'
+          : error.message || 'सूचना अपडेट करता आली नाही.');
       }
     }
-
-    const existing = readLocalPreviewNotifications();
-    const target = existing.find((n) => n.id === id);
-    if (!target) throw new Error('सूचना आढळली नाही.');
-    const updated: MandalNotification = {
-      ...target,
-      ...(patch.title !== undefined ? { title: patch.title.trim() } : {}),
-      ...(patch.message !== undefined ? { message: patch.message.trim() } : {}),
-      ...(patch.category !== undefined ? { category: patch.category } : {}),
-      ...(patch.pinned !== undefined ? { pinned: Boolean(patch.pinned) } : {}),
-      updatedAt: new Date().toISOString(),
-    };
-    const next = sortNotifications(existing.map((n) => (n.id === id ? updated : n)));
-    writeLocalPreviewNotifications(next);
-    writeOfflineCache('notifications', next, { mandalId: actor.mandalId });
-    emitNotificationsChanged();
-    return { item: updated, backendConnected: false };
+    throw new Error('सूचना अपडेट करण्यासाठी सर्व्हर उपलब्ध नाही.');
   },
 
   async deleteNotification(id: string): Promise<{ backendConnected: boolean }> {
@@ -315,9 +250,9 @@ export const notificationService = {
       throw new Error('फक्त Admin आणि Co-Admin सूचना हटवू शकतात.');
     }
 
-    if (supabase && !id.startsWith('notif-')) {
+    if (supabase) {
       const { error } = await supabase
-        .from('mandal_notifications')
+        .from('mandal_notice_board')
         .delete()
         .eq('id', id)
         .eq('mandal_id', actor.mandalId);
@@ -333,15 +268,12 @@ export const notificationService = {
         emitNotificationsChanged();
         return { backendConnected: true };
       }
-      if (!isMissingBackendRelation(error)) {
-        throw new Error(error.message || 'सूचना हटवता आली नाही.');
+      if (error) {
+        throw new Error(isMissingBackendRelation(error)
+          ? 'सामायिक सूचना फलकाची डेटाबेस रचना उपलब्ध नाही. कृपया migration लागू झाल्यानंतर पुन्हा प्रयत्न करा.'
+          : error.message || 'सूचना हटवता आली नाही.');
       }
     }
-
-    const next = readLocalPreviewNotifications().filter((n) => n.id !== id);
-    writeLocalPreviewNotifications(next);
-    writeOfflineCache('notifications', next, { mandalId: actor.mandalId });
-    emitNotificationsChanged();
-    return { backendConnected: false };
+    throw new Error('सूचना हटवण्यासाठी सर्व्हर उपलब्ध नाही.');
   },
 };

@@ -153,10 +153,10 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
           : 'सूचना लोड होत आहेत…',
     previewHint:
       language === 'en'
-        ? 'Local preview storage is active until the mandal_notifications SQL migration is approved and applied.'
+        ? 'Showing cached notices while offline. New or edited notices require a server connection.'
         : language === 'hi'
-          ? 'mandal_notifications SQL माइग्रेशन लागू होने तक स्थानीय पूर्वावलोकन स्टोरेज सक्रिय है।'
-          : 'mandal_notifications SQL migration मंजुरीनंतर लागू होईपर्यंत स्थानिक preview स्टोरेज सक्रिय आहे.',
+          ? 'ऑफलाइन होने पर केवल पहले से सहेजी गई सूचनाएँ दिखेंगी। नई या संपादित सूचनाएँ सहेजने के लिए सर्वर से जुड़ना आवश्यक है।'
+          : 'ऑफलाइन असताना आधी जतन केलेल्या सूचनाच दिसतील. नवीन किंवा संपादित सूचना जतन करण्यासाठी सर्व्हरशी जोडणी आवश्यक आहे.',
     savedOk:
       language === 'en'
         ? 'Notification saved.'
