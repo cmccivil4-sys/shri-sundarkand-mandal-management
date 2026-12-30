@@ -155,8 +155,8 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
       language === 'en'
         ? 'Showing cached notices while offline. New or edited notices require a server connection.'
         : language === 'hi'
-          ? 'ऑफलाइन होने पर केवल पहले से जतन केलेल्या सूचना दिसतील. नवीन सूचना जतन करण्यासाठी सर्व्हरशी जोडणी आवश्यक आहे.'
-          : 'mandal_notifications SQL migration मंजुरीनंतर लागू होईपर्यंत स्थानिक preview स्टोरेज सक्रिय आहे.',
+          ? 'ऑफलाइन होने पर केवल पहले से सहेजी गई सूचनाएँ दिखेंगी। नई या संपादित सूचनाएँ सहेजने के लिए सर्वर से जुड़ना आवश्यक है।'
+          : 'ऑफलाइन असताना आधी जतन केलेल्या सूचनाच दिसतील. नवीन किंवा संपादित सूचना जतन करण्यासाठी सर्व्हरशी जोडणी आवश्यक आहे.',
     savedOk:
       language === 'en'
         ? 'Notification saved.'
