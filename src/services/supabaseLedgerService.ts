@@ -308,8 +308,10 @@ export async function createAdminTransaction(
     const actor = getCachedActor();
     if (!actor) throw new Error('ऑफलाइन हिशेब नोंद करण्यासाठी आधी ऑनलाइन Sign in आवश्यक आहे.');
     const operation = input.txType === 'INCOME' ? 'CREATE_INCOME' : 'CREATE_EXPENSE';
-    if (!canQueueOfflineAction(actor.role, 'transaction', operation)) {
-      throw new Error(offlinePermissionDeniedMessage('transaction'));
+    if (actor.role !== 'admin' || !canQueueOfflineAction(actor.role, 'transaction', operation)) {
+      throw new Error(input.txType === 'INCOME'
+        ? 'जमा नोंद करण्याचा अधिकार फक्त प्रशासकाला आहे.'
+        : 'फक्त Admin थेट मंजूर खर्च नोंदवू शकतात. Co-Admin खर्च मंजुरीसाठी पाठवू शकतात.');
     }
     const tempId = createTempOfflineId('tx');
     const { txType: _txType, ...payload } = input;
@@ -340,7 +342,12 @@ export async function createAdminTransaction(
 
   try {
     const db = client();
-    const { mandalId } = await getActiveMandalContext();
+    const { mandalId, role } = await getActiveMandalContext();
+    if (role !== 'admin') {
+      throw new Error(input.txType === 'INCOME'
+        ? 'जमा नोंद करण्याचा अधिकार फक्त प्रशासकाला आहे.'
+        : 'फक्त Admin थेट मंजूर खर्च नोंदवू शकतात. Co-Admin खर्च मंजुरीसाठी पाठवू शकतात.');
+    }
     const { data, error } = await db.rpc('create_mandal_transaction', {
       p_mandal_id: mandalId, p_tx_type: input.txType, p_date: input.date,
       p_category: input.category, p_description: input.description, p_amount: input.amount,
@@ -365,7 +372,9 @@ export async function createExpenseForCurrentUser(
   options?: OfflineCallOptions
 ): Promise<LedgerRow> {
   if (!options?.skipOfflineQueue && isBrowserOffline()) {
-    return createAdminTransaction({ ...input, txType: 'EXPENSE' }, options);
+    const actor = getCachedActor();
+    if (actor?.role === 'admin') return createAdminTransaction({ ...input, txType: 'EXPENSE' }, options);
+    return submitMemberExpense(input, options);
   }
   const { role } = await getActiveMandalContext();
   if (role === 'admin') return createAdminTransaction({ ...input, txType: 'EXPENSE' }, options);
