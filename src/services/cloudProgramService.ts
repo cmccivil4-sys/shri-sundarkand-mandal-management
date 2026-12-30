@@ -3,6 +3,7 @@ import type { Program } from '../types/Transaction';
 import { getActiveMandalContext } from './supabaseLedgerService';
 import {
   getProgramPhotoExtension,
+  getProgramPhotoObjectPath,
   prepareProgramPhotoForUpload,
   validateProgramPhotoFile,
 } from '../utils/programPhotos';
@@ -104,18 +105,8 @@ async function removeProgramImageIfUnreferenced(
   const publicPrefix = markerUrl.slice(0, markerIndex);
   if (!imageUrl.startsWith(publicPrefix)) return;
 
-  const encodedPath = imageUrl.slice(publicPrefix.length).split(/[?#]/, 1)[0];
-  let objectPath: string;
-  try {
-    objectPath = decodeURIComponent(encodedPath);
-  } catch {
-    return;
-  }
-  const segments = objectPath.split('/');
-  if (
-    !objectPath.startsWith(`${mandalId}/`) ||
-    segments.some((segment) => !segment || segment === '.' || segment === '..')
-  ) return;
+  const objectPath = getProgramPhotoObjectPath(imageUrl, publicPrefix, mandalId);
+  if (!objectPath) return;
 
   // A photo can be intentionally reused by more than one program; only remove
   // it after the final database reference has disappeared.
