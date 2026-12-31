@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Play, Trash2, Volume2 } from 'lucide-react';
+import { Heart, Play, Trash2, Volume2 } from 'lucide-react';
 import {
   MUSIC_CATEGORY_LABELS,
   buildYouTubeThumbnailUrl,
@@ -12,8 +12,10 @@ interface SongGridCardProps {
   track: MusicTrack;
   index: number;
   isSelected: boolean;
+  isFavorite?: boolean;
   canManage: boolean;
   onSelect: (track: MusicTrack) => void;
+  onToggleFavorite?: (track: MusicTrack) => void;
   onRemove?: (track: MusicTrack) => void;
   showDeityLabel?: boolean;
 }
@@ -22,8 +24,10 @@ export const SongGridCard: React.FC<SongGridCardProps> = ({
   track,
   index,
   isSelected,
+  isFavorite = false,
   canManage,
   onSelect,
+  onToggleFavorite,
   onRemove,
   showDeityLabel = false,
 }) => {
@@ -33,7 +37,7 @@ export const SongGridCard: React.FC<SongGridCardProps> = ({
 
   return (
     <article
-      className={`group flex h-full flex-col overflow-hidden rounded-xl border bg-white transition-all duration-150 ${
+      className={`group relative flex h-full flex-col overflow-hidden rounded-xl border bg-white transition-all duration-150 ${
         isSelected
           ? 'border-maroon shadow-md ring-1 ring-maroon/20'
           : 'border-gold-light/80 hover:border-maroon/50 hover:shadow-sm'
@@ -56,7 +60,7 @@ export const SongGridCard: React.FC<SongGridCardProps> = ({
               loading="lazy"
               referrerPolicy="no-referrer"
               onError={() => setThumbFailed(true)}
-              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+              className="h-full w-full object-cover contrast-[0.9] saturate-[0.82] brightness-[1.03] transition-[filter,transform] duration-300 ease-out group-hover:scale-[1.03] group-hover:contrast-100 group-hover:saturate-100"
             />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-1 px-3 text-center text-[#FFF8EA]">
@@ -125,6 +129,31 @@ export const SongGridCard: React.FC<SongGridCardProps> = ({
           </p>
         </div>
       </button>
+
+      {/* Favorite Heart toggle overlaid outside main <button> to preserve valid HTML nesting */}
+      {onToggleFavorite && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleFavorite(track);
+          }}
+          aria-pressed={isFavorite}
+          aria-label={
+            isFavorite
+              ? `${track.title} आवडत्या गाण्यांतून काढा`
+              : `${track.title} आवडत्या गाण्यांत जोडा`
+          }
+          title={isFavorite ? 'आवडत्या गाण्यांतून काढा' : 'आवडत्या गाण्यांत जोडा'}
+          className={`absolute right-2 top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full shadow-sm backdrop-blur-[2px] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+            isFavorite
+              ? 'bg-rose-600 text-white hover:bg-rose-700'
+              : 'bg-black/50 text-white/95 hover:bg-black/70'
+          }`}
+        >
+          <Heart className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} aria-hidden="true" />
+        </button>
+      )}
 
       {canManage && !track.isBuiltIn && onRemove && (
         <div className="flex justify-end border-t border-gold-light/60 px-3 py-2">

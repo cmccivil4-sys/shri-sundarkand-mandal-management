@@ -18,7 +18,7 @@ export const BUILT_IN_MUSIC_PLAYLISTS: BuiltInMusicPlaylistMeta[] = [
     "id": "PLZfMYuGQRUZo",
     "title": "भक्ती संगीत",
     "url": "https://music.youtube.com/playlist?list=PLZfMYuGQRUZo&si=UG-5M5nYcU1908SM&drli=1",
-    "trackCount": 99
+    "trackCount": 94
   }
 ];
 
@@ -285,17 +285,6 @@ export const BUILT_IN_MUSIC_TRACKS: MusicTrack[] = [
     "addedAt": "2026-12-30T00:00:06Z"
   },
   {
-    "id": "builtin-PLZfMYuGQRUZo-BZknDv6vQQA",
-    "title": "He Gajavadan",
-    "artist": "Saleel Kulkarni",
-    "category": "Bhajan",
-    "youtubeUrl": "https://www.youtube.com/watch?v=BZknDv6vQQA&list=PLZfMYuGQRUZo",
-    "youtubeVideoId": "BZknDv6vQQA",
-    "youtubePlaylistId": "PLZfMYuGQRUZo",
-    "isBuiltIn": true,
-    "addedAt": "2026-12-30T00:00:07Z"
-  },
-  {
     "id": "builtin-PLZfMYuGQRUZo-Gy8dg-lpAu4",
     "title": "Sunderkand",
     "artist": "Mishra Bandhu",
@@ -515,28 +504,6 @@ export const BUILT_IN_MUSIC_TRACKS: MusicTrack[] = [
     "addedAt": "2026-12-30T00:00:27Z"
   },
   {
-    "id": "builtin-PLZfMYuGQRUZo-wKWfVdc6ekA",
-    "title": "Jaikal Mahakal",
-    "artist": "Amit Trivedi",
-    "category": "Bhajan",
-    "youtubeUrl": "https://www.youtube.com/watch?v=wKWfVdc6ekA&list=PLZfMYuGQRUZo",
-    "youtubeVideoId": "wKWfVdc6ekA",
-    "youtubePlaylistId": "PLZfMYuGQRUZo",
-    "isBuiltIn": true,
-    "addedAt": "2026-12-30T00:00:28Z"
-  },
-  {
-    "id": "builtin-PLZfMYuGQRUZo-4S0s7cKPwU4",
-    "title": "Hey Sankat Mochan",
-    "artist": "Jagjit Singh",
-    "category": "Sundarkand",
-    "youtubeUrl": "https://www.youtube.com/watch?v=4S0s7cKPwU4&list=PLZfMYuGQRUZo",
-    "youtubeVideoId": "4S0s7cKPwU4",
-    "youtubePlaylistId": "PLZfMYuGQRUZo",
-    "isBuiltIn": true,
-    "addedAt": "2026-12-30T00:00:29Z"
-  },
-  {
     "id": "builtin-PLZfMYuGQRUZo-Anvr6rwZYME",
     "title": "Manas Pooja (Album Version)",
     "artist": "Bharat Balvalli",
@@ -689,17 +656,6 @@ export const BUILT_IN_MUSIC_TRACKS: MusicTrack[] = [
     "youtubePlaylistId": "PLZfMYuGQRUZo",
     "isBuiltIn": true,
     "addedAt": "2026-12-30T00:00:43Z"
-  },
-  {
-    "id": "builtin-PLZfMYuGQRUZo-B4a1jDonAGY",
-    "title": "Nadatuniya Naad Nirmito",
-    "artist": "Kishor Kulkarni",
-    "category": "Bhajan",
-    "youtubeUrl": "https://www.youtube.com/watch?v=B4a1jDonAGY&list=PLZfMYuGQRUZo",
-    "youtubeVideoId": "B4a1jDonAGY",
-    "youtubePlaylistId": "PLZfMYuGQRUZo",
-    "isBuiltIn": true,
-    "addedAt": "2026-12-30T00:00:44Z"
   },
   {
     "id": "builtin-PLZfMYuGQRUZo-1Uh03H6R23g",
@@ -1278,16 +1234,5 @@ export const BUILT_IN_MUSIC_TRACKS: MusicTrack[] = [
     "youtubePlaylistId": "PLZfMYuGQRUZo",
     "isBuiltIn": true,
     "addedAt": "2026-12-30T00:01:37Z"
-  },
-  {
-    "id": "builtin-PLZfMYuGQRUZo-ABNVubIeMXQ",
-    "title": "Jagannath Chaka Nain Neelachal Wale",
-    "artist": "Bunty Thakur",
-    "category": "Bhajan",
-    "youtubeUrl": "https://www.youtube.com/watch?v=ABNVubIeMXQ&list=PLZfMYuGQRUZo",
-    "youtubeVideoId": "ABNVubIeMXQ",
-    "youtubePlaylistId": "PLZfMYuGQRUZo",
-    "isBuiltIn": true,
-    "addedAt": "2026-12-30T00:01:38Z"
   }
 ];

@@ -1,14 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Heart,
   Info,
   ListMusic,
   Music as MusicIcon,
   Plus,
   Search,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { Modal } from '../components/common/Modal';
 import { DeityAvatar } from '../components/music/DeityAvatar';
@@ -21,15 +24,19 @@ import {
   BUILT_IN_MUSIC_TRACKS,
 } from '../data/musicPlaylists';
 import {
+  FAVORITE_TRACKS_STORAGE_KEY,
   MUSIC_CATEGORY_LABELS,
   buildYouTubeEmbedUrl,
   buildYouTubeMusicPlaylistUrl,
   buildYouTubePlaylistEmbedUrl,
   buildYouTubeWatchUrl,
+  dedupeMusicTracks,
   filterMusicTracks,
   getDeityProfile,
   groupTracksByDeity,
   inferTrackDeity,
+  parseFavoriteTrackIds,
+  toggleFavoriteTrackId,
   type DeityId,
   type MusicCategory,
   type MusicTrack,
@@ -42,7 +49,16 @@ const Music: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [playlistFilter, setPlaylistFilter] = useState<'ALL' | string>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | MusicCategory>('ALL');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => {
+    try {
+      return parseFavoriteTrackIds(window.localStorage.getItem(FAVORITE_TRACKS_STORAGE_KEY));
+    } catch {
+      return [];
+    }
+  });
   const [searchQuery, setSearchQuery] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedDeity, setSelectedDeity] = useState<DeityId | null>(null);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -69,7 +85,7 @@ const Music: React.FC = () => {
           .catch(() => ({ items: [] as MusicTrack[], backendConnected: false })),
       ]);
       setCanManage(ctx ? getRolePermissions(ctx.role).canManageMusic : false);
-      const mergedTracks = [...BUILT_IN_MUSIC_TRACKS, ...res.items];
+      const mergedTracks = dedupeMusicTracks([...BUILT_IN_MUSIC_TRACKS, ...res.items]);
       setTracks(mergedTracks);
       setBackendConnected(res.backendConnected);
     } finally {
@@ -81,7 +97,40 @@ const Music: React.FC = () => {
     void loadAll();
   }, [loadAll]);
 
-  // All tracks after playlist + category + search filters (deduplicated across playlists when ALL)
+  const favoriteIdSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+
+  const handleToggleFavorite = useCallback((track: MusicTrack) => {
+    setFavoriteIds((prev) => {
+      const next = toggleFavoriteTrackId(prev, track.youtubeVideoId);
+      try {
+        window.localStorage.setItem(FAVORITE_TRACKS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors in restricted browsers
+      }
+      return next;
+    });
+  }, []);
+
+  // All favorite tracks matching current category & search (across all playlists)
+  const favoriteTracks = useMemo(
+    () =>
+      filterMusicTracks(tracks, {
+        playlistId: 'ALL',
+        category: categoryFilter,
+        query: searchQuery,
+        favoritesOnly: true,
+        favoriteIds: favoriteIdSet,
+      }),
+    [tracks, categoryFilter, searchQuery, favoriteIdSet]
+  );
+
+  // Total favorite count matching currently loaded tracks
+  const totalFavoriteCount = useMemo(
+    () => tracks.filter((t) => favoriteIdSet.has(t.youtubeVideoId)).length,
+    [tracks, favoriteIdSet]
+  );
+
+  // All tracks after playlist + category + search filters (deduplicated)
   const filteredAllTracks = useMemo(
     () =>
       filterMusicTracks(tracks, {
@@ -108,11 +157,12 @@ const Music: React.FC = () => {
   );
 
   const activeDeityProfile = useMemo(
-    () => (selectedDeity ? getDeityProfile(selectedDeity) : null),
-    [selectedDeity]
+    () => (!favoritesOnly && selectedDeity ? getDeityProfile(selectedDeity) : null),
+    [favoritesOnly, selectedDeity]
   );
 
   const activeProfileTracks = useMemo(() => {
+    if (favoritesOnly) return favoriteTracks;
     if (!selectedDeity) return [];
     return filterMusicTracks(tracks, {
       playlistId: playlistFilter,
@@ -120,7 +170,7 @@ const Music: React.FC = () => {
       deity: selectedDeity,
       query: searchQuery,
     });
-  }, [tracks, playlistFilter, categoryFilter, selectedDeity, searchQuery]);
+  }, [tracks, playlistFilter, categoryFilter, selectedDeity, searchQuery, favoritesOnly, favoriteTracks]);
 
   const activePlaylistMeta = useMemo(
     () =>
@@ -137,6 +187,7 @@ const Music: React.FC = () => {
   }, [activeProfileTracks, selectedTrackId]);
 
   const activeTrack = activeTrackIndex >= 0 ? activeProfileTracks[activeTrackIndex] : null;
+  const isActiveTrackFavorite = activeTrack ? favoriteIdSet.has(activeTrack.youtubeVideoId) : false;
 
   const activeEmbedUrl = activeTrack
     ? activeTrack.isPlaylist && activeTrack.youtubePlaylistId
@@ -152,15 +203,22 @@ const Music: React.FC = () => {
   const isSearching = searchQuery.trim().length > 0;
 
   const openDeityProfile = (deityId: DeityId, trackId?: string) => {
+    setFavoritesOnly(false);
     setSelectedDeity(deityId);
     setSelectedTrackId(trackId ?? null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const openFavoritesView = () => {
+    setFavoritesOnly(true);
+    setSelectedDeity(null);
+    setSelectedTrackId(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleSelectSong = (track: MusicTrack) => {
-    const trackDeity = inferTrackDeity(track);
-    if (!selectedDeity) {
-      setSelectedDeity(trackDeity);
+    if (!favoritesOnly && !selectedDeity) {
+      setSelectedDeity(inferTrackDeity(track));
     }
     setSelectedTrackId(track.id);
     // Bring the video player comfortably into view
@@ -279,103 +337,244 @@ const Music: React.FC = () => {
         </div>
       )}
 
-      {/* Filters Toolbar */}
-      <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setPlaylistFilter('ALL')}
-            aria-pressed={playlistFilter === 'ALL'}
-            className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
-              playlistFilter === 'ALL'
-                ? 'bg-forest text-white shadow-sm'
-                : 'border border-gold-light bg-white text-maroon hover:bg-cream-deep'
-            }`}
-          >
-            <ListMusic className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>सर्व प्लेलिस्ट</span>
-          </button>
-          {BUILT_IN_MUSIC_PLAYLISTS.map((pl) => (
-            <button
-              key={pl.id}
-              type="button"
-              onClick={() => setPlaylistFilter(pl.id)}
-              aria-pressed={playlistFilter === pl.id}
-              className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
-                playlistFilter === pl.id
-                  ? 'bg-forest text-white shadow-sm'
-                  : 'border border-gold-light bg-white text-maroon hover:bg-cream-deep'
-              }`}
-            >
-              <span>{pl.title}</span>
-              <span
-                className={`text-[11px] tabular-nums ${
-                  playlistFilter === pl.id ? 'text-white/90' : 'text-[#7A5B47]'
-                }`}
-              >
-                ({pl.trackCount})
-              </span>
-            </button>
-          ))}
-        </div>
+      {/* Unified Search + Collapsible Main Filter Tab */}
+      {(() => {
+        const activeFilterLabels: string[] = [];
+        if (favoritesOnly) {
+          activeFilterLabels.push('आवडती गाणी');
+        } else if (playlistFilter !== 'ALL') {
+          const pl = BUILT_IN_MUSIC_PLAYLISTS.find((p) => p.id === playlistFilter);
+          if (pl) activeFilterLabels.push(pl.title);
+        }
+        if (categoryFilter !== 'ALL') {
+          activeFilterLabels.push(MUSIC_CATEGORY_LABELS[categoryFilter]);
+        }
+        const activeFilterCount = activeFilterLabels.length;
+        const resetFilters = () => {
+          setFavoritesOnly(false);
+          setPlaylistFilter('ALL');
+          setCategoryFilter('ALL');
+        };
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-2">
-            {(['ALL', 'Bhajan', 'Sundarkand', 'Kirtan'] as const).map((cat) => (
+        return (
+          <div className="space-y-2.5">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative flex-1">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B4E3B]"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={
+                    activeDeityProfile
+                      ? `${activeDeityProfile.nameMarathi} ची गाणी शोधा…`
+                      : 'देव, गाणे किंवा गायक शोधा…'
+                  }
+                  aria-label="देव, गाणे किंवा गायक शोधा"
+                  className="min-h-[44px] w-full rounded-xl border border-gold-light bg-white py-2 pl-9 pr-3 text-sm text-[#2C1810] placeholder:text-[#8A6D57] focus:border-maroon focus:outline-none focus:ring-2 focus:ring-maroon/15"
+                />
+              </div>
+
               <button
-                key={cat}
                 type="button"
-                onClick={() => setCategoryFilter(cat)}
-                aria-pressed={categoryFilter === cat}
-                className={`min-h-[40px] whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-medium transition sm:text-sm ${
-                  categoryFilter === cat
-                    ? 'bg-maroon text-[#FFF9EC]'
-                    : 'border border-gold-light bg-white text-maroon hover:bg-cream-deep'
+                onClick={() => setFiltersOpen((prev) => !prev)}
+                aria-expanded={filtersOpen}
+                aria-controls="music-filters-panel"
+                className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border px-4 py-2 text-sm font-semibold transition ${
+                  filtersOpen || activeFilterCount > 0
+                    ? 'border-maroon bg-maroon text-[#FFF9EC] shadow-sm'
+                    : 'border-gold-light bg-white text-maroon hover:bg-cream-deep'
                 }`}
               >
-                {cat === 'ALL' ? 'सर्व प्रकार' : MUSIC_CATEGORY_LABELS[cat]}
+                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                <span>फिल्टर</span>
+                {activeFilterCount > 0 && (
+                  <span className="text-xs tabular-nums opacity-95">({activeFilterCount})</span>
+                )}
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform duration-200 ${
+                    filtersOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
               </button>
-            ))}
-          </div>
+            </div>
 
-          <div className="relative w-full sm:max-w-xs">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B4E3B]"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={
-                activeDeityProfile
-                  ? `${activeDeityProfile.nameMarathi} ची गाणी शोधा…`
-                  : 'देव, गाणे किंवा गायक शोधा…'
-              }
-              aria-label="देव, गाणे किंवा गायक शोधा"
-              className="min-h-[40px] w-full rounded-lg border border-gold-light bg-white py-1.5 pl-9 pr-3 text-xs text-[#2C1810] placeholder:text-[#8A6D57] focus:border-maroon focus:outline-none focus:ring-2 focus:ring-maroon/15 sm:text-sm"
-            />
+            {!filtersOpen && activeFilterCount > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[#6B4E3B]">
+                <p>
+                  सक्रिय फिल्टर:{' '}
+                  <span className="font-semibold text-maroon">
+                    {activeFilterLabels.join(' · ')}
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="font-semibold text-forest underline-offset-2 hover:text-maroon hover:underline"
+                >
+                  सर्व काढा
+                </button>
+              </div>
+            )}
+
+            {filtersOpen && (
+              <div
+                id="music-filters-panel"
+                className="space-y-4 rounded-xl border border-gold-light bg-[#FFFDF8] p-4 shadow-sm"
+              >
+                {/* Playlist & Favorites Section */}
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-[#6B4E3B]">प्लेलिस्ट आणि आवडती</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFavoritesOnly(false);
+                        setPlaylistFilter('ALL');
+                      }}
+                      aria-pressed={!favoritesOnly && playlistFilter === 'ALL'}
+                      className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                        !favoritesOnly && playlistFilter === 'ALL'
+                          ? 'bg-forest text-white shadow-sm'
+                          : 'border border-gold-light bg-white text-maroon hover:bg-cream-deep'
+                      }`}
+                    >
+                      <ListMusic className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>सर्व प्लेलिस्ट</span>
+                    </button>
+                    {BUILT_IN_MUSIC_PLAYLISTS.map((pl) => (
+                      <button
+                        key={pl.id}
+                        type="button"
+                        onClick={() => {
+                          setFavoritesOnly(false);
+                          setPlaylistFilter(pl.id);
+                        }}
+                        aria-pressed={!favoritesOnly && playlistFilter === pl.id}
+                        className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                          !favoritesOnly && playlistFilter === pl.id
+                            ? 'bg-forest text-white shadow-sm'
+                            : 'border border-gold-light bg-white text-maroon hover:bg-cream-deep'
+                        }`}
+                      >
+                        <span>{pl.title}</span>
+                        <span
+                          className={`text-[11px] tabular-nums ${
+                            !favoritesOnly && playlistFilter === pl.id
+                              ? 'text-white/90'
+                              : 'text-[#7A5B47]'
+                          }`}
+                        >
+                          ({pl.trackCount})
+                        </span>
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={openFavoritesView}
+                      aria-pressed={favoritesOnly}
+                      className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                        favoritesOnly
+                          ? 'bg-rose-700 text-white shadow-sm'
+                          : 'border border-rose-200 bg-rose-50/70 text-rose-800 hover:bg-rose-100'
+                      }`}
+                    >
+                      <Heart
+                        className={`h-3.5 w-3.5 ${
+                          favoritesOnly || totalFavoriteCount > 0 ? 'fill-current' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span>आवडती गाणी</span>
+                      <span
+                        className={`text-[11px] tabular-nums ${
+                          favoritesOnly ? 'text-white/90' : 'text-rose-700'
+                        }`}
+                      >
+                        ({totalFavoriteCount})
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Category Section */}
+                <div className="space-y-2 border-t border-gold-light/60 pt-3">
+                  <p className="text-xs font-semibold text-[#6B4E3B]">गाण्याचा प्रकार</p>
+                  <div className="flex flex-wrap gap-2">
+                    {(['ALL', 'Bhajan', 'Sundarkand', 'Kirtan'] as const).map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setCategoryFilter(cat)}
+                        aria-pressed={categoryFilter === cat}
+                        className={`min-h-[40px] whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-medium transition sm:text-sm ${
+                          categoryFilter === cat
+                            ? 'bg-maroon text-[#FFF9EC]'
+                            : 'border border-gold-light bg-white text-maroon hover:bg-cream-deep'
+                        }`}
+                      >
+                        {cat === 'ALL' ? 'सर्व प्रकार' : MUSIC_CATEGORY_LABELS[cat]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Panel Footer Actions */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gold-light/60 pt-3">
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    disabled={activeFilterCount === 0}
+                    className="text-xs font-semibold text-forest transition hover:text-maroon disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    सर्व फिल्टर काढा
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFiltersOpen(false)}
+                    className="min-h-[38px] rounded-lg border border-gold-light bg-cream px-3.5 py-1.5 text-xs font-semibold text-maroon transition hover:bg-cream-deep"
+                  >
+                    पूर्ण
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* Main Content */}
       {loading ? (
         <p className="py-10 text-center text-sm text-stone-500">संगीत प्लेलिस्ट लोड होत आहे…</p>
-      ) : selectedDeity && activeDeityProfile ? (
-        /* ==================== SELECTED GOD PROFILE VIEW ==================== */
+      ) : favoritesOnly || (selectedDeity && activeDeityProfile) ? (
+        /* ==================== FAVORITES OR SELECTED GOD PROFILE VIEW ==================== */
         <div className="space-y-5">
-          {/* Back button + Deity Profile Banner */}
+          {/* Back button + Banner */}
           <div className="flex flex-col gap-3 rounded-2xl border border-gold-light bg-[#FFF8EA] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
             <div className="flex items-center gap-4 min-w-0">
-              <DeityAvatar
-                deityId={activeDeityProfile.id}
-                className="h-20 w-20 shrink-0 rounded-full border-2 border-gold-light shadow-sm ring-2 ring-maroon/15 ring-offset-2 ring-offset-[#FFF8EA] sm:h-24 sm:w-24"
-              />
+              {favoritesOnly ? (
+                <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-2 border-rose-200 bg-gradient-to-br from-rose-600 to-maroon text-white shadow-sm sm:h-24 sm:w-24">
+                  <Heart className="h-9 w-9 fill-current sm:h-10 sm:w-10" aria-hidden="true" />
+                </div>
+              ) : (
+                activeDeityProfile && (
+                  <div className="h-20 w-20 shrink-0 rounded-full bg-[#FFFDF8] p-1.5 ring-1 ring-[#C9A96E]/60 shadow-[0_2px_10px_rgba(74,46,32,0.08)] sm:h-24 sm:w-24">
+                    <DeityAvatar
+                      deityId={activeDeityProfile.id}
+                      className="h-full w-full rounded-full"
+                    />
+                  </div>
+                )
+              )}
               <div className="min-w-0">
                 <button
                   type="button"
                   onClick={() => {
+                    setFavoritesOnly(false);
                     setSelectedDeity(null);
                     setSelectedTrackId(null);
                   }}
@@ -385,10 +584,12 @@ const Music: React.FC = () => {
                   <span>सर्व देव प्रोफाइल</span>
                 </button>
                 <h3 className="text-xl font-bold text-maroon sm:text-2xl truncate">
-                  {activeDeityProfile.nameMarathi}
+                  {favoritesOnly ? 'आवडती गाणी' : activeDeityProfile?.nameMarathi}
                 </h3>
                 <p className="mt-0.5 text-xs text-[#6B4E3B] sm:text-sm">
-                  {activeDeityProfile.subtitle}
+                  {favoritesOnly
+                    ? 'तुमच्या पसंतीची जतन केलेली भजने, सुंदरकांड आणि अभंग'
+                    : activeDeityProfile?.subtitle}
                   <span className="mx-1.5" aria-hidden="true">
                     ·
                   </span>
@@ -399,7 +600,7 @@ const Music: React.FC = () => {
               </div>
             </div>
 
-            {activePlaylistMeta && (
+            {!favoritesOnly && activePlaylistMeta && (
               <a
                 href={activePlaylistMeta.url}
                 target="_blank"
@@ -414,20 +615,37 @@ const Music: React.FC = () => {
 
           {activeProfileTracks.length === 0 ? (
             <div className="space-y-2 rounded-xl border border-dashed border-gold-light bg-white px-4 py-12 text-center">
-              <MusicIcon className="mx-auto h-9 w-9 text-stone-400" aria-hidden="true" />
+              {favoritesOnly ? (
+                <Heart className="mx-auto h-9 w-9 text-rose-300" aria-hidden="true" />
+              ) : (
+                <MusicIcon className="mx-auto h-9 w-9 text-stone-400" aria-hidden="true" />
+              )}
               <p className="text-sm font-semibold text-stone-700">
-                या फिल्टरमध्ये {activeDeityProfile.nameMarathi} ची कोणतीही गाणी सापडली नाहीत.
+                {favoritesOnly
+                  ? 'अद्याप कोणतेही आवडते गाणे जोडलेले नाही.'
+                  : `या फिल्टरमध्ये ${activeDeityProfile?.nameMarathi ?? ''} ची कोणतीही गाणी सापडली नाहीत.`}
+              </p>
+              <p className="text-xs text-stone-500">
+                {favoritesOnly
+                  ? 'कोणत्याही गाण्यावरील हृदय (♥) चिन्हावर क्लिक करून ते येथे जतन करा.'
+                  : 'कृपया इतर वर्ग किंवा प्लेलिस्ट निवडून पहा.'}
               </p>
               <button
                 type="button"
                 onClick={() => {
-                  setCategoryFilter('ALL');
-                  setPlaylistFilter('ALL');
-                  setSearchQuery('');
+                  if (favoritesOnly) {
+                    setFavoritesOnly(false);
+                    setSearchQuery('');
+                    setCategoryFilter('ALL');
+                  } else {
+                    setCategoryFilter('ALL');
+                    setPlaylistFilter('ALL');
+                    setSearchQuery('');
+                  }
                 }}
                 className="mt-2 inline-flex min-h-[40px] items-center rounded-lg border border-gold-light bg-cream px-4 py-1.5 text-xs font-semibold text-maroon hover:bg-cream-deep"
               >
-                सर्व फिल्टर काढा
+                {favoritesOnly ? 'सर्व देव प्रोफाइल पहा' : 'सर्व फिल्टर काढा'}
               </button>
             </div>
           ) : (
@@ -486,6 +704,27 @@ const Music: React.FC = () => {
                           </div>
                         )}
 
+                        <button
+                          type="button"
+                          onClick={() => handleToggleFavorite(activeTrack)}
+                          aria-pressed={isActiveTrackFavorite}
+                          className={`inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition ${
+                            isActiveTrackFavorite
+                              ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
+                              : 'border-gold-light bg-white text-maroon hover:bg-cream'
+                          }`}
+                        >
+                          <Heart
+                            className={`h-3.5 w-3.5 ${isActiveTrackFavorite ? 'fill-current text-rose-600' : ''}`}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {isActiveTrackFavorite
+                              ? 'आवडत्या गाण्यांतून काढा'
+                              : 'आवडत्या गाण्यांत जोडा'}
+                          </span>
+                        </button>
+
                         {activeWatchUrl && (
                           <a
                             href={activeWatchUrl}
@@ -507,14 +746,16 @@ const Music: React.FC = () => {
                 </div>
               )}
 
-              {/* Grid View of Songs in this God's Profile */}
+              {/* Grid View of Songs in this God's Profile or Favorites */}
               <section aria-labelledby="god-profile-songs-heading" className="space-y-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gold-light/70 pb-2">
                   <h4
                     id="god-profile-songs-heading"
                     className="text-base font-bold text-maroon sm:text-lg"
                   >
-                    {activeDeityProfile.nameMarathi} — गाण्यांची यादी
+                    {favoritesOnly
+                      ? 'आवडती गाणी — ग्रिड यादी'
+                      : `${activeDeityProfile?.nameMarathi ?? ''} — गाण्यांची यादी`}
                   </h4>
                   <p className="text-xs text-[#6B4E3B] tabular-nums">
                     {activeProfileTracks.length} गाणी · ग्रिड दृश्य
@@ -531,8 +772,11 @@ const Music: React.FC = () => {
                       track={track}
                       index={idx}
                       isSelected={activeTrack?.id === track.id}
+                      isFavorite={favoriteIdSet.has(track.youtubeVideoId)}
                       canManage={canManage}
+                      showDeityLabel={favoritesOnly}
                       onSelect={handleSelectSong}
+                      onToggleFavorite={handleToggleFavorite}
                       onRemove={(t) => void handleRemoveTrack(t)}
                     />
                   ))}
@@ -573,9 +817,11 @@ const Music: React.FC = () => {
                       track={track}
                       index={idx}
                       isSelected={false}
+                      isFavorite={favoriteIdSet.has(track.youtubeVideoId)}
                       canManage={canManage}
                       showDeityLabel
                       onSelect={handleSelectSong}
+                      onToggleFavorite={handleToggleFavorite}
                       onRemove={(t) => void handleRemoveTrack(t)}
                     />
                   ))}
@@ -617,10 +863,10 @@ const Music: React.FC = () => {
                     onClick={() => openDeityProfile(profile.id)}
                     className="group flex flex-col items-center rounded-2xl px-2 py-2 text-center transition-colors hover:bg-cream/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-maroon/50"
                   >
-                    <div className="relative h-28 w-28 shrink-0 rounded-full p-1 ring-2 ring-gold-light transition-all duration-150 group-hover:scale-[1.03] group-hover:ring-maroon/70 group-hover:shadow-md sm:h-36 sm:w-36 md:h-40 md:w-40">
+                    <div className="relative h-28 w-28 shrink-0 rounded-full bg-[#FFFDF8] p-1.5 ring-1 ring-[#C9A96E]/55 shadow-[0_2px_12px_rgba(74,46,32,0.07)] transition-all duration-300 ease-out group-hover:scale-[1.025] group-hover:ring-[#6E1A1D]/45 group-hover:shadow-[0_6px_18px_rgba(74,46,32,0.12)] sm:h-36 sm:w-36 md:h-40 md:w-40">
                       <DeityAvatar
                         deityId={profile.id}
-                        className="h-full w-full rounded-full shadow-inner"
+                        className="h-full w-full rounded-full"
                       />
                     </div>
 

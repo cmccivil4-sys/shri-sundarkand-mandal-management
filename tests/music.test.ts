@@ -10,12 +10,15 @@ import {
   buildYouTubePlaylistEmbedUrl,
   buildYouTubeThumbnailUrl,
   buildYouTubeWatchUrl,
+  dedupeMusicTracks,
   extractYouTubePlaylistId,
   extractYouTubeVideoId,
   filterMusicTracks,
   filterMusicTracksByCategory,
   groupTracksByDeity,
   inferTrackDeity,
+  parseFavoriteTrackIds,
+  toggleFavoriteTrackId,
   type MusicTrack,
 } from '../src/utils/music.ts';
 
@@ -64,14 +67,20 @@ describe('Music YouTube link validation', () => {
     );
     assert.equal(
       BUILT_IN_MUSIC_TRACKS.filter((p) => p.youtubePlaylistId === 'PLZfMYuGQRUZo').length,
-      99
+      94
     );
+    // Built-in playlist data itself has zero duplicate YouTube video IDs
+    assert.equal(
+      BUILT_IN_MUSIC_TRACKS.length,
+      new Set(BUILT_IN_MUSIC_TRACKS.map((t) => t.youtubeVideoId)).size
+    );
+    assert.equal(BUILT_IN_MUSIC_TRACKS.length, 111);
     assert.ok(
       BUILT_IN_MUSIC_TRACKS.every((p) => extractYouTubeVideoId(p.youtubeVideoId) === p.youtubeVideoId)
     );
     assert.ok(BUILT_IN_MUSIC_TRACKS.every((p) => p.title.length > 0));
     const uniqueAll = filterMusicTracks(BUILT_IN_MUSIC_TRACKS, { playlistId: 'ALL' });
-    assert.equal(uniqueAll.length, new Set(BUILT_IN_MUSIC_TRACKS.map((t) => t.youtubeVideoId)).size);
+    assert.equal(uniqueAll.length, 111);
     const chalisaMatches = filterMusicTracks(BUILT_IN_MUSIC_TRACKS, { query: 'chalisa' });
     assert.ok(chalisaMatches.length >= 2);
   });
@@ -116,5 +125,28 @@ describe('Music category filtering and God Profiles', () => {
     assert.equal(hanumanOnly.length, 7);
     const shivOnly = filterMusicTracks(BUILT_IN_MUSIC_TRACKS, { playlistId: 'ALL', deity: 'shiv' });
     assert.equal(shivOnly.length, 10);
+  });
+
+  it('deduplicates tracks by YouTube video ID and manages favorite song IDs safely', () => {
+    const duplicated = [tracks[0], { ...tracks[0], id: 'dup-1' }, tracks[1]];
+    assert.deepEqual(dedupeMusicTracks(duplicated).map((t) => t.id), ['1', '2']);
+
+    assert.deepEqual(parseFavoriteTrackIds(null), []);
+    assert.deepEqual(parseFavoriteTrackIds('{bad json'), []);
+    assert.deepEqual(
+      parseFavoriteTrackIds(JSON.stringify(['abcdefghijk', 'invalid', 'abcdefghijk', 'bcdefghijkl'])),
+      ['abcdefghijk', 'bcdefghijkl']
+    );
+
+    const added = toggleFavoriteTrackId([], 'abcdefghijk');
+    assert.deepEqual(added, ['abcdefghijk']);
+    assert.deepEqual(toggleFavoriteTrackId(added, 'invalid'), ['abcdefghijk']);
+    assert.deepEqual(toggleFavoriteTrackId(added, 'abcdefghijk'), []);
+
+    const favFiltered = filterMusicTracks(tracks, {
+      favoritesOnly: true,
+      favoriteIds: new Set(['bcdefghijkl']),
+    });
+    assert.deepEqual(favFiltered.map((t) => t.id), ['2']);
   });
 });

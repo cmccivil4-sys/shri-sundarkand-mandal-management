@@ -594,14 +594,6 @@ const Reports: React.FC = () => {
             <FileText className="h-4 w-4" />
             <span>{pdfBusy ? 'PDF तयार होत आहे…' : 'आर्थिक PDF'}</span>
           </button>
-          <button
-            disabled={contribPdfBusy}
-            onClick={() => void handleMemberContributionPdfExport('month')}
-            className="inline-flex items-center gap-1.5 rounded border border-gold-light bg-cream px-3 py-2 text-sm font-medium text-maroon hover:bg-[#f2e8d4] transition disabled:opacity-50"
-          >
-            <Users className="h-4 w-4" />
-            <span>{contribPdfBusy ? 'योगदान PDF तयार होत आहे…' : 'योगदान PDF'}</span>
-          </button>
         </div>
       </div>
 

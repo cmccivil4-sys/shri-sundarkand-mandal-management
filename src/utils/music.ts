@@ -338,9 +338,62 @@ export function filterMusicTracksByCategory(
   return tracks.filter((t) => t.category === category);
 }
 
+export const FAVORITE_TRACKS_STORAGE_KEY = 'sundarkand_music_favorites_v1';
+
 /**
- * Filters tracks by playlist, deity, category, and search query, deduplicating identical
- * YouTube video IDs when viewing across all playlists.
+ * Removes duplicate tracks by YouTube video ID (keeping the first occurrence),
+ * falling back to track ID when no video ID is present.
+ */
+export function dedupeMusicTracks(tracks: MusicTrack[]): MusicTrack[] {
+  const seen = new Set<string>();
+  const result: MusicTrack[] = [];
+  for (const track of tracks) {
+    const key = track.youtubeVideoId ? `vid:${track.youtubeVideoId}` : `id:${track.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(track);
+  }
+  return result;
+}
+
+/**
+ * Safely parses stored favorite YouTube video IDs from localStorage JSON.
+ */
+export function parseFavoriteTrackIds(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const valid: string[] = [];
+    for (const item of parsed) {
+      if (typeof item !== 'string') continue;
+      const trimmed = item.trim();
+      if (!YOUTUBE_ID_RE.test(trimmed) || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      valid.push(trimmed);
+    }
+    return valid;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Toggles a YouTube video ID inside a favorites list, returning a new deduplicated array.
+ */
+export function toggleFavoriteTrackId(currentIds: string[], videoId: string): string[] {
+  const trimmed = videoId.trim();
+  if (!YOUTUBE_ID_RE.test(trimmed)) return currentIds;
+  if (currentIds.includes(trimmed)) {
+    return currentIds.filter((id) => id !== trimmed);
+  }
+  return [...currentIds, trimmed];
+}
+
+/**
+ * Filters tracks by playlist, deity, category, favorites, and search query,
+ * always deduplicating identical YouTube video IDs.
  */
 export function filterMusicTracks(
   tracks: MusicTrack[],
@@ -349,12 +402,20 @@ export function filterMusicTracks(
     category?: 'ALL' | MusicCategory;
     deity?: 'ALL' | DeityId;
     query?: string;
+    favoritesOnly?: boolean;
+    favoriteIds?: ReadonlySet<string> | string[];
   } = {}
 ): MusicTrack[] {
   const playlistId = options.playlistId ?? 'ALL';
   const category = options.category ?? 'ALL';
   const deity = options.deity ?? 'ALL';
   const q = (options.query ?? '').trim().toLowerCase();
+  const favoritesOnly = options.favoritesOnly ?? false;
+  const favSet = options.favoriteIds
+    ? options.favoriteIds instanceof Set
+      ? options.favoriteIds
+      : new Set(options.favoriteIds)
+    : null;
 
   const seenVideoIds = new Set<string>();
   const result: MusicTrack[] = [];
@@ -362,6 +423,7 @@ export function filterMusicTracks(
   for (const track of tracks) {
     if (playlistId !== 'ALL' && track.youtubePlaylistId !== playlistId) continue;
     if (category !== 'ALL' && track.category !== category) continue;
+    if (favoritesOnly && (!favSet || !favSet.has(track.youtubeVideoId))) continue;
     const trackDeity = inferTrackDeity(track);
     if (deity !== 'ALL' && trackDeity !== deity) continue;
     if (q) {
@@ -370,7 +432,7 @@ export function filterMusicTracks(
         `${track.title} ${track.artist ?? ''} ${MUSIC_CATEGORY_LABELS[track.category]} ${profile.nameMarathi} ${profile.nameEnglish}`.toLowerCase();
       if (!hay.includes(q)) continue;
     }
-    if (playlistId === 'ALL' && track.youtubeVideoId) {
+    if (track.youtubeVideoId) {
       if (seenVideoIds.has(track.youtubeVideoId)) continue;
       seenVideoIds.add(track.youtubeVideoId);
     }
