@@ -63,7 +63,7 @@ describe('Music YouTube link validation', () => {
     );
     assert.equal(extractYouTubePlaylistId('https://example.com/playlist?list=PLbN9z8L3KlEQ'), null);
     assert.equal(extractYouTubePlaylistId('javascript:alert(1)'), null);
-    assert.equal(BUILT_IN_MUSIC_PLAYLISTS.length, 2);
+    assert.equal(BUILT_IN_MUSIC_PLAYLISTS.length, 3);
     assert.equal(
       BUILT_IN_MUSIC_TRACKS.filter((p) => p.youtubePlaylistId === 'PLbN9z8L3KlEQ').length,
       17
@@ -72,18 +72,24 @@ describe('Music YouTube link validation', () => {
       BUILT_IN_MUSIC_TRACKS.filter((p) => p.youtubePlaylistId === 'PLZfMYuGQRUZo').length,
       94
     );
-    // Built-in playlist data itself has zero duplicate YouTube video IDs
     assert.equal(
-      BUILT_IN_MUSIC_TRACKS.length,
-      new Set(BUILT_IN_MUSIC_TRACKS.map((t) => t.youtubeVideoId)).size
+      BUILT_IN_MUSIC_TRACKS.filter((p) => p.youtubePlaylistId === 'PLLzM9TGJBvCY').length,
+      19
     );
-    assert.equal(BUILT_IN_MUSIC_TRACKS.length, 111);
+    // Excluded duplicate recordings and non-song math lecture
+    const builtInIds = new Set(BUILT_IN_MUSIC_TRACKS.map((t) => t.youtubeVideoId));
+    assert.equal(builtInIds.has('GccQdbAzkYI'), false); // MPSC Math 3h lecture
+    assert.equal(builtInIds.has('gCXIUgHPdaM'), false); // duplicate Nama Ramayana (M.S. Subbulakshmi)
+    assert.equal(builtInIds.has('MbEL5O1-yQQ'), false); // duplicate Buddhi De Moraya (Ninad S. Mhaisalkar)
+    // Built-in playlist data itself has zero duplicate YouTube video IDs
+    assert.equal(BUILT_IN_MUSIC_TRACKS.length, builtInIds.size);
+    assert.equal(BUILT_IN_MUSIC_TRACKS.length, 130);
     assert.ok(
       BUILT_IN_MUSIC_TRACKS.every((p) => extractYouTubeVideoId(p.youtubeVideoId) === p.youtubeVideoId)
     );
     assert.ok(BUILT_IN_MUSIC_TRACKS.every((p) => p.title.length > 0));
     const uniqueAll = filterMusicTracks(BUILT_IN_MUSIC_TRACKS, { playlistId: 'ALL' });
-    assert.equal(uniqueAll.length, 111);
+    assert.equal(uniqueAll.length, 130);
     const chalisaMatches = filterMusicTracks(BUILT_IN_MUSIC_TRACKS, { query: 'chalisa' });
     assert.ok(chalisaMatches.length >= 2);
   });
@@ -117,9 +123,14 @@ describe('Music category filtering and God Profiles', () => {
     assert.equal(inferTrackDeity({ title: 'Shivba Raja Chhatrapati Zala Ra', category: 'Bhajan' }), 'other');
     assert.equal(inferTrackDeity({ title: 'Man Mandira', artist: 'Shankar Mahadevan', category: 'Bhajan' }), 'other');
     assert.equal(inferTrackDeity({ title: 'Samadhiche Sukh Sanda Ovaluni', category: 'Kirtan' }), 'vitthal');
+    assert.equal(inferTrackDeity({ title: 'Achyutam Keshavam (Acoustic Version)', category: 'Bhajan' }), 'krishna');
+    assert.equal(inferTrackDeity({ title: 'Guruvashtakam', category: 'Bhajan' }), 'datta');
+    assert.equal(inferTrackDeity({ title: 'Aarti Of Lalbaugcha Raja', category: 'Bhajan' }), 'ganesh');
+    assert.equal(inferTrackDeity({ title: 'San Gauri Ganpaticha Aala', category: 'Bhajan' }), 'ganesh');
+    assert.equal(inferTrackDeity({ title: 'Deewana Hu Mahakal Ka', category: 'Bhajan' }), 'shiv');
   });
 
-  it('groups all 111 unique built-in tracks across God Profiles without dropping any song', () => {
+  it('groups all 130 unique built-in tracks across God Profiles without dropping any song', () => {
     const uniqueAll = filterMusicTracks(BUILT_IN_MUSIC_TRACKS, { playlistId: 'ALL' });
     const groups = groupTracksByDeity(uniqueAll);
     const totalGrouped = groups.reduce((sum, g) => sum + g.tracks.length, 0);
@@ -127,7 +138,13 @@ describe('Music category filtering and God Profiles', () => {
     const hanumanOnly = filterMusicTracks(BUILT_IN_MUSIC_TRACKS, { playlistId: 'ALL', deity: 'hanuman' });
     assert.equal(hanumanOnly.length, 7);
     const shivOnly = filterMusicTracks(BUILT_IN_MUSIC_TRACKS, { playlistId: 'ALL', deity: 'shiv' });
-    assert.equal(shivOnly.length, 10);
+    assert.equal(shivOnly.length, 11);
+    const ganeshOnly = filterMusicTracks(BUILT_IN_MUSIC_TRACKS, { playlistId: 'ALL', deity: 'ganesh' });
+    assert.equal(ganeshOnly.length, 14);
+    const krishnaOnly = filterMusicTracks(BUILT_IN_MUSIC_TRACKS, { playlistId: 'ALL', deity: 'krishna' });
+    assert.equal(krishnaOnly.length, 19);
+    const dattaOnly = filterMusicTracks(BUILT_IN_MUSIC_TRACKS, { playlistId: 'ALL', deity: 'datta' });
+    assert.equal(dattaOnly.length, 7);
   });
 
   it('deduplicates tracks by YouTube video ID and manages favorite song IDs safely', () => {

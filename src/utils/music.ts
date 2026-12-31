@@ -177,16 +177,17 @@ export function inferTrackDeity(
 
   // Shri Ganesh
   if (
-    /\b(ganesh|ganeshu|ganeshgalli|ganaraya|ganpati|ganapati|gajavadan|gajanan|gajananaa|ganadhyaksh|moraya|morya|vinayak|vighnaharta|bappa|devbappa|siddhivinayak)\b/.test(
+    /\b(ganesh|ganeshu|ganeshgalli|ganaraya|ganpati|ganpaticha|ganapati|gajavadan|gajanan|gajananaa|ganadhyaksh|moraya|morya|vinayak|vighnaharta|bappa|devbappa|siddhivinayak|lalbaug|lalbaugcha|ekdant|gaja\s*vaja)\b/.test(
       text
-    )
+    ) ||
+    text.includes('लालबागच्या')
   ) {
     return 'ganesh';
   }
 
   // Shri Dattatreya / Guru
   if (
-    /\b(datta|dattatreya|digambara|anusuya\s*atri|gurubrahma|guru\s*murti|dhyan\s*mulam|satchit\s*swarupa|saibaba|swami\s*samarth|kakad\s*arati|vasantgadkar)\b/.test(
+    /\b(datta|dattatreya|digambara|anusuya\s*atri|gurubrahma|guru\s*murti|guruvashtakam|gurvashtakam|dhyan\s*mulam|satchit\s*swarupa|saibaba|swami\s*samarth|kakad\s*arati|vasantgadkar)\b/.test(
       text
     )
   ) {
@@ -213,7 +214,7 @@ export function inferTrackDeity(
 
   // Shri Krishna / Radha / Jagannath
   if (
-    /\b(krishna|krishnaya|radha|radhadhar|radhakrishna|hare\s*krishna|muraliwala|murlidhar|mohan|kanha|govind|gopal|hari\s*aala|vasudev|vasudevaya|vasu\s*dev|jagannath|neelachal|vrindavan|banke\s*bihari|shyama)\b/.test(
+    /\b(krishna|krishnaya|radha|radhadhar|radhakrishna|radharaman|hare\s*krishna|hare\s*murari|achyutam|keshavam|keshav|palanhaare|dhenu\s*charaye|maakhan\s*chori|muraliwala|murlidhar|mohan|kanha|govind|gopal|hari\s*aala|vasudev|vasudevaya|vasu\s*dev|jagannath|neelachal|vrindavan|banke\s*bihari|shyama)\b/.test(
       text
     )
   ) {
