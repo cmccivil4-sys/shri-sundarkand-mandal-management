@@ -94,24 +94,6 @@ export const OfflineModeSettingsSection: React.FC<OfflineModeSettingsSectionProp
       language === 'en' ? 'Syncing…' : language === 'hi' ? 'Sync हो रहा है…' : 'Sync होत आहे…',
     retryBtn: language === 'en' ? 'Retry' : language === 'hi' ? 'पुनः प्रयास' : 'पुन्हा प्रयत्न',
     removeBtn: language === 'en' ? 'Remove' : language === 'hi' ? 'हटाएँ' : 'काढून टाका',
-    howTitle:
-      language === 'en'
-        ? 'Offline & Online Permissions'
-        : language === 'hi'
-          ? 'ऑफ़लाइन व ऑनलाइन अनुमतियाँ'
-          : 'ऑफलाइन व ऑनलाइन परवानग्या',
-    canDo:
-      language === 'en'
-        ? 'All roles can view saved data offline, manage personal preferences, and submit path booking requests (kept Pending until server approval). Admin and Co-Admin can also queue Hisab, Program, Member, and booking approval/cancellation actions offline.'
-        : language === 'hi'
-          ? 'सभी उपयोगकर्ता ऑफ़लाइन सहेजा गया डेटा देख सकते हैं, व्यक्तिगत प्राथमिकताएँ बदल सकते हैं और पाठ बुकिंग अनुरोध भेज सकते हैं (सर्वर स्वीकृति तक लंबित रहेगा)। Admin और Co-Admin ऑफ़लाइन हिसाब, कार्यक्रम, सदस्य व बुकिंग स्वीकृति/रद्दीकरण भी कतार में जोड़ सकते हैं।'
-          : 'सर्व वापरकर्ते ऑफलाइन जतन केलेली माहिती पाहू शकतात, वैयक्तिक पसंती बदलू शकतात व पाठ बुकिंग विनंत्या नोंदवू शकतात (सर्व्हर मंजुरीपर्यंत प्रलंबित राहतात). Admin व Co-Admin ऑफलाइन हिशेब, कार्यक्रम, सभासद आणि बुकिंग मंजुरी/रद्द करू शकतात.',
-    requiresNet:
-      language === 'en'
-        ? 'Supabase remains the final authority for data, approvals, date conflicts, and permissions. If any queued entry conflicts when reconnecting, it is safely marked Needs Attention instead of being lost or overwritten.'
-        : language === 'hi'
-          ? 'डेटा, स्वीकृति, तिथि टकराव और अनुमतियों के लिए Supabase अंतिम प्राधिकारी है। यदि कोई कतारबद्ध प्रविष्टि टकराती है, तो उसे खोने या ओवरराइट करने के बजाय "ध्यान आवश्यक" के रूप में चिह्नित किया जाता है।'
-          : 'माहिती, मंजुरी, तारखेचा संघर्ष व परवानग्यांसाठी Supabase हा अंतिम अधिकार आहे. इंटरनेट आल्यावर एखाद्या नोंदीत संघर्ष किंवा त्रुटी आल्यास ती गमावली किंवा ओव्हरराइट न करता "लक्ष आवश्यक" म्हणून दाखवली जाते.',
     cacheTitle:
       language === 'en'
         ? 'Saved Offline Data'
@@ -134,12 +116,6 @@ export const OfflineModeSettingsSection: React.FC<OfflineModeSettingsSectionProp
         : language === 'hi'
           ? 'डिवाइस पर इंस्टॉल करें'
           : 'डिव्हाइसवर ॲप इंस्टॉल करा',
-    installDesc:
-      language === 'en'
-        ? 'Install the app on your phone or computer home screen for quick offline launch.'
-        : language === 'hi'
-          ? 'तेज़ ऑफ़लाइन उपयोग के लिए ऐप को अपने फ़ोन या कंप्यूटर की होम स्क्रीन पर इंस्टॉल करें।'
-          : 'इंटरनेटशिवाय जलद उघडण्यासाठी हे ॲप तुमच्या मोबाईल किंवा संगणकाच्या होम स्क्रीनवर इंस्टॉल करा.',
     syncedOk:
       language === 'en'
         ? 'Sync complete and latest data saved on this device.'
@@ -525,23 +501,13 @@ export const OfflineModeSettingsSection: React.FC<OfflineModeSettingsSectionProp
         </div>
       </div>
 
-      {/* Install as App */}
-      <div className="rounded-xl border border-gold-light/80 bg-[#FFFDF8] p-4 space-y-2.5">
+      {/* Compact Install App Row */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold-light/80 bg-[#FFFDF8] px-3.5 py-2.5">
         <div className="flex items-center gap-2 text-maroon">
           <Smartphone className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <h3 className="text-sm font-bold">{labels.installTitle}</h3>
+          <h3 className="text-xs font-bold sm:text-sm">{labels.installTitle}</h3>
         </div>
-        <p className="text-xs leading-relaxed text-[#6B4F39]">{labels.installDesc}</p>
-        <div className="pt-1">
-          <PWAInstallButton variant="settings" />
-        </div>
-      </div>
-
-      {/* Offline & Online Permissions Guidance */}
-      <div className="space-y-1.5 border-t border-stone-200/70 pt-3 text-xs leading-relaxed text-[#5C4030]">
-        <p className="font-semibold text-[#241914]">{labels.howTitle}</p>
-        <p>{labels.canDo}</p>
-        <p className="text-[#7A5638]">{labels.requiresNet}</p>
+        <PWAInstallButton variant="settings" />
       </div>
     </div>
   );

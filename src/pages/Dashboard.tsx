@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  CalendarDays,
   Wallet,
   RefreshCw,
   ArrowUpRight,
@@ -9,17 +8,12 @@ import {
   Instagram,
   CalendarClock,
   ArrowRight,
-  FileBarChart2,
-  BookOpen,
-  Music,
-  Users,
-  ReceiptIndianRupee,
-  LayoutGrid,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { BRAND_TEXT, MandalLogo } from '../components/common/BrandAssets';
 import { AboutAppSection } from '../components/dashboard/AboutAppSection';
 import { UpcomingEventsWidget } from '../components/dashboard/UpcomingEventsWidget';
+import { RemindersHubWidget } from '../components/dashboard/RemindersHubWidget';
 import { NotificationsPanel } from '../components/notifications/NotificationsPanel';
 import {
   calculateDashboardBalance,
@@ -45,6 +39,35 @@ import {
   countUnreadNotifications,
   getSeenNotificationIds,
 } from '../utils/notifications';
+import { LIVE_REFRESH_EVENT } from '../utils/pullToRefresh';
+import {
+  OFFLINE_CACHE_PREFIX,
+  isBrowserOffline,
+  isLikelyNetworkError,
+} from '../utils/offlineCache';
+
+const DASHBOARD_OVERVIEW_CACHE_KEY = `${OFFLINE_CACHE_PREFIX}dashboard_overview`;
+
+function writeCachedDashboardOverview(overview: DashboardOverview): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(DASHBOARD_OVERVIEW_CACHE_KEY, JSON.stringify(overview));
+    }
+  } catch {
+    // Ignore storage quota / sandbox errors
+  }
+}
+
+function readCachedDashboardOverview(): DashboardOverview | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(DASHBOARD_OVERVIEW_CACHE_KEY);
+    if (!raw) return null;
+    return normalizeDashboardOverview(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
 
 const money = (value: number, symbol: string) =>
   `${symbol}${Number(value || 0).toLocaleString('mr-IN', { maximumFractionDigits: 2 })}`;
@@ -94,9 +117,29 @@ const Dashboard: React.FC = () => {
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
   const [brokenImageIds, setBrokenImageIds] = useState<Record<string, boolean>>({});
 
+  const [isOfflineOverview, setIsOfflineOverview] = useState(false);
+
   const load = useCallback(async () => {
+    const cached = readCachedDashboardOverview();
     if (!supabase) {
-      setError('Supabase configuration उपलब्ध नाही.');
+      if (cached) {
+        setOverview(cached);
+        setIsOfflineOverview(true);
+        setError('');
+      } else {
+        setError('Supabase configuration उपलब्ध नाही.');
+      }
+      setLoading(false);
+      return;
+    }
+    if (isBrowserOffline()) {
+      if (cached) {
+        setOverview(cached);
+        setIsOfflineOverview(true);
+        setError('');
+      } else {
+        setError('तुम्ही सध्या ऑफलाइन आहात आणि डॅशबोर्ड माहिती अद्याप जतन नाही.');
+      }
       setLoading(false);
       return;
     }
@@ -105,8 +148,13 @@ const Dashboard: React.FC = () => {
     try {
       const { data, error: rpcError } = await supabase.rpc('get_dashboard_overview');
       if (rpcError) {
-        setError(rpcError.message || 'डॅशबोर्ड माहिती लोड करता आली नाही.');
-        setOverview(null);
+        if (isLikelyNetworkError(rpcError) && cached) {
+          setOverview(cached);
+          setIsOfflineOverview(true);
+        } else {
+          setError(rpcError.message || 'डॅशबोर्ड माहिती लोड करता आली नाही.');
+          setOverview(null);
+        }
       } else {
         const normalized = normalizeDashboardOverview(data);
         if (!normalized) {
@@ -144,12 +192,19 @@ const Dashboard: React.FC = () => {
             }
           }
           setOverview(nextOverview);
+          setIsOfflineOverview(false);
+          writeCachedDashboardOverview(nextOverview);
           setBrokenImageIds({});
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'डॅशबोर्ड माहिती लोड करता आली नाही.');
-      setOverview(null);
+      if (isLikelyNetworkError(err) && cached) {
+        setOverview(cached);
+        setIsOfflineOverview(true);
+      } else {
+        setError(err instanceof Error ? err.message : 'डॅशबोर्ड माहिती लोड करता आली नाही.');
+        setOverview(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -159,11 +214,15 @@ const Dashboard: React.FC = () => {
     void load();
   }, [load]);
 
-  // Auto-sync Dashboard whenever an event is created, edited, or deleted anywhere in the app
+  // Auto-sync Dashboard whenever an event changes or user pulls to refresh
   useEffect(() => {
     const handler = () => void load();
     window.addEventListener(MANDAL_EVENTS_CHANGED_EVENT, handler);
-    return () => window.removeEventListener(MANDAL_EVENTS_CHANGED_EVENT, handler);
+    window.addEventListener(LIVE_REFRESH_EVENT, handler);
+    return () => {
+      window.removeEventListener(MANDAL_EVENTS_CHANGED_EVENT, handler);
+      window.removeEventListener(LIVE_REFRESH_EVENT, handler);
+    };
   }, [load]);
 
   const loadNotificationSummary = useCallback(async () => {
@@ -241,7 +300,7 @@ const Dashboard: React.FC = () => {
       data-no-translate
     >
       {/* Box 1: आगामी कार्यक्रम (Interactive Events & Festival Calendar Widget with Reminders) */}
-      <div id="dashboard-box-events" className="h-full">
+      <div id="dashboard-box-events" className="h-full lg:col-span-2">
         <UpcomingEventsWidget
           events={events}
           language={language}
@@ -251,16 +310,18 @@ const Dashboard: React.FC = () => {
           onImageError={handleEventImageError}
         />
       </div>
+    </div>
+  );
 
-      {/* Box 2: अलीकडील सूचना (Recent Notices) */}
-      <div id="dashboard-box-notifications" className="h-full">
-        <NotificationsPanel
-          role={overview.role}
-          compact
-          unreadCount={unreadNotifCount}
-          onCountChange={handleNotificationCountChange}
-        />
-      </div>
+  const mergedNoticesTab = (
+    <div id="dashboard-box-notifications">
+      <NotificationsPanel
+        role={overview.role}
+        compact
+        embedded
+        unreadCount={unreadNotifCount}
+        onCountChange={handleNotificationCountChange}
+      />
     </div>
   );
 
@@ -363,53 +424,26 @@ const Dashboard: React.FC = () => {
           >
             <RefreshCw className="h-4 w-4" />
           </button>
+          {isOfflineOverview && (
+            <span className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">
+              ऑफलाइन जतन केलेली माहिती
+            </span>
+          )}
         </div>
       </div>
+
+      {/* 0.5 आजची स्मरणपत्रे व अलीकडील सूचना (Merged Unified Card) */}
+      <RemindersHubWidget
+        role={overview.role}
+        language={language}
+        todayKey={todayKey}
+        noticesSlot={mergedNoticesTab}
+      />
 
       {/* 1. पुढील प्रमुख सण व आगामी कार्यक्रम */}
       <section id="dashboard-events" className="space-y-4">
         {eventsSectionContent}
       </section>
-
-      {/* 3. जलद व्यवस्थापन (Admin / Co-Admin) */}
-      {canManageDashboard && (
-        <section
-          id="dashboard-quick-actions"
-          className="space-y-3 rounded-2xl border border-gold-light bg-white p-4 shadow-sm sm:p-5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 text-base font-bold text-maroon sm:text-lg">
-              <LayoutGrid className="h-5 w-5 shrink-0 text-forest" aria-hidden="true" />
-              <span>जलद व्यवस्थापन (Quick Actions)</span>
-            </h3>
-            <span className="rounded-md border border-gold-light bg-cream px-2.5 py-0.5 text-xs font-medium text-[#6B4E3B]">
-              {overview.role === 'admin' ? 'Admin पूर्ण प्रवेश' : 'Co-Admin पूर्ण Dashboard प्रवेश'}
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {[
-              { to: '/transactions', label: 'जमा-खर्च', icon: ReceiptIndianRupee },
-              { to: '/reports', label: 'मासिक अहवाल', icon: FileBarChart2 },
-              { to: '/programs', label: 'कार्यक्रम', icon: CalendarDays },
-              { to: '/bhajans', label: 'भजन संग्रह', icon: BookOpen },
-              { to: '/music', label: 'संगीत', icon: Music },
-              { to: '/members', label: 'सभासद', icon: Users },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className="mandal-motion-card mandal-enter flex flex-col items-center justify-center gap-2 rounded-xl border border-gold-light/80 bg-[#FFFCF5] px-3 py-4 text-center text-sm font-semibold text-maroon transition hover:border-maroon/40 hover:bg-cream"
-                >
-                  <Icon className="h-5 w-5 shrink-0 text-forest" aria-hidden="true" />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
 
       {/* 4. स्वतंत्र आर्थिक सारांश (Admin / Co-Admin only) */}
       {canManageDashboard && (

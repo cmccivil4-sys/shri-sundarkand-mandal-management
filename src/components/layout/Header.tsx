@@ -9,6 +9,7 @@ import { LanguageSelector } from '../common/LanguageSelector';
 import { MandalLogo } from '../common/BrandAssets';
 import { clearOfflineCache } from '../../utils/offlineCache';
 import { emitLiveRefreshRequested, getPullRefreshStrings } from '../../utils/pullToRefresh';
+import { HeaderOfflineSyncBadge } from './HeaderOfflineSyncBadge';
 
 export const Header: React.FC = () => {
   const location = useLocation();
@@ -61,6 +62,7 @@ export const Header: React.FC = () => {
         <span className="hidden xl:block max-w-52 truncate text-[13px] text-[#F3E2B8]" data-no-translate>
           {email}
         </span>
+        <HeaderOfflineSyncBadge />
         <button
           type="button"
           onClick={handleRefreshClick}

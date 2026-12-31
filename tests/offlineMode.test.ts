@@ -178,6 +178,17 @@ test('PWA manifest, icons, service worker registration, and offline UI component
   assert.ok(mainTsx.includes("from 'virtual:pwa-register'"));
   assert.ok(layout.includes('<OfflineIndicator'));
   assert.ok(layout.includes('useAutoOfflineSync()'));
+  const header = fs.readFileSync(path.join(root, 'src/components/layout/Header.tsx'), 'utf8');
+  assert.ok(header.includes('<HeaderOfflineSyncBadge'));
+  const headerSyncBadge = fs.readFileSync(
+    path.join(root, 'src/components/layout/HeaderOfflineSyncBadge.tsx'),
+    'utf8'
+  );
+  assert.ok(headerSyncBadge.includes('header-offline-sync-badge'));
+  assert.ok(headerSyncBadge.includes('header-sync-queue-count'));
+  assert.ok(headerSyncBadge.includes('header-offline-sync-popover'));
+  assert.ok(headerSyncBadge.includes('header-sync-now-btn'));
+  assert.ok(headerSyncBadge.includes('/settings?section=offline'));
   assert.ok(sidebar.includes('<PWAInstallButton'));
   assert.ok(settings.includes('OfflineModeSettingsSection'));
   const offlineSection = fs.readFileSync(

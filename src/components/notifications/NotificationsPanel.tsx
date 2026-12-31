@@ -14,6 +14,8 @@ import {
   Megaphone,
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { useToast } from '../../contexts/ToastContext';
@@ -38,6 +40,7 @@ import type { AppRole } from '../../utils/rolePermissions';
 interface NotificationsPanelProps {
   role: AppRole | null;
   compact?: boolean;
+  embedded?: boolean;
   maxCompactItems?: number;
   unreadCount?: number;
   onCountChange?: (totalCount: number) => void;
@@ -46,6 +49,7 @@ interface NotificationsPanelProps {
 export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
   role,
   compact = false,
+  embedded = false,
   maxCompactItems = 6,
   unreadCount = 0,
   onCountChange,
@@ -61,6 +65,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<NotificationCategory | 'ALL'>('ALL');
   const [query, setQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<NotificationSortOrder>('newest');
+  const [compactExpanded, setCompactExpanded] = useState(false);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MandalNotification | null>(null);
@@ -467,21 +472,31 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
       data-no-translate
       className={
         compact
-          ? 'flex h-full flex-col overflow-hidden rounded-2xl border-2 border-[#D7AD52] bg-white shadow-sm'
+          ? embedded
+            ? 'overflow-hidden bg-white'
+            : 'overflow-hidden rounded-xl border border-[#D7AD52] bg-white shadow-sm'
           : 'space-y-3'
       }
     >
       {compact ? (
         <>
-          {/* Notice-board Header Strip */}
-          <div className="flex min-h-[58px] flex-wrap items-center justify-between gap-2 border-b border-[#E5D8BF] bg-[#F5F2EC] px-4 py-2.5 sm:flex-nowrap">
-            <div className="flex min-w-0 items-center gap-2">
-              <Megaphone className="h-5 w-5 shrink-0 text-[#9B2C2C]" aria-hidden="true" />
-              <h3 className="truncate whitespace-nowrap text-base font-bold text-[#1F1A17] sm:text-lg">
+          {/* Compact Reminder Tab Bar */}
+          <div className="flex min-h-[46px] items-center justify-between gap-2 bg-[#FFF8E8] px-3 py-1.5">
+            <button
+              type="button"
+              data-testid="notices-reminder-tab-toggle"
+              aria-expanded={compactExpanded}
+              onClick={() => setCompactExpanded((prev) => !prev)}
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-lg py-0.5 text-left transition hover:opacity-85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maroon"
+            >
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-maroon/10 text-[#9B2C2C]">
+                <Megaphone className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="truncate whitespace-nowrap text-sm font-bold text-[#1F1A17]">
                 {t.heading}
-              </h3>
+              </span>
               <span
-                className={`min-w-[24px] shrink-0 rounded-md px-2 py-0.5 text-center text-xs font-semibold tabular-nums ${
+                className={`min-w-[22px] shrink-0 rounded-md px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums ${
                   unreadCount > 0 ? 'bg-rose-600 text-white' : 'bg-[#7A231D] text-[#FFF9EC]'
                 }`}
                 aria-label={
@@ -492,23 +507,20 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
               >
                 {unreadCount > 0 ? unreadCount : items.length}
               </span>
-            </div>
+              {compactExpanded ? (
+                <ChevronUp className="ml-auto h-4 w-4 shrink-0 text-[#70430D]" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-[#70430D]" aria-hidden="true" />
+              )}
+            </button>
 
-            <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => void load()}
-                aria-label="सूचना रिफ्रेश करा"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#D8C7A6] bg-white text-[#70430D] transition hover:bg-[#FFFBF2]"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+            <div className="flex shrink-0 items-center gap-1">
               {canManage && (
                 <button
                   type="button"
                   onClick={openCreateModal}
                   title={t.createBtn}
-                  className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-maroon px-2.5 text-xs font-semibold text-[#FFF9EC] transition hover:bg-maroon-dark"
+                  className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-maroon px-2 text-[11px] font-semibold text-[#FFF9EC] transition hover:bg-maroon-dark"
                 >
                   <Plus className="h-3.5 w-3.5 shrink-0 text-gold-light" aria-hidden="true" />
                   <span className="hidden sm:inline">{language === 'en' ? 'Add' : 'नवीन'}</span>
@@ -516,7 +528,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
               )}
               <Link
                 to="/notifications"
-                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#D8C7A6] bg-white px-2.5 text-xs font-semibold text-[#70430D] transition hover:bg-[#FFFBF2]"
+                className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#D8C7A6] bg-white px-2 text-[11px] font-semibold text-[#70430D] transition hover:bg-[#FFFBF2]"
               >
                 <span>{t.viewAllShort}</span>
                 <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -524,37 +536,51 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
             </div>
           </div>
 
-          {/* Search + Sort Bar */}
-          <div className="border-b border-[#E8E0D2] bg-white px-4 py-3">{searchAndSortBar}</div>
-          {error && (
-            <div
-              role="alert"
-              className="flex items-center gap-2 border-b border-red-200 bg-red-50 px-4 py-2 text-xs font-medium text-red-800"
-            >
-              <AlertCircle className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
-              <span>{error}</span>
-            </div>
-          )}
+          {compactExpanded && (
+            <div className="border-t border-[#E5D8BF] bg-white">
+              {/* Search + Sort Bar + Refresh */}
+              <div className="flex items-center gap-2 border-b border-[#E8E0D2] bg-white px-3 py-2.5">
+                <div className="min-w-0 flex-1">{searchAndSortBar}</div>
+                <button
+                  type="button"
+                  onClick={() => void load()}
+                  aria-label="सूचना रिफ्रेश करा"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#D8C7A6] bg-white text-[#70430D] transition hover:bg-[#FFFBF2]"
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+              {error && (
+                <div
+                  role="alert"
+                  className="flex items-center gap-2 border-b border-red-200 bg-red-50 px-4 py-2 text-xs font-medium text-red-800"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+                  <span>{error}</span>
+                </div>
+              )}
 
-          {/* Stacked Notice Rows */}
-          <div className="flex flex-1 flex-col">{noticesList}</div>
+              {/* Stacked Notice Rows */}
+              <div className="flex flex-1 flex-col">{noticesList}</div>
 
-          {filteredItems.length > maxCompactItems && (
-            <div className="border-t border-[#E8E0D2] bg-[#FAF8F4] px-4 py-2 text-right">
-              <Link
-                to="/notifications"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-maroon hover:underline"
-              >
-                <span>
-                  +{filteredItems.length - maxCompactItems}{' '}
-                  {language === 'en'
-                    ? 'more notifications'
-                    : language === 'hi'
-                      ? 'और सूचनाएं'
-                      : 'अधिक सूचना पहा'}
-                </span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
+              {filteredItems.length > maxCompactItems && (
+                <div className="border-t border-[#E8E0D2] bg-[#FAF8F4] px-4 py-2 text-right">
+                  <Link
+                    to="/notifications"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-maroon hover:underline"
+                  >
+                    <span>
+                      +{filteredItems.length - maxCompactItems}{' '}
+                      {language === 'en'
+                        ? 'more notifications'
+                        : language === 'hi'
+                          ? 'और सूचनाएं'
+                          : 'अधिक सूचना पहा'}
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
+              )}
             </div>
           )}
         </>
