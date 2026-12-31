@@ -1,10 +1,21 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  BUILT_IN_MUSIC_PLAYLISTS,
+  BUILT_IN_MUSIC_TRACKS,
+} from '../src/data/musicPlaylists.ts';
+import {
   buildYouTubeEmbedUrl,
+  buildYouTubeMusicPlaylistUrl,
+  buildYouTubePlaylistEmbedUrl,
+  buildYouTubeThumbnailUrl,
   buildYouTubeWatchUrl,
+  extractYouTubePlaylistId,
   extractYouTubeVideoId,
+  filterMusicTracks,
   filterMusicTracksByCategory,
+  groupTracksByDeity,
+  inferTrackDeity,
   type MusicTrack,
 } from '../src/utils/music.ts';
 
@@ -24,15 +35,49 @@ describe('Music YouTube link validation', () => {
     assert.equal(extractYouTubeVideoId('https://youtube.com/watch?v=invalid!'), null);
   });
 
-  it('builds safe YouTube embed and watch URLs', () => {
+  it('builds safe YouTube embed, thumbnail and watch URLs', () => {
     assert.equal(buildYouTubeEmbedUrl('abcdefghijk'), 'https://www.youtube-nocookie.com/embed/abcdefghijk?rel=0');
     assert.equal(buildYouTubeWatchUrl('abcdefghijk'), 'https://www.youtube.com/watch?v=abcdefghijk');
+    assert.equal(buildYouTubeThumbnailUrl('abcdefghijk'), 'https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg');
     assert.equal(buildYouTubeEmbedUrl('invalid'), null);
     assert.equal(buildYouTubeWatchUrl('invalid'), null);
+    assert.equal(buildYouTubeThumbnailUrl('invalid'), null);
+  });
+
+  it('extracts YouTube Music playlist IDs and builds safe playlist embed and watch URLs', () => {
+    const sampleUrl = 'https://music.youtube.com/playlist?list=PLbN9z8L3KlEQ&si=ZNGCnlMkwJaV8rNo&drli=1';
+    assert.equal(extractYouTubePlaylistId(sampleUrl), 'PLbN9z8L3KlEQ');
+    assert.equal(
+      buildYouTubePlaylistEmbedUrl('PLbN9z8L3KlEQ'),
+      'https://www.youtube-nocookie.com/embed/videoseries?list=PLbN9z8L3KlEQ&rel=0'
+    );
+    assert.equal(
+      buildYouTubeMusicPlaylistUrl('PLbN9z8L3KlEQ'),
+      'https://music.youtube.com/playlist?list=PLbN9z8L3KlEQ'
+    );
+    assert.equal(extractYouTubePlaylistId('https://example.com/playlist?list=PLbN9z8L3KlEQ'), null);
+    assert.equal(extractYouTubePlaylistId('javascript:alert(1)'), null);
+    assert.equal(BUILT_IN_MUSIC_PLAYLISTS.length, 2);
+    assert.equal(
+      BUILT_IN_MUSIC_TRACKS.filter((p) => p.youtubePlaylistId === 'PLbN9z8L3KlEQ').length,
+      17
+    );
+    assert.equal(
+      BUILT_IN_MUSIC_TRACKS.filter((p) => p.youtubePlaylistId === 'PLZfMYuGQRUZo').length,
+      99
+    );
+    assert.ok(
+      BUILT_IN_MUSIC_TRACKS.every((p) => extractYouTubeVideoId(p.youtubeVideoId) === p.youtubeVideoId)
+    );
+    assert.ok(BUILT_IN_MUSIC_TRACKS.every((p) => p.title.length > 0));
+    const uniqueAll = filterMusicTracks(BUILT_IN_MUSIC_TRACKS, { playlistId: 'ALL' });
+    assert.equal(uniqueAll.length, new Set(BUILT_IN_MUSIC_TRACKS.map((t) => t.youtubeVideoId)).size);
+    const chalisaMatches = filterMusicTracks(BUILT_IN_MUSIC_TRACKS, { query: 'chalisa' });
+    assert.ok(chalisaMatches.length >= 2);
   });
 });
 
-describe('Music category filtering', () => {
+describe('Music category filtering and God Profiles', () => {
   const tracks: MusicTrack[] = [
     { id: '1', title: 'Bhajan 1', category: 'Bhajan', youtubeUrl: 'https://www.youtube.com/watch?v=abcdefghijk', youtubeVideoId: 'abcdefghijk', addedAt: '2026-12-29T10:00:00Z' },
     { id: '2', title: 'Sundarkand 1', category: 'Sundarkand', youtubeUrl: 'https://www.youtube.com/watch?v=bcdefghijkl', youtubeVideoId: 'bcdefghijkl', addedAt: '2026-12-29T10:00:00Z' },
@@ -44,5 +89,32 @@ describe('Music category filtering', () => {
     assert.deepEqual(filterMusicTracksByCategory(tracks, 'Bhajan').map((track) => track.id), ['1']);
     assert.deepEqual(filterMusicTracksByCategory(tracks, 'Sundarkand').map((track) => track.id), ['2']);
     assert.deepEqual(filterMusicTracksByCategory(tracks, 'Kirtan').map((track) => track.id), ['3']);
+  });
+
+  it('classifies songs accurately into deity profiles without singer-name false positives', () => {
+    assert.equal(inferTrackDeity({ title: 'Hanuman Chalisa', artist: 'Mahendra Kapoor', category: 'Sundarkand' }), 'hanuman');
+    assert.equal(inferTrackDeity({ title: 'Shri Ram Raksha Stotra', artist: 'Aditya Gadhvi', category: 'Sundarkand' }), 'ram');
+    assert.equal(inferTrackDeity({ title: 'Vithu Mauli', artist: 'K Kshitij', category: 'Kirtan' }), 'vitthal');
+    assert.equal(inferTrackDeity({ title: 'Dnyanoba Mauli Tukaram', artist: 'Shankar Mahadevan', category: 'Kirtan' }), 'vitthal');
+    assert.equal(inferTrackDeity({ title: 'Jaikal Mahakal', artist: 'Amit Trivedi', category: 'Bhajan' }), 'shiv');
+    assert.equal(inferTrackDeity({ title: 'Amacha Ganaraya', category: 'Bhajan' }), 'ganesh');
+    assert.equal(inferTrackDeity({ title: 'Radha Gori Gori', artist: 'Indresh Upadhyay', category: 'Bhajan' }), 'krishna');
+    assert.equal(inferTrackDeity({ title: 'Datta Digambara Ye Re', category: 'Bhajan' }), 'datta');
+    assert.equal(inferTrackDeity({ title: 'Ambabai Chhand Tujha Lagla', category: 'Bhajan' }), 'devi');
+    // Guards against false positives
+    assert.equal(inferTrackDeity({ title: 'Shivba Raja Chhatrapati Zala Ra', category: 'Bhajan' }), 'other');
+    assert.equal(inferTrackDeity({ title: 'Man Mandira', artist: 'Shankar Mahadevan', category: 'Bhajan' }), 'other');
+    assert.equal(inferTrackDeity({ title: 'Samadhiche Sukh Sanda Ovaluni', category: 'Kirtan' }), 'vitthal');
+  });
+
+  it('groups all 111 unique built-in tracks across God Profiles without dropping any song', () => {
+    const uniqueAll = filterMusicTracks(BUILT_IN_MUSIC_TRACKS, { playlistId: 'ALL' });
+    const groups = groupTracksByDeity(uniqueAll);
+    const totalGrouped = groups.reduce((sum, g) => sum + g.tracks.length, 0);
+    assert.equal(totalGrouped, uniqueAll.length);
+    const hanumanOnly = filterMusicTracks(BUILT_IN_MUSIC_TRACKS, { playlistId: 'ALL', deity: 'hanuman' });
+    assert.equal(hanumanOnly.length, 7);
+    const shivOnly = filterMusicTracks(BUILT_IN_MUSIC_TRACKS, { playlistId: 'ALL', deity: 'shiv' });
+    assert.equal(shivOnly.length, 10);
   });
 });
