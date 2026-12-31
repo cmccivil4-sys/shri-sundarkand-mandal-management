@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Users, Mail, Copy, Check, Ban, RefreshCw, AlertTriangle, BookUser, Cake, FileText, ArrowRight } from 'lucide-react';
+import { Users, Mail, Copy, Check, Ban, RefreshCw, AlertTriangle, BookUser, FileText, ArrowRight } from 'lucide-react';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import {
   createCloudInvitation,
@@ -13,7 +13,6 @@ import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../services/cloudSetti
 import { usePinVerification } from '../contexts/PinVerificationContext';
 import { UserAccountsPanel } from '../components/UserAccountsPanel';
 import { MemberDirectoryPanel } from '../components/members/MemberDirectoryPanel';
-import { BirthdayListPanel } from '../components/members/BirthdayListPanel';
 import { SectionOverviewCard, SectionPageFrame, type SectionPageTabItem } from '../components/common/SectionPageView';
 import type { MandalSettings, Member } from '../types/Transaction';
 import {
@@ -23,11 +22,11 @@ import {
   validateInvitationEmail,
 } from '../utils/invitations';
 
-type MembersSectionKey = 'accounts' | 'directory' | 'birthdays' | 'invite' | 'settings';
+type MembersSectionKey = 'accounts' | 'directory' | 'invite' | 'settings';
 type InviteNotice = { type: 'ok' | 'err' | 'warn'; text: string };
 
 const isMembersSectionKey = (v: string | null): v is MembersSectionKey =>
-  v === 'accounts' || v === 'directory' || v === 'birthdays' || v === 'invite' || v === 'settings';
+  v === 'accounts' || v === 'directory' || v === 'invite' || v === 'settings';
 
 async function copyTextToClipboard(text: string): Promise<void> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -194,8 +193,6 @@ const Members: React.FC = () => {
       openSection('accounts', true);
     } else if (id === 'member-directory') {
       openSection('directory', true);
-    } else if (id === 'member-birthdays') {
-      openSection('birthdays', true);
     }
   }, [location.hash, isAdmin, loading, openSection]);
 
@@ -283,7 +280,6 @@ const Members: React.FC = () => {
     { key: 'accounts', label: 'User Accounts' },
     ...(isAdmin ? [{ key: 'invite' as const, label: 'आमंत्रण', count: invitations.length }] : []),
     { key: 'directory', label: 'सभासद निर्देशिका', count: directoryMembers.length },
-    { key: 'birthdays', label: 'वाढदिवस' },
     { key: 'settings', label: 'मंडळ सेटिंग्ज' },
   ];
 
@@ -543,20 +539,6 @@ const Members: React.FC = () => {
             onRefresh={refreshDirectory}
           />
         </SectionPageFrame>
-      ) : resolvedSection === 'birthdays' ? (
-        <SectionPageFrame
-          id="member-birthdays"
-          parentLabel="सभासद व्यवस्थापन"
-          activeKey="birthdays"
-          activeLabel="आगामी वाढदिवस यादी"
-          activeSubtitle="सक्रिय सभासदांचे आजचे व आगामी वाढदिवस."
-          activeIcon={<Cake className="h-5 w-5 text-amber-700 shrink-0" />}
-          tabs={membersTabs}
-          onBack={() => openSection(null)}
-          onSelectTab={(k) => openSection(k)}
-        >
-          <BirthdayListPanel members={directoryMembers} />
-        </SectionPageFrame>
       ) : resolvedSection === 'settings' ? (
         <SectionPageFrame
           id="mandal-report-summary-settings"
@@ -625,14 +607,6 @@ const Members: React.FC = () => {
             count={directoryMembers.length}
             icon={<BookUser className="h-5 w-5 text-forest shrink-0" />}
             onClick={() => openSection('directory')}
-          />
-          <SectionOverviewCard
-            id="member-birthdays"
-            title="आगामी वाढदिवस यादी"
-            subtitle="सक्रिय सभासदांचे आजचे व आगामी वाढदिवस."
-            icon={<Cake className="h-5 w-5 text-amber-700 shrink-0" />}
-            iconBoxClassName="border-amber-200 bg-amber-50"
-            onClick={() => openSection('birthdays')}
           />
           <SectionOverviewCard
             id="mandal-report-summary-settings"

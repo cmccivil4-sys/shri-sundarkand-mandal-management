@@ -14,6 +14,7 @@ import {
   getEmailShareUrl,
   isValidEmail,
 } from '../../utils/receiptShare';
+import { buildWhatsAppGroupUrl } from '../../utils/ledgerSummary';
 
 interface ReceiptShareModalProps {
   isOpen: boolean;
@@ -89,6 +90,7 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
   }, [row, settings, programs, recipientName]);
 
   const whatsAppUrl = useMemo(() => buildWhatsAppUrl(receiptText, phone), [receiptText, phone]);
+  const whatsAppGroupUrl = useMemo(() => buildWhatsAppGroupUrl(receiptText), [receiptText]);
   const smsUrl = useMemo(() => buildSmsUrl(receiptText, phone), [receiptText, phone]);
   const emailValid = isValidEmail(email);
   const emailUrl = useMemo(
@@ -223,7 +225,7 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
             </p>
           )}
 
-          <div className="flex flex-wrap gap-2 pt-1">
+          <div className="grid grid-cols-1 gap-2 pt-1 sm:flex sm:flex-wrap">
             <a
               href={phoneCheck.valid ? whatsAppUrl : '#'}
               target="_blank"
@@ -232,14 +234,24 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
                 if (!phoneCheck.valid) e.preventDefault();
               }}
               aria-disabled={!phoneCheck.valid}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium text-white transition ${
+              className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium text-white transition ${
                 phoneCheck.valid
                   ? 'bg-green-600 hover:bg-green-700'
                   : 'bg-green-300 cursor-not-allowed'
               }`}
             >
-              <MessageCircle className="h-4 w-4" />
+              <MessageCircle className="h-4 w-4 shrink-0" />
               <span>WhatsApp वर पाठवा</span>
+            </a>
+
+            <a
+              href={whatsAppGroupUrl || '#'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-emerald-800"
+            >
+              <MessageCircle className="h-4 w-4 shrink-0" />
+              <span>WhatsApp ग्रुप / शेअर</span>
             </a>
 
             <a
@@ -248,13 +260,13 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
                 if (!phoneCheck.valid) e.preventDefault();
               }}
               aria-disabled={!phoneCheck.valid}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium text-white transition ${
+              className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium text-white transition ${
                 phoneCheck.valid
                   ? 'bg-blue-600 hover:bg-blue-700'
                   : 'bg-blue-300 cursor-not-allowed'
               }`}
             >
-              <MessageSquare className="h-4 w-4" />
+              <MessageSquare className="h-4 w-4 shrink-0" />
               <span>SMS / Text ॲप</span>
             </a>
 
@@ -262,18 +274,18 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
               href={emailValid ? emailUrl : '#'}
               onClick={(e) => { if (!emailValid) e.preventDefault(); }}
               aria-disabled={!emailValid}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium text-white transition ${emailValid ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-indigo-300 cursor-not-allowed'}`}
+              className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium text-white transition ${emailValid ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-indigo-300 cursor-not-allowed'}`}
             >
-              <Mail className="h-4 w-4" />
+              <Mail className="h-4 w-4 shrink-0" />
               <span>Email ॲप</span>
             </a>
 
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
+              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
             >
-              {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
+              {copied ? <Check className="h-4 w-4 shrink-0 text-green-600" /> : <Copy className="h-4 w-4 shrink-0" />}
               <span>{copied ? 'कॉपी झाले!' : 'मजकूर कॉपी करा'}</span>
             </button>
 
@@ -281,9 +293,9 @@ export const ReceiptShareModal: React.FC<ReceiptShareModalProps> = ({
               <button
                 type="button"
                 onClick={() => void handleNativeShare()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 transition"
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 transition"
               >
-                <Share2 className="h-4 w-4" />
+                <Share2 className="h-4 w-4 shrink-0" />
                 <span>इतर ॲप (Share)</span>
               </button>
             )}

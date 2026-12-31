@@ -16,6 +16,7 @@ import {
   ArrowUpNarrowWide,
   ChevronDown,
   ChevronUp,
+  MessageCircle,
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { useToast } from '../../contexts/ToastContext';
@@ -24,6 +25,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import {
   MANDAL_NOTIFICATIONS_CHANGED_EVENT,
   NOTIFICATION_CATEGORIES,
+  buildNotificationWhatsAppShareUrl,
   canManageNotifications,
   filterNotificationsByCategory,
   formatNotificationDate,
@@ -397,41 +399,66 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
                 </span>
               </div>
 
-              {canManage && (
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => void handleTogglePin(item)}
-                    aria-label={item.pinned ? 'पिन काढा' : 'सूचना पिन करा'}
-                    title={item.pinned ? 'पिन काढा' : 'सूचना पिन करा'}
-                    className="rounded-md border border-stone-200 bg-white p-1 text-[#70430D] transition hover:bg-cream"
-                  >
-                    {item.pinned ? (
-                      <PinOff className="h-3.5 w-3.5" aria-hidden="true" />
-                    ) : (
-                      <Pin className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(item)}
-                    aria-label="सूचना संपादित करा"
-                    title="संपादित करा"
-                    className="rounded-md border border-stone-200 bg-white p-1 text-forest transition hover:bg-cream"
-                  >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDelete(item)}
-                    aria-label="सूचना हटवा"
-                    title="हटवा"
-                    className="rounded-md border border-rose-200 bg-white p-1 text-rose-700 transition hover:bg-rose-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              )}
+              <div className="flex shrink-0 items-center gap-1">
+                <a
+                  href={buildNotificationWhatsAppShareUrl(item, language)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="notice-whatsapp-share-btn"
+                  aria-label={
+                    language === 'en'
+                      ? 'Share notice on WhatsApp'
+                      : language === 'hi'
+                        ? 'सूचना WhatsApp पर साझा करें'
+                        : 'सूचना WhatsApp वर शेअर करा'
+                  }
+                  title={
+                    language === 'en'
+                      ? 'Share on WhatsApp'
+                      : language === 'hi'
+                        ? 'WhatsApp पर साझा करें'
+                        : 'WhatsApp वर शेअर करा'
+                  }
+                  className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100"
+                >
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                </a>
+                {canManage && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handleTogglePin(item)}
+                      aria-label={item.pinned ? 'पिन काढा' : 'सूचना पिन करा'}
+                      title={item.pinned ? 'पिन काढा' : 'सूचना पिन करा'}
+                      className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-stone-200 bg-white text-[#70430D] transition hover:bg-cream"
+                    >
+                      {item.pinned ? (
+                        <PinOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Pin className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(item)}
+                      aria-label="सूचना संपादित करा"
+                      title="संपादित करा"
+                      className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-stone-200 bg-white text-forest transition hover:bg-cream"
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(item)}
+                      aria-label="सूचना हटवा"
+                      title="हटवा"
+                      className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-700 transition hover:bg-rose-50"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
 
             <h4 className="mt-1.5 break-words text-sm font-semibold leading-snug text-[#2E2620]">

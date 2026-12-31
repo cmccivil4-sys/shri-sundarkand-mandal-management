@@ -575,23 +575,25 @@ const Reports: React.FC = () => {
           <p className="body-copy text-gray-500">{snapshot.settings.mandalName} · Cloud ledger</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={load} className="rounded border bg-white px-3 py-2 hover:bg-gray-50" title="Refresh">
+          <button type="button" onClick={load} className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-gold-light bg-white px-3 py-2 text-maroon hover:bg-cream transition" title="Refresh" aria-label="रिफ्रेश करा">
             <RefreshCw className="h-4 w-4" />
           </button>
           <button
+            type="button"
             disabled={excelBusy}
             onClick={() => void handleExcelExport()}
-            className="rounded bg-forest px-3 py-2 text-sm text-white hover:bg-amber-800 transition disabled:opacity-50"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-forest px-3.5 py-2 text-sm font-medium text-white hover:bg-amber-800 transition disabled:opacity-50"
           >
-            <FileSpreadsheet className="mr-1 inline h-4 w-4" />
-            {excelBusy ? 'Excel तयार होत आहे…' : 'Excel डाउनलोड'}
+            <FileSpreadsheet className="h-4 w-4 shrink-0" />
+            <span>{excelBusy ? 'Excel तयार होत आहे…' : 'Excel डाउनलोड'}</span>
           </button>
           <button
+            type="button"
             disabled={pdfBusy}
             onClick={handlePdfExport}
-            className="inline-flex items-center gap-1.5 rounded border border-maroon/30 bg-white px-3 py-2 text-sm font-medium text-maroon hover:bg-cream transition disabled:opacity-50"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-maroon/30 bg-white px-3.5 py-2 text-sm font-medium text-maroon hover:bg-cream transition disabled:opacity-50"
           >
-            <FileText className="h-4 w-4" />
+            <FileText className="h-4 w-4 shrink-0" />
             <span>{pdfBusy ? 'PDF तयार होत आहे…' : 'आर्थिक PDF'}</span>
           </button>
         </div>
@@ -612,13 +614,13 @@ const Reports: React.FC = () => {
         onToggle={() => toggleSection('summary')}
       >
         <div className="space-y-4">
-          <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-gray-50/70 p-4">
-            <label className="text-sm">
+          <div className="flex flex-wrap items-end gap-3 rounded-xl border border-gold-light/70 bg-gray-50/70 p-4">
+            <label className="text-sm font-medium text-[#4A2616]">
               वर्ष
               <select
                 value={year}
                 onChange={(e) => setYear(Number(e.target.value))}
-                className="mt-1 block rounded border p-2 bg-white"
+                className="mt-1 block min-h-[40px] rounded-lg border border-gold-light px-2.5 py-2 bg-white text-sm"
               >
                 {years.map((y) => (
                   <option key={y} value={y}>
@@ -627,12 +629,12 @@ const Reports: React.FC = () => {
                 ))}
               </select>
             </label>
-            <label className="text-sm">
+            <label className="text-sm font-medium text-[#4A2616]">
               महिना
               <select
                 value={month}
                 onChange={(e) => setMonth(Number(e.target.value))}
-                className="mt-1 block rounded border p-2 bg-white"
+                className="mt-1 block min-h-[40px] rounded-lg border border-gold-light px-2.5 py-2 bg-white text-sm"
               >
                 {months.map((m, i) => (
                   <option key={i + 1} value={i + 1}>
@@ -641,55 +643,59 @@ const Reports: React.FC = () => {
                 ))}
               </select>
             </label>
-            <button
-              onClick={() => {
-                const p = getPreviousMonthKey(monthKey);
-                setYear(Number(p.slice(0, 4)));
-                setMonth(Number(p.slice(5, 7)));
-              }}
-              className="rounded border bg-white p-2 hover:bg-gray-50"
-              aria-label="मागील महिना"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              onClick={() => {
-                const n = getNextMonthKey(monthKey);
-                setYear(Number(n.slice(0, 4)));
-                setMonth(Number(n.slice(5, 7)));
-              }}
-              className="rounded border bg-white p-2 hover:bg-gray-50"
-              aria-label="पुढील महिना"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-            <span className="pb-2 font-semibold">{title(monthKey)}</span>
-            <div className="flex flex-wrap gap-2 sm:ml-auto">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const p = getPreviousMonthKey(monthKey);
+                  setYear(Number(p.slice(0, 4)));
+                  setMonth(Number(p.slice(5, 7)));
+                }}
+                className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-gold-light bg-white p-2 text-maroon hover:bg-cream transition"
+                aria-label="मागील महिना"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const n = getNextMonthKey(monthKey);
+                  setYear(Number(n.slice(0, 4)));
+                  setMonth(Number(n.slice(5, 7)));
+                }}
+                className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-gold-light bg-white p-2 text-maroon hover:bg-cream transition"
+                aria-label="पुढील महिना"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+            <span className="pb-2 font-semibold text-maroon">{title(monthKey)}</span>
+            <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
               <button
                 type="button"
                 disabled={pdfBusy}
                 onClick={handlePdfExport}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-maroon/30 bg-white px-3 py-2 text-xs font-medium text-maroon hover:bg-cream disabled:opacity-50"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-maroon/30 bg-white px-3 py-2 text-xs font-medium text-maroon hover:bg-cream disabled:opacity-50"
               >
-                <FileText className="h-3.5 w-3.5" />
+                <FileText className="h-3.5 w-3.5 shrink-0" />
                 <span>मासिक आर्थिक अहवाल PDF</span>
               </button>
               <button
                 type="button"
                 disabled={contribPdfBusy}
                 onClick={() => void handleMemberContributionPdfExport('month')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-gold-light bg-white px-3 py-2 text-xs font-medium text-maroon hover:bg-cream disabled:opacity-50"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-gold-light bg-white px-3 py-2 text-xs font-medium text-maroon hover:bg-cream disabled:opacity-50"
               >
-                <Users className="h-3.5 w-3.5" />
+                <Users className="h-3.5 w-3.5 shrink-0" />
                 <span>मासिक सभासद योगदान PDF</span>
               </button>
               <button
                 type="button"
                 disabled={contribPdfBusy}
                 onClick={() => void handleMemberContributionPdfExport('lifetime')}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-maroon px-3 py-2 text-xs font-medium text-[#FFF9EC] hover:bg-[#5c1618] disabled:opacity-50"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-maroon px-3 py-2 text-xs font-medium text-[#FFF9EC] hover:bg-[#5c1618] disabled:opacity-50"
               >
-                <Users className="h-3.5 w-3.5" />
+                <Users className="h-3.5 w-3.5 shrink-0" />
                 <span>संपूर्ण कालावधी योगदान PDF</span>
               </button>
             </div>

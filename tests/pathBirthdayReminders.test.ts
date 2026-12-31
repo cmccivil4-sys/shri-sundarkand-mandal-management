@@ -226,11 +226,15 @@ describe('pathBirthdayReminders utilities', () => {
     assert.match(dashboardSrc, /<RemindersHubWidget/);
     assert.match(dashboardSrc, /DASHBOARD_OVERVIEW_CACHE_KEY/);
     assert.match(dashboardSrc, /LIVE_REFRESH_EVENT/);
+    assert.match(widgetSrc, /id="dashboard-reminders-hub"/);
     assert.match(widgetSrc, /data-testid=\{`reminders-tab-\$\{tab\.key\}`\}/);
     assert.match(widgetSrc, /key:\s*'pending'/);
     assert.match(widgetSrc, /key:\s*'path'/);
-    assert.match(widgetSrc, /key:\s*'birthday'/);
-    assert.match(widgetSrc, /reminders-add-birthday-btn/);
+    assert.match(widgetSrc, /buildPathReminderItems/);
+    assert.match(widgetSrc, /buildWhatsAppShareHref/);
+    assert.doesNotMatch(widgetSrc, /key:\s*'birthday'/);
+    assert.doesNotMatch(widgetSrc, /reminders-add-birthday-btn/);
+    assert.doesNotMatch(widgetSrc, /buildBirthdayReminderItems/);
     assert.match(widgetSrc, /LIVE_REFRESH_EVENT/);
     assert.match(serviceSrc, /participantsCount:\s*row\.participantsCount\s*\?\?\s*1/);
   });

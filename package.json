@@ -16,6 +16,7 @@
     "@capacitor/core": "^9.1.1",
     "@fontsource/noto-sans-devanagari": "4.5.8",
     "@supabase/supabase-js": "^2.119.0",
+    "@vis.gl/react-google-maps": "^1.10.2",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "jszip": "^3.10.2",

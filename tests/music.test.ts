@@ -10,14 +10,17 @@ import {
   buildYouTubePlaylistEmbedUrl,
   buildYouTubeThumbnailUrl,
   buildYouTubeWatchUrl,
+  cycleRepeatMode,
   dedupeMusicTracks,
   extractYouTubePlaylistId,
   extractYouTubeVideoId,
   filterMusicTracks,
   filterMusicTracksByCategory,
+  getNextTrackIndex,
   groupTracksByDeity,
   inferTrackDeity,
   parseFavoriteTrackIds,
+  parsePlaybackPrefs,
   toggleFavoriteTrackId,
   type MusicTrack,
 } from '../src/utils/music.ts';
@@ -148,5 +151,54 @@ describe('Music category filtering and God Profiles', () => {
       favoriteIds: new Set(['bcdefghijkl']),
     });
     assert.deepEqual(favFiltered.map((t) => t.id), ['2']);
+  });
+
+  it('handles shuffle, repeat, auto-next index logic and embed JS API options', () => {
+    assert.equal(cycleRepeatMode('off'), 'all');
+    assert.equal(cycleRepeatMode('all'), 'one');
+    assert.equal(cycleRepeatMode('one'), 'off');
+
+    assert.deepEqual(parsePlaybackPrefs(null), {
+      shuffle: false,
+      repeatMode: 'all',
+      autoNext: true,
+    });
+    assert.deepEqual(
+      parsePlaybackPrefs(JSON.stringify({ shuffle: true, repeatMode: 'one', autoNext: false })),
+      { shuffle: true, repeatMode: 'one', autoNext: false }
+    );
+    assert.deepEqual(parsePlaybackPrefs('{invalid'), {
+      shuffle: false,
+      repeatMode: 'all',
+      autoNext: true,
+    });
+
+    // Sequential wrap / stop
+    assert.equal(getNextTrackIndex(2, 3, 1, { repeatMode: 'all', isAutoEnd: true }), 0);
+    assert.equal(getNextTrackIndex(2, 3, 1, { repeatMode: 'off', isAutoEnd: true }), null);
+    assert.equal(getNextTrackIndex(0, 3, -1, { repeatMode: 'all' }), 2);
+
+    // Repeat one stays on the current index on auto-end
+    assert.equal(getNextTrackIndex(1, 3, 1, { repeatMode: 'one', isAutoEnd: true }), 1);
+
+    // Shuffle avoids repeating the current track when multiple tracks exist
+    assert.equal(
+      getNextTrackIndex(1, 4, 1, { shuffle: true, random: () => 0.4 }),
+      2
+    );
+    assert.equal(
+      getNextTrackIndex(1, 4, 1, { shuffle: true, random: () => 0 }),
+      0
+    );
+
+    // Embed URL supports autoplay & enablejsapi safely
+    assert.equal(
+      buildYouTubeEmbedUrl('abcdefghijk', {
+        autoplay: true,
+        enableJsApi: true,
+        origin: 'https://example.com',
+      }),
+      'https://www.youtube-nocookie.com/embed/abcdefghijk?rel=0&autoplay=1&enablejsapi=1&origin=https%3A%2F%2Fexample.com'
+    );
   });
 });

@@ -206,3 +206,49 @@ export function emitNotificationsChanged(): void {
     // Ignore non-browser environments
   }
 }
+
+/**
+ * Formats a Mandal notice for clean one-tap WhatsApp sharing.
+ */
+export function formatNotificationWhatsAppText(
+  item: Pick<MandalNotification, 'title' | 'message' | 'category' | 'pinned' | 'createdAt'>,
+  lang: AppLanguage = 'mr'
+): string {
+  const catMeta = getNotificationCategoryMeta(item.category, lang);
+  const dateText = formatShortNoticeDate(item.createdAt);
+  const header =
+    lang === 'en'
+      ? '*Shri Sundarkand Mandal*'
+      : '*श्री सुंदरकांड मंडळ*';
+  const pinnedTag = item.pinned
+    ? lang === 'en'
+      ? ' [Pinned]'
+      : lang === 'hi'
+        ? ' [पिन]'
+        : ' [पिन]'
+    : '';
+  const dateLabel = lang === 'en' ? 'Date' : lang === 'hi' ? 'तिथि' : 'दिनांक';
+
+  return [
+    header,
+    `${catMeta.label}${pinnedTag} · ${dateLabel}: ${dateText}`,
+    '────────────────────',
+    `*${item.title.trim()}*`,
+    item.message.trim(),
+    '────────────────────',
+    lang === 'en' ? '— Shri Sundarkand Mandal, Urjanagar' : '— श्री सुंदरकांड मंडळ, ऊर्जानगर',
+  ].join('\n');
+}
+
+/**
+ * Builds a phone-free WhatsApp URL so any member or admin can share a notice
+ * directly to a Mandal WhatsApp group or contact in one tap.
+ */
+export function buildNotificationWhatsAppShareUrl(
+  item: Pick<MandalNotification, 'title' | 'message' | 'category' | 'pinned' | 'createdAt'>,
+  lang: AppLanguage = 'mr'
+): string {
+  const text = formatNotificationWhatsAppText(item, lang);
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+

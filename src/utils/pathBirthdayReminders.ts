@@ -126,6 +126,18 @@ export function buildWhatsAppMessageHref(phone: string | undefined, message: str
   return `${base}?text=${encodeURIComponent(trimmed)}`;
 }
 
+/**
+ * Builds a one-tap WhatsApp link targeted to the member's phone when valid,
+ * or falls back to a group/contact-picker share URL when no phone is saved.
+ */
+export function buildWhatsAppShareHref(phone: string | undefined, message: string): string | null {
+  const direct = buildWhatsAppMessageHref(phone, message);
+  if (direct) return direct;
+  const trimmed = message.trim();
+  if (!trimmed) return null;
+  return `https://wa.me/?text=${encodeURIComponent(trimmed)}`;
+}
+
 export function buildPathReminderWhatsAppText(
   booking: Pick<PathBookingRequest, 'familyName' | 'preferredDate' | 'startTime' | 'endTime' | 'address' | 'venueType'>,
   language: AppLanguage,

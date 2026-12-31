@@ -18,6 +18,7 @@ import {
   KeyRound,
   Wifi,
   WifiOff,
+  MapPin,
 } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AccountingScope, MandalSettings, PaymentMode } from '../types/Transaction';
@@ -27,6 +28,7 @@ import { clearAllAppData } from '../services/clearDataService';
 import { ProfileSettingsSection, type ProfileSubtabKey } from '../components/settings/ProfileSettingsSection';
 import { AppUpdateNoticeSection } from '../components/settings/AppUpdateNoticeSection';
 import { OfflineModeSettingsSection } from '../components/settings/OfflineModeSettingsSection';
+import { MandirMapPreview } from '../components/settings/MandirMapPreview';
 import { LanguageSelector } from '../components/common/LanguageSelector';
 import AdminPinPreflight from '../components/AdminPinPreflight';
 import { usePinVerification } from '../contexts/PinVerificationContext';
@@ -34,6 +36,12 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { useOfflineAutoSavePreference, useOnlineStatus } from '../hooks/useOnlineStatus';
 import { APP_LANGUAGE_OPTIONS } from '../utils/i18n';
 import { getRolePermissions, type AppRole } from '../utils/rolePermissions';
+import {
+  DEFAULT_MANDIR_MAP_URL,
+  isValidGoogleMapsUrl,
+  loadSavedMapUrl,
+  saveMapUrl,
+} from '../utils/mandalMap';
 
 type SettingsSectionKey = 'language' | 'offline' | 'profile' | 'updates' | 'admin' | 'mandal' | 'reset';
 
@@ -101,6 +109,7 @@ const Settings: React.FC = () => {
   const isAdmin = perms.canEditMandalSettings;
   const isManager = perms.canManagePrograms;
   const [form, setForm] = useState<MandalSettings>(CLOUD_DEFAULT_SETTINGS);
+  const [mapUrl, setMapUrl] = useState<string>(() => loadSavedMapUrl());
   const [loading, setLoading] = useState(true);
   const [errors, setErrors] = useState<string[]>([]);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
@@ -170,13 +179,20 @@ const Settings: React.FC = () => {
     e.preventDefault();
     if (!isAdmin) return;
     setSavedMsg(null);
+    const trimmedMapUrl = mapUrl.trim();
+    if (trimmedMapUrl && !isValidGoogleMapsUrl(trimmedMapUrl)) {
+      setErrors(['कृपया वैध Google Maps लोकेशन लिंक प्रविष्ट करा (उदा. https://maps.app.goo.gl/...).']);
+      return;
+    }
     const pinOk = await requirePin({ actionLabel: 'मंडळ व अहवाल सेटिंग्ज जतन करा' });
     if (!pinOk) return;
     try {
       const res = await saveCloudSettings(form);
+      const savedLink = saveMapUrl(trimmedMapUrl || DEFAULT_MANDIR_MAP_URL);
+      setMapUrl(savedLink);
       setErrors([]);
       setForm(res);
-      setSavedMsg('मंडळ सेटिंग्ज Supabase मध्ये जतन केल्या गेल्या.');
+      setSavedMsg('मंडळ सेटिंग्ज व मंदिर लोकेशन यशस्वीरीत्या जतन केले.');
     } catch (error) {
       setErrors([error instanceof Error ? error.message : 'सेटिंग्ज जतन करता आल्या नाहीत.']);
     }
@@ -225,6 +241,7 @@ const Settings: React.FC = () => {
       }
 
       setForm(savedDefaults);
+      setMapUrl(DEFAULT_MANDIR_MAP_URL);
       setResetAck(false);
       setResetPhrase('');
       setResetNotice({
@@ -534,6 +551,41 @@ const Settings: React.FC = () => {
                   onChange={(e) => setForm({ ...form, address: e.target.value })}
                   className="w-full rounded-lg border px-3 py-2 text-sm disabled:bg-gray-50"
                   placeholder="शहर / गाव"
+                />
+              </div>
+              <div className="sm:col-span-2 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="mandal-map-url-input"
+                    className="flex items-center gap-1.5 text-sm font-medium text-gray-700"
+                  >
+                    <MapPin className="h-4 w-4 text-maroon" aria-hidden="true" />
+                    <span>मंदिर Google Maps लोकेशन लिंक</span>
+                  </label>
+                  {isAdmin && mapUrl !== DEFAULT_MANDIR_MAP_URL && (
+                    <button
+                      type="button"
+                      onClick={() => setMapUrl(DEFAULT_MANDIR_MAP_URL)}
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-gold-light bg-cream px-2.5 py-1 text-xs font-medium text-maroon hover:bg-cream-deep transition"
+                    >
+                      <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                      <span>मूळ लिंक वापरा</span>
+                    </button>
+                  )}
+                </div>
+                <input
+                  id="mandal-map-url-input"
+                  type="url"
+                  inputMode="url"
+                  disabled={!isAdmin}
+                  value={mapUrl}
+                  onChange={(e) => setMapUrl(e.target.value)}
+                  className="w-full min-h-[42px] rounded-lg border px-3 py-2 text-sm disabled:bg-gray-50"
+                  placeholder={DEFAULT_MANDIR_MAP_URL}
+                />
+                <MandirMapPreview
+                  mapUrl={mapUrl}
+                  title={form.address?.trim() || form.mandalName || 'Hanuman Mandir'}
                 />
               </div>
               <div>

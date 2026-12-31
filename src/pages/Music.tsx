@@ -10,7 +10,10 @@ import {
   ListMusic,
   Music as MusicIcon,
   Plus,
+  Repeat,
+  Repeat1,
   Search,
+  Shuffle,
   SlidersHorizontal,
 } from 'lucide-react';
 import { Modal } from '../components/common/Modal';
@@ -24,21 +27,27 @@ import {
   BUILT_IN_MUSIC_TRACKS,
 } from '../data/musicPlaylists';
 import {
+  DEFAULT_PLAYBACK_PREFS,
   FAVORITE_TRACKS_STORAGE_KEY,
   MUSIC_CATEGORY_LABELS,
+  MUSIC_PLAYBACK_PREFS_STORAGE_KEY,
   buildYouTubeEmbedUrl,
   buildYouTubeMusicPlaylistUrl,
   buildYouTubePlaylistEmbedUrl,
   buildYouTubeWatchUrl,
+  cycleRepeatMode,
   dedupeMusicTracks,
   filterMusicTracks,
   getDeityProfile,
+  getNextTrackIndex,
   groupTracksByDeity,
   inferTrackDeity,
   parseFavoriteTrackIds,
+  parsePlaybackPrefs,
   toggleFavoriteTrackId,
   type DeityId,
   type MusicCategory,
+  type MusicPlaybackPrefs,
   type MusicTrack,
 } from '../utils/music';
 
@@ -61,9 +70,34 @@ const Music: React.FC = () => {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedDeity, setSelectedDeity] = useState<DeityId | null>(null);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
+  const [playbackPrefs, setPlaybackPrefs] = useState<MusicPlaybackPrefs>(() => {
+    try {
+      return parsePlaybackPrefs(window.localStorage.getItem(MUSIC_PLAYBACK_PREFS_STORAGE_KEY));
+    } catch {
+      return { ...DEFAULT_PLAYBACK_PREFS };
+    }
+  });
+  const [autoPlayNext, setAutoPlayNext] = useState(false);
+  const [replayNonce, setReplayNonce] = useState(0);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const playerRef = useRef<HTMLDivElement | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+
+  const updatePlaybackPrefs = useCallback(
+    (updater: (prev: MusicPlaybackPrefs) => MusicPlaybackPrefs) => {
+      setPlaybackPrefs((prev) => {
+        const next = updater(prev);
+        try {
+          window.localStorage.setItem(MUSIC_PLAYBACK_PREFS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore storage quota errors in restricted browsers
+        }
+        return next;
+      });
+    },
+    []
+  );
 
   // Add track modal (Admin / Co-Admin only)
   const [addOpen, setAddOpen] = useState(false);
@@ -192,7 +226,11 @@ const Music: React.FC = () => {
   const activeEmbedUrl = activeTrack
     ? activeTrack.isPlaylist && activeTrack.youtubePlaylistId
       ? buildYouTubePlaylistEmbedUrl(activeTrack.youtubePlaylistId)
-      : buildYouTubeEmbedUrl(activeTrack.youtubeVideoId)
+      : buildYouTubeEmbedUrl(activeTrack.youtubeVideoId, {
+          autoplay: autoPlayNext,
+          enableJsApi: true,
+          origin: typeof window !== 'undefined' ? window.location.origin : undefined,
+        })
     : null;
   const activeWatchUrl = activeTrack
     ? activeTrack.isPlaylist && activeTrack.youtubePlaylistId
@@ -227,12 +265,79 @@ const Music: React.FC = () => {
     });
   };
 
-  const handlePrevNext = (delta: -1 | 1) => {
-    if (activeProfileTracks.length <= 1 || activeTrackIndex < 0) return;
-    const nextIdx =
-      (activeTrackIndex + delta + activeProfileTracks.length) % activeProfileTracks.length;
-    setSelectedTrackId(activeProfileTracks[nextIdx].id);
-  };
+  const handlePrevNext = useCallback(
+    (delta: -1 | 1, isAutoEnd = false) => {
+      if (activeProfileTracks.length === 0 || activeTrackIndex < 0) return;
+      const nextIdx = getNextTrackIndex(activeTrackIndex, activeProfileTracks.length, delta, {
+        shuffle: playbackPrefs.shuffle,
+        repeatMode: playbackPrefs.repeatMode,
+        isAutoEnd,
+      });
+      if (nextIdx === null) {
+        setAutoPlayNext(false);
+        return;
+      }
+      setAutoPlayNext(true);
+      if (nextIdx === activeTrackIndex && isAutoEnd && playbackPrefs.repeatMode === 'one') {
+        setReplayNonce((n) => n + 1);
+      } else {
+        setSelectedTrackId(activeProfileTracks[nextIdx].id);
+      }
+    },
+    [activeProfileTracks, activeTrackIndex, playbackPrefs.shuffle, playbackPrefs.repeatMode]
+  );
+
+  // Listen for YouTube iframe end-of-track postMessage events to power Auto-Next & Repeat
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (
+        !event.origin.includes('youtube-nocookie.com') &&
+        !event.origin.includes('youtube.com')
+      ) {
+        return;
+      }
+      if (!activeTrack || activeTrack.isPlaylist) return;
+      if (!playbackPrefs.autoNext && playbackPrefs.repeatMode !== 'one') return;
+
+      let payload: { event?: string; info?: number } | null = null;
+      if (typeof event.data === 'string') {
+        try {
+          payload = JSON.parse(event.data) as { event?: string; info?: number };
+        } catch {
+          return;
+        }
+      } else if (event.data && typeof event.data === 'object') {
+        payload = event.data as { event?: string; info?: number };
+      }
+
+      if (payload?.event === 'onStateChange' && payload.info === 0) {
+        handlePrevNext(1, true);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [activeTrack, playbackPrefs.autoNext, playbackPrefs.repeatMode, handlePrevNext]);
+
+  const handleIframeLoad = useCallback(() => {
+    const target = iframeRef.current?.contentWindow;
+    if (!target) return;
+    try {
+      target.postMessage(
+        JSON.stringify({ event: 'listening', id: 'mandal-music-player' }),
+        '*'
+      );
+      target.postMessage(
+        JSON.stringify({
+          event: 'command',
+          func: 'addEventListener',
+          args: ['onStateChange'],
+        }),
+        '*'
+      );
+    } catch {
+      // Safe no-op if iframe restricts cross-origin messages
+    }
+  }, []);
 
   const resetForm = () => {
     setTitle('');
@@ -659,6 +764,9 @@ const Music: React.FC = () => {
                   <div className="mx-auto grid grid-cols-1 lg:grid-cols-12">
                     <div className="aspect-video w-full bg-stone-900 lg:col-span-8">
                       <iframe
+                        key={`${activeTrack.id}-${replayNonce}`}
+                        ref={iframeRef}
+                        onLoad={handleIframeLoad}
                         src={activeEmbedUrl}
                         title={activeTrack.title}
                         className="h-full w-full"
@@ -703,6 +811,73 @@ const Music: React.FC = () => {
                             </button>
                           </div>
                         )}
+
+                        {/* Playback Mode Controls: Shuffle, Repeat, Auto-Next */}
+                        <div className="grid grid-cols-3 gap-1.5">
+                          <button
+                            type="button"
+                            data-testid="music-shuffle-toggle"
+                            aria-pressed={playbackPrefs.shuffle}
+                            onClick={() =>
+                              updatePlaybackPrefs((p) => ({ ...p, shuffle: !p.shuffle }))
+                            }
+                            className={`inline-flex min-h-[40px] flex-col items-center justify-center gap-0.5 rounded-lg border px-1.5 py-1 text-[11px] font-semibold transition ${
+                              playbackPrefs.shuffle
+                                ? 'border-maroon bg-maroon text-[#FFF9EC]'
+                                : 'border-gold-light bg-white text-[#5E4431] hover:bg-cream'
+                            }`}
+                          >
+                            <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>शफल</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            data-testid="music-repeat-toggle"
+                            aria-pressed={playbackPrefs.repeatMode !== 'off'}
+                            onClick={() =>
+                              updatePlaybackPrefs((p) => ({
+                                ...p,
+                                repeatMode: cycleRepeatMode(p.repeatMode),
+                              }))
+                            }
+                            className={`inline-flex min-h-[40px] flex-col items-center justify-center gap-0.5 rounded-lg border px-1.5 py-1 text-[11px] font-semibold transition ${
+                              playbackPrefs.repeatMode !== 'off'
+                                ? 'border-maroon bg-maroon text-[#FFF9EC]'
+                                : 'border-gold-light bg-white text-[#5E4431] hover:bg-cream'
+                            }`}
+                          >
+                            {playbackPrefs.repeatMode === 'one' ? (
+                              <Repeat1 className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                            <span>
+                              {playbackPrefs.repeatMode === 'one'
+                                ? '१ पुन्हा'
+                                : playbackPrefs.repeatMode === 'all'
+                                  ? 'सर्व पुन्हा'
+                                  : 'पुन्हा बंद'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            data-testid="music-autonext-toggle"
+                            aria-pressed={playbackPrefs.autoNext}
+                            onClick={() =>
+                              updatePlaybackPrefs((p) => ({ ...p, autoNext: !p.autoNext }))
+                            }
+                            className={`inline-flex min-h-[40px] flex-col items-center justify-center gap-0.5 rounded-lg border px-1.5 py-1 text-[11px] font-semibold transition ${
+                              playbackPrefs.autoNext
+                                ? 'border-emerald-700 bg-emerald-700 text-white'
+                                : 'border-gold-light bg-white text-[#5E4431] hover:bg-cream'
+                            }`}
+                          >
+                            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>ऑटो-नेक्स्ट</span>
+                          </button>
+                        </div>
 
                         <button
                           type="button"

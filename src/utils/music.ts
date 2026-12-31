@@ -305,9 +305,26 @@ export function extractYouTubePlaylistId(rawUrl: string): string | null {
   return candidate && YOUTUBE_PLAYLIST_ID_RE.test(candidate) ? candidate : null;
 }
 
-export function buildYouTubeEmbedUrl(videoId: string): string | null {
+export interface YouTubeEmbedOptions {
+  autoplay?: boolean;
+  enableJsApi?: boolean;
+  origin?: string;
+}
+
+export function buildYouTubeEmbedUrl(
+  videoId: string,
+  options: YouTubeEmbedOptions = {}
+): string | null {
   if (!YOUTUBE_ID_RE.test(videoId)) return null;
-  return `https://www.youtube-nocookie.com/embed/${videoId}?rel=0`;
+  const params = new URLSearchParams({ rel: '0' });
+  if (options.autoplay) params.set('autoplay', '1');
+  if (options.enableJsApi) {
+    params.set('enablejsapi', '1');
+    if (options.origin && /^https?:\/\/[^/\s]+$/i.test(options.origin)) {
+      params.set('origin', options.origin);
+    }
+  }
+  return `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
 }
 
 export function buildYouTubeWatchUrl(videoId: string): string | null {
@@ -466,4 +483,91 @@ export function groupTracksByDeity(tracks: MusicTrack[]): DeityProfileGroup[] {
     profile,
     tracks: buckets.get(profile.id) ?? [],
   }));
+}
+
+export type MusicRepeatMode = 'off' | 'all' | 'one';
+
+export interface MusicPlaybackPrefs {
+  shuffle: boolean;
+  repeatMode: MusicRepeatMode;
+  autoNext: boolean;
+}
+
+export const MUSIC_PLAYBACK_PREFS_STORAGE_KEY = 'sundarkand_music_playback_prefs_v1';
+
+export const DEFAULT_PLAYBACK_PREFS: MusicPlaybackPrefs = {
+  shuffle: false,
+  repeatMode: 'all',
+  autoNext: true,
+};
+
+export function parsePlaybackPrefs(raw: string | null): MusicPlaybackPrefs {
+  if (!raw) return { ...DEFAULT_PLAYBACK_PREFS };
+  try {
+    const parsed = JSON.parse(raw) as Partial<MusicPlaybackPrefs>;
+    const repeatMode: MusicRepeatMode =
+      parsed.repeatMode === 'off' || parsed.repeatMode === 'all' || parsed.repeatMode === 'one'
+        ? parsed.repeatMode
+        : DEFAULT_PLAYBACK_PREFS.repeatMode;
+    return {
+      shuffle: typeof parsed.shuffle === 'boolean' ? parsed.shuffle : DEFAULT_PLAYBACK_PREFS.shuffle,
+      repeatMode,
+      autoNext: typeof parsed.autoNext === 'boolean' ? parsed.autoNext : DEFAULT_PLAYBACK_PREFS.autoNext,
+    };
+  } catch {
+    return { ...DEFAULT_PLAYBACK_PREFS };
+  }
+}
+
+export function cycleRepeatMode(mode: MusicRepeatMode): MusicRepeatMode {
+  if (mode === 'off') return 'all';
+  if (mode === 'all') return 'one';
+  return 'off';
+}
+
+/**
+ * Computes the next track index for manual prev/next clicks or automatic end-of-track transitions.
+ * Returns null when playback should stop (e.g., auto-end on the last track with repeat='off').
+ */
+export function getNextTrackIndex(
+  currentIndex: number,
+  total: number,
+  delta: -1 | 1,
+  options: {
+    shuffle?: boolean;
+    repeatMode?: MusicRepeatMode;
+    isAutoEnd?: boolean;
+    random?: () => number;
+  } = {}
+): number | null {
+  if (total <= 0) return null;
+  const safeIndex = Math.max(0, Math.min(currentIndex, total - 1));
+  const repeatMode = options.repeatMode ?? 'all';
+  const shuffle = Boolean(options.shuffle);
+  const isAutoEnd = Boolean(options.isAutoEnd);
+
+  if (isAutoEnd && repeatMode === 'one') {
+    return safeIndex;
+  }
+
+  if (total === 1) {
+    if (isAutoEnd && repeatMode === 'off') return null;
+    return 0;
+  }
+
+  if (shuffle) {
+    const rng = options.random ?? Math.random;
+    const raw = Math.floor(rng() * (total - 1));
+    const clamped = Math.max(0, Math.min(raw, total - 2));
+    return clamped >= safeIndex ? clamped + 1 : clamped;
+  }
+
+  const candidate = safeIndex + delta;
+  if (candidate < 0) {
+    return repeatMode === 'off' && isAutoEnd ? null : total - 1;
+  }
+  if (candidate >= total) {
+    return repeatMode === 'off' && isAutoEnd ? null : 0;
+  }
+  return candidate;
 }
