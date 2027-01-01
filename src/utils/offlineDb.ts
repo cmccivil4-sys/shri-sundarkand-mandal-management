@@ -203,7 +203,7 @@ export async function idbGetSnapshot<T>(
       };
     } catch {
       safeClose(db);
-      finish(validate(memorySnapshots.get(scopedKey) ?? memorySnapshots.get(key)));
+      finish(validate(memorySnapshots.get(scopedKey)));
     }
   });
 }
