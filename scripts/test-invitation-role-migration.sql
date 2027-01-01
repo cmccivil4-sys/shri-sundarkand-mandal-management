@@ -28,7 +28,7 @@ INSERT INTO public.mandal_invitations (
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','inactive-coadmin@example.invalid','member',repeat('c',64),now()+interval '1 day',false,NULL),
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','active-coadmin@example.invalid','member',repeat('d',64),now()+interval '1 day',false,NULL),
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','admin@example.invalid','member',repeat('e',64),now()+interval '1 day',false,NULL),
-  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','mismatch@example.invalid','member',repeat('f',64),now()+interval '1 day',false,NULL),
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','different-recipient@example.invalid','member',repeat('f',64),now()+interval '1 day',false,NULL),
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','new-member@example.invalid','sub_admin',repeat('1',64),now()+interval '1 day',false,NULL),
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','new-member@example.invalid','member',repeat('2',64),now()-interval '1 day',false,NULL),
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','new-member@example.invalid','member',repeat('3',64),now()+interval '1 day',false,now()),
