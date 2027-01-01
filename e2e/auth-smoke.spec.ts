@@ -20,7 +20,7 @@ test.describe('Unauthenticated app entry', () => {
     await expect(page.getByPlaceholder('आपले पूर्ण नाव प्रविष्ट करा')).toBeVisible();
     await expect(page.getByPlaceholder('name@example.com')).toBeVisible();
     await expect(page.getByPlaceholder('किमान 8 अक्षरांचा पासवर्ड')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'मंडळ नोंदणी करा' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Create account' })).toBeVisible();
   });
 
   test('password visibility control changes only the password input type', async ({ page }) => {
