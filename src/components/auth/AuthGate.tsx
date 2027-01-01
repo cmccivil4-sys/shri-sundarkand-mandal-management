@@ -23,6 +23,7 @@ import {
   isBrowserOffline,
   isLikelyNetworkError,
   readOfflineCache,
+  shouldInvalidateOfflineIdentity,
   writeOfflineCache,
   type CachedMandalContext,
 } from '../../utils/offlineCache';
@@ -94,6 +95,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
   const inviteProcessing = useRef(false);
   const recoveryOtpInFlightRef = useRef(false);
   const signupOtpInFlightRef = useRef(false);
+  const activeAuthUserIdRef = useRef<string | null>(null);
   const isPasswordRecoveryRef = useRef(isPasswordRecovery);
   const authFormRef = useRef<HTMLFormElement | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -143,6 +145,19 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     isPasswordRecoveryRef.current = false;
     recoveryOtpInFlightRef.current = false;
     setIsPasswordRecovery(false);
+  }, []);
+
+  const invalidateOfflineIdentityIfChanged = useCallback((next: {
+    userId: string | null;
+    mandalId?: string;
+    role?: CachedMandalContext['role'];
+    force?: boolean;
+  }) => {
+    const cached = readOfflineCache<CachedMandalContext>('mandal_context');
+    if (shouldInvalidateOfflineIdentity(cached?.data ?? null, next)) {
+      clearOfflineCache();
+      clearInMemoryMandalContextCache();
+    }
   }, []);
 
   const loadMembership = useCallback(async (userId: string) => {
@@ -212,6 +227,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
           : data.role === 'member'
           ? 'member'
           : 'user';
+      invalidateOfflineIdentityIfChanged({ userId, mandalId: data.mandal_id, role });
       writeOfflineCache<CachedMandalContext>(
         'mandal_context',
         { mandalId: data.mandal_id, role, userId },
@@ -244,6 +260,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
             statusData.role === 'user'
               ? statusData.role
               : 'user';
+          invalidateOfflineIdentityIfChanged({ userId, mandalId: statusData.mandalId, role: resolvedRole });
           writeOfflineCache<CachedMandalContext>(
             'mandal_context',
             { mandalId: statusData.mandalId, role: resolvedRole, userId },
@@ -273,7 +290,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     } finally {
       setCheckingAccessStatus(false);
     }
-  }, []);
+  }, [invalidateOfflineIdentityIfChanged]);
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
@@ -283,6 +300,8 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       if (error) setNotice({ type: 'err', text: error.message });
       setSession(data.session);
       if (data.session) {
+        invalidateOfflineIdentityIfChanged({ userId: data.session.user.id });
+        activeAuthUserIdRef.current = data.session.user.id;
         const holdRecovery = shouldHoldInRecoveryMode({
           isRecoveryActive: isPasswordRecoveryRef.current,
           otpInFlight: recoveryOtpInFlightRef.current,
@@ -295,6 +314,8 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
           await loadMembership(data.session.user.id);
         }
       } else {
+        invalidateOfflineIdentityIfChanged({ userId: null, force: true });
+        activeAuthUserIdRef.current = null;
         clearRecoveryState();
         setMembership(null);
         setMandalInitialized(null);
@@ -306,11 +327,16 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
         return;
       }
       setSession(nextSession);
+      const nextUserId = nextSession?.user.id ?? null;
+      const previousUserId = activeAuthUserIdRef.current;
+      if (nextUserId !== previousUserId) {
+        invalidateOfflineIdentityIfChanged({
+          userId: nextUserId,
+          force: previousUserId !== null || nextUserId === null,
+        });
+        activeAuthUserIdRef.current = nextUserId;
+      }
       if (!nextSession || event === 'SIGNED_OUT') {
-        if (event === 'SIGNED_OUT') {
-          clearOfflineCache();
-          clearInMemoryMandalContextCache();
-        }
         clearRecoveryState();
         setMembership(null);
         setMandalInitialized(null);
@@ -331,7 +357,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
       Promise.resolve().then(() => loadMembership(nextSession.user.id));
     });
     return () => { alive = false; listener.subscription.unsubscribe(); };
-  }, [activateRecoveryState, clearRecoveryState, loadMembership]);
+  }, [activateRecoveryState, clearRecoveryState, invalidateOfflineIdentityIfChanged, loadMembership]);
 
   useEffect(() => {
     if (!session || membership || isPasswordRecovery) return;
