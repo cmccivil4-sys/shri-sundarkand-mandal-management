@@ -6,15 +6,9 @@ import {
   setAdminPin,
   type TransactionFactoryResetResult,
 } from '../services/adminSecurityPinService';
+import { normalizePinInput } from '../utils/pinInput';
 
 const RESET_PHRASE = 'RESET TRANSACTIONS';
-
-// Convert Marathi/Arabic-Indic numerals to ASCII digits and ignore non-digit input.
-const normalizePinInput = (value: string) => value
-  .replace(/[०-९]/g, digit => String('०१२३४५६७८९'.indexOf(digit)))
-  .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
-  .replace(/[^0-9]/g, '')
-  .slice(0, 6);
 
 const AdminPinPreflight: React.FC = () => {
   const [configured, setConfigured] = useState(false);

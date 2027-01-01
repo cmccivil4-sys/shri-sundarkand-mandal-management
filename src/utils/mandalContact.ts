@@ -1,3 +1,5 @@
+import { extractAsciiDigits } from './numerals';
+
 export const MANDIR_MAP_URL = 'https://maps.app.goo.gl/Ag7fCg3supabMedK6';
 export const MANDAL_CONTACT_STORAGE_KEY = 'mandal_contact_info_v1';
 export const MANDAL_CONTACTS_STORAGE_KEY = 'mandal_contacts_list_v1';
@@ -118,7 +120,7 @@ export function validateContactInfo(
   const email = input.email.trim();
 
   if (mobile) {
-    const digits = mobile.replace(/\D/g, '');
+    const digits = extractAsciiDigits(mobile);
     if (digits.length < 7 || digits.length > 15) {
       errors.mobileNumber = 'invalid_mobile';
     }
@@ -161,13 +163,13 @@ export function formatTelHref(mobileNumber: string): string | null {
   const trimmed = mobileNumber.trim();
   if (!trimmed) return null;
   const hasPlus = trimmed.startsWith('+');
-  const digits = trimmed.replace(/\D/g, '');
+  const digits = extractAsciiDigits(trimmed);
   if (digits.length < 7 || digits.length > 15) return null;
   return `tel:${hasPlus ? '+' : ''}${digits}`;
 }
 
 export function formatWhatsAppHref(mobileNumber: string): string | null {
-  const digits = mobileNumber.trim().replace(/\D/g, '');
+  const digits = extractAsciiDigits(mobileNumber.trim());
   if (digits.length === 10) {
     return `https://wa.me/91${digits}`;
   }

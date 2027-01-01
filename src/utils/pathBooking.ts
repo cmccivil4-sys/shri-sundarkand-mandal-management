@@ -1,3 +1,5 @@
+import { extractAsciiDigits } from './numerals';
+
 export type PathBookingStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'RESCHEDULED';
 export type PathBookingType = 'SATURDAY_MANDIR' | 'OTHER_DAY';
 export type PathVenueType = 'MANDIR' | 'HOME' | 'OTHER_LOCATION';
@@ -75,7 +77,7 @@ export const PATH_VENUE_TYPE_LABELS: Record<PathVenueType, string> = {
 };
 
 export function normalizeIndianMobile(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
+  const digits = extractAsciiDigits(raw);
   if (digits.length === 12 && digits.startsWith('91')) {
     return digits.slice(2);
   }

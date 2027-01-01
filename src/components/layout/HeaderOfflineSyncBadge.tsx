@@ -101,12 +101,12 @@ export const HeaderOfflineSyncBadge: React.FC = () => {
 
   const badgeTone =
     state === 'offline'
-      ? 'border-[#F5D37A] bg-[#5C1618] text-[#FFE59A] hover:bg-[#491012]'
+      ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
       : state === 'attention'
-        ? 'border-red-300 bg-red-800 text-red-50 hover:bg-red-900'
+        ? 'border-red-300 bg-red-50 text-red-800 hover:bg-red-100'
         : state === 'syncing' || state === 'pending'
-          ? 'border-amber-300 bg-amber-800 text-amber-50 hover:bg-amber-900'
-          : 'border-emerald-300/60 bg-emerald-900/50 text-emerald-100 hover:bg-emerald-900/75';
+          ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+          : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100';
 
   const countPillValue =
     state === 'attention'
@@ -141,7 +141,7 @@ export const HeaderOfflineSyncBadge: React.FC = () => {
           void refresh();
           setOpen((prev) => !prev);
         }}
-        className={`inline-flex items-center gap-1.5 rounded-lg border px-2 sm:px-2.5 py-1.5 sm:py-2 text-xs sm:text-[13px] font-semibold transition whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${badgeTone}`}
+        className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs sm:text-[13px] font-semibold transition whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maroon ${badgeTone}`}
       >
         {state === 'offline' ? (
           <WifiOff className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
@@ -162,7 +162,7 @@ export const HeaderOfflineSyncBadge: React.FC = () => {
         {countPillValue > 0 && (
           <span
             data-testid="header-sync-queue-count"
-            className="inline-flex min-w-[18px] items-center justify-center rounded-md bg-white/20 px-1 py-0.5 text-[10px] font-bold leading-none text-white tabular-nums"
+            className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-maroon px-1 py-0.5 text-[10px] font-bold leading-none text-white tabular-nums"
           >
             {fmtNum(countPillValue)}
           </span>
@@ -174,7 +174,7 @@ export const HeaderOfflineSyncBadge: React.FC = () => {
           role="dialog"
           aria-label={t.statusTitle}
           data-testid="header-offline-sync-popover"
-          className="fixed right-3 top-14 z-50 w-[min(92vw,300px)] sm:absolute sm:right-0 sm:top-full sm:mt-2 rounded-xl border-2 border-[#D7AD52] bg-white p-3.5 text-[#2C1810] shadow-xl space-y-3"
+          className="fixed right-3 top-14 z-50 w-[min(92vw,300px)] sm:absolute sm:right-0 sm:top-full sm:mt-2 rounded-2xl border border-[#EAE2D3] bg-white p-3.5 text-[#241914] shadow-xl space-y-3"
         >
           <div className="flex items-center justify-between gap-2 border-b border-[#EFE4CE] pb-2">
             <span className="text-sm font-bold text-maroon">{t.statusTitle}</span>

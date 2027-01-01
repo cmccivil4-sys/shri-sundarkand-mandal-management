@@ -46,7 +46,7 @@ export const MandalLogo: React.FC<MandalLogoProps> = ({
   }
 
   return (
-    <picture className={`inline-flex shrink-0 ${className}`}>
+    <picture className={`flex shrink-0 items-center justify-center leading-none ${className}`}>
       <source srcSet={BRAND_LOGO_WEBP_SRC} type="image/webp" />
       <img
         src={BRAND_LOGO_SRC}
@@ -56,7 +56,7 @@ export const MandalLogo: React.FC<MandalLogoProps> = ({
         decoding="async"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        className={`${SIZE_CLASSES[size]} shrink-0 rounded-full object-contain drop-shadow-sm select-none`}
+        className={`block ${SIZE_CLASSES[size]} shrink-0 rounded-full object-contain drop-shadow-sm select-none`}
       />
     </picture>
   );

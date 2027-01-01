@@ -193,7 +193,7 @@ export const RemindersHubWidget: React.FC<RemindersHubWidgetProps> = ({
     <section
       id="dashboard-reminders-hub"
       data-no-translate
-      className="overflow-hidden rounded-2xl border-2 border-[#D7AD52]/90 bg-white shadow-sm"
+      className="overflow-hidden rounded-2xl border border-[#EAE2D3] bg-white"
     >
       <div className="p-4 sm:p-5 space-y-3.5">
         {/* Header */}

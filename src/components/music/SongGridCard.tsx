@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Heart, Play, Trash2, Volume2 } from 'lucide-react';
 import {
   MUSIC_CATEGORY_LABELS,
@@ -32,15 +32,40 @@ export const SongGridCard: React.FC<SongGridCardProps> = ({
   showDeityLabel = false,
 }) => {
   const [thumbFailed, setThumbFailed] = useState(false);
+  const [heartBurstKey, setHeartBurstKey] = useState(0);
+  const burstTimerRef = useRef<number | null>(null);
   const thumbUrl = buildYouTubeThumbnailUrl(track.youtubeVideoId);
   const deity = getDeityProfile(inferTrackDeity(track));
 
+  useEffect(() => {
+    return () => {
+      if (burstTimerRef.current !== null) {
+        window.clearTimeout(burstTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleDoubleTapFavorite = () => {
+    if (!onToggleFavorite) return;
+    if (!isFavorite) {
+      onToggleFavorite(track);
+    }
+    setHeartBurstKey((k) => k + 1);
+    if (burstTimerRef.current !== null) {
+      window.clearTimeout(burstTimerRef.current);
+    }
+    burstTimerRef.current = window.setTimeout(() => {
+      setHeartBurstKey(0);
+    }, 700);
+  };
+
   return (
     <article
-      className={`group relative flex h-full flex-col overflow-hidden rounded-xl border bg-white transition-all duration-150 ${
+      onDoubleClick={handleDoubleTapFavorite}
+      className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-white transition-all duration-150 ${
         isSelected
-          ? 'border-maroon shadow-md ring-1 ring-maroon/20'
-          : 'border-gold-light/80 hover:border-maroon/50 hover:shadow-sm'
+          ? 'border-maroon ring-1 ring-maroon/20'
+          : 'border-[#EAE2D3] hover:border-maroon/40'
       }`}
     >
       <button
@@ -60,7 +85,7 @@ export const SongGridCard: React.FC<SongGridCardProps> = ({
               loading="lazy"
               referrerPolicy="no-referrer"
               onError={() => setThumbFailed(true)}
-              className="h-full w-full object-cover contrast-[0.9] saturate-[0.82] brightness-[1.03] transition-[filter,transform] duration-300 ease-out group-hover:scale-[1.03] group-hover:contrast-100 group-hover:saturate-100"
+              className="h-full w-full object-cover contrast-[0.9] saturate-[0.84] brightness-[1.03] transition-[filter,transform] duration-300 ease-out group-hover:scale-[1.03] group-hover:contrast-100 group-hover:saturate-100"
             />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-1 px-3 text-center text-[#FFF8EA]">
@@ -73,13 +98,24 @@ export const SongGridCard: React.FC<SongGridCardProps> = ({
 
           {/* Subtle scrim so play icon & index always maintain crisp contrast */}
           <div
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent"
             aria-hidden="true"
           />
 
+          {/* Instagram-style double-tap heart burst */}
+          {heartBurstKey > 0 && (
+            <div
+              key={heartBurstKey}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex items-center justify-center"
+            >
+              <Heart className="ig-heart-pop h-14 w-14 fill-white text-white drop-shadow-lg" />
+            </div>
+          )}
+
           {/* Track number (quiet top-left) */}
           <span
-            className="absolute left-2.5 top-2 rounded bg-black/55 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white backdrop-blur-[2px]"
+            className="absolute left-2.5 top-2 rounded-full bg-black/50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white backdrop-blur-[2px]"
             aria-hidden="true"
           >
             {index + 1}
@@ -88,7 +124,7 @@ export const SongGridCard: React.FC<SongGridCardProps> = ({
           {/* Active or hover play affordance */}
           <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
             {isSelected ? (
-              <span className="inline-flex items-center gap-1 rounded-md bg-maroon px-2 py-1 text-[11px] font-semibold text-[#FFF9EC] shadow-sm">
+              <span className="inline-flex items-center gap-1 rounded-full bg-maroon px-2.5 py-1 text-[11px] font-semibold text-[#FFF9EC] shadow-sm">
                 <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>सुरू</span>
               </span>
@@ -102,14 +138,14 @@ export const SongGridCard: React.FC<SongGridCardProps> = ({
 
         {/* Metadata Body */}
         <div className="flex flex-1 flex-col justify-between gap-2 p-3.5">
-          <h4 className="line-clamp-2 text-sm font-semibold leading-snug text-gray-900 group-hover:text-maroon transition-colors">
+          <h4 className="line-clamp-2 text-sm font-semibold leading-snug text-[#241914] group-hover:text-maroon transition-colors">
             {track.title}
           </h4>
 
-          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#6B4E3B]">
+          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#7A6355]">
             {showDeityLabel && (
               <>
-                <span className="font-medium text-maroon">{deity.nameMarathi}</span>
+                <span className="font-semibold text-maroon">{deity.nameMarathi}</span>
                 <span aria-hidden="true">·</span>
               </>
             )}
@@ -148,7 +184,7 @@ export const SongGridCard: React.FC<SongGridCardProps> = ({
           className={`absolute right-2 top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full shadow-sm backdrop-blur-[2px] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
             isFavorite
               ? 'bg-rose-600 text-white hover:bg-rose-700'
-              : 'bg-black/50 text-white/95 hover:bg-black/70'
+              : 'bg-black/45 text-white/95 hover:bg-black/65'
           }`}
         >
           <Heart className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} aria-hidden="true" />
@@ -156,12 +192,12 @@ export const SongGridCard: React.FC<SongGridCardProps> = ({
       )}
 
       {canManage && !track.isBuiltIn && onRemove && (
-        <div className="flex justify-end border-t border-gold-light/60 px-3 py-2">
+        <div className="flex justify-end border-t border-[#EFE8DB] px-3 py-2">
           <button
             type="button"
             onClick={() => onRemove(track)}
             aria-label={`${track.title} हटवा`}
-            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>हटवा</span>

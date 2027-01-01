@@ -1,6 +1,7 @@
 import type { LedgerRow } from '../services/supabaseLedgerService';
 import type { MandalSettings, Program } from '../types/Transaction';
 import { getDepartmentLabel, resolveTransactionDepartment } from './departments';
+import { toAsciiDigits } from './numerals';
 
 export interface ReceiptFormatParams {
   row: LedgerRow;
@@ -32,7 +33,7 @@ export function normalizePhoneForMessaging(rawPhone: string): {
   smsTarget: string;
   error?: string;
 } {
-  const cleaned = rawPhone.trim().replace(/[\s\-()]/g, '');
+  const cleaned = toAsciiDigits(rawPhone.trim()).replace(/[\s\-()]/g, '');
   if (!cleaned) {
     return {
       valid: false,

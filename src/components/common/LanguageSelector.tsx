@@ -14,9 +14,9 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = 'h
     return (
       <div
         data-no-translate
-        className="inline-flex items-center gap-1 rounded-lg border border-gold-light/50 bg-maroon-dark/55 px-1.5 sm:px-2 py-1 sm:py-1.5 text-[#FFF9EC] shrink-0"
+        className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[#E6DCCB] bg-[#FAF6EE] px-2 py-1 text-[#241914] shrink-0"
       >
-        <Globe className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-gold-light shrink-0" aria-hidden="true" />
+        <Globe className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-maroon shrink-0" aria-hidden="true" />
         <label htmlFor="header-language-select" className="sr-only">
           {strings.selectorAria}
         </label>
@@ -25,10 +25,10 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = 'h
           value={language}
           onChange={(e) => setLanguage(e.target.value as AppLanguage)}
           aria-label={strings.selectorAria}
-          className="bg-transparent text-xs sm:text-[13px] lg:text-sm font-medium text-[#FFF9EC] focus:outline-none cursor-pointer pr-0.5"
+          className="bg-transparent text-xs sm:text-[13px] font-medium text-[#241914] focus:outline-none cursor-pointer pr-0.5"
         >
           {APP_LANGUAGE_OPTIONS.map((opt) => (
-            <option key={opt.code} value={opt.code} className="bg-white text-[#2C1810]">
+            <option key={opt.code} value={opt.code} className="bg-white text-[#241914]">
               {opt.nativeLabel}
             </option>
           ))}

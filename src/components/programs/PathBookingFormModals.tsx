@@ -20,6 +20,7 @@ import {
   type PathVenueType,
 } from '../../utils/pathBooking';
 import { formatMarathiDisplayDate } from '../../utils/marathiCalendar';
+import { keepFlexibleDigits, parseFlexibleInteger } from '../../utils/numerals';
 
 const createEmptySaturdayForm = (preferredDate = ''): PathBookingInput => ({
   bookingType: 'SATURDAY_MANDIR',
@@ -106,7 +107,9 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
   const handleSubmitSaturday = async (e: React.FormEvent) => {
     e.preventDefault();
     setSatError('');
-    const parsedCount = satParticipantsText.trim() ? Number(satParticipantsText.trim()) : NaN;
+    const parsedCount = satParticipantsText.trim()
+      ? parseFlexibleInteger(satParticipantsText.trim())
+      : NaN;
     const payload: PathBookingInput = {
       ...satForm,
       bookingType: 'SATURDAY_MANDIR',
@@ -145,7 +148,9 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
       return;
     }
     const venue: PathVenueType = otherVenueChoice;
-    const parsedCount = otherParticipantsText.trim() ? Number(otherParticipantsText.trim()) : NaN;
+    const parsedCount = otherParticipantsText.trim()
+      ? parseFlexibleInteger(otherParticipantsText.trim())
+      : NaN;
     const payload: PathBookingInput = {
       ...otherForm,
       bookingType: 'OTHER_DAY',
@@ -228,7 +233,7 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
                 required
                 value={satForm.mobile}
                 onChange={(e) => setSatForm({ ...satForm, mobile: e.target.value })}
-                placeholder="9876543210"
+                placeholder="9876543210 / ९८७६५४३२१०"
                 className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
               />
             </div>
@@ -261,18 +266,18 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
                 id="sat-participants"
                 type="text"
                 inputMode="numeric"
-                pattern="[0-9]*"
                 required
                 value={satParticipantsText}
                 onChange={(e) => {
-                  const digitsOnly = e.target.value.replace(/\D/g, '');
-                  setSatParticipantsText(digitsOnly);
+                  const flexibleDigits = keepFlexibleDigits(e.target.value);
+                  const parsed = flexibleDigits ? parseFlexibleInteger(flexibleDigits) : NaN;
+                  setSatParticipantsText(flexibleDigits);
                   setSatForm({
                     ...satForm,
-                    participantsCount: digitsOnly ? Number(digitsOnly) : undefined,
+                    participantsCount: Number.isInteger(parsed) ? parsed : undefined,
                   });
                 }}
-                placeholder="संख्या लिहा (उदा. 25)"
+                placeholder="संख्या लिहा (उदा. 25 / २५)"
                 className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
               />
             </div>
@@ -357,7 +362,7 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
                 required
                 value={otherForm.mobile}
                 onChange={(e) => setOtherForm({ ...otherForm, mobile: e.target.value })}
-                placeholder="9876543210"
+                placeholder="9876543210 / ९८७६५४३२१०"
                 className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
               />
             </div>
@@ -448,18 +453,18 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
                 id="other-participants"
                 type="text"
                 inputMode="numeric"
-                pattern="[0-9]*"
                 required
                 value={otherParticipantsText}
                 onChange={(e) => {
-                  const digitsOnly = e.target.value.replace(/\D/g, '');
-                  setOtherParticipantsText(digitsOnly);
+                  const flexibleDigits = keepFlexibleDigits(e.target.value);
+                  const parsed = flexibleDigits ? parseFlexibleInteger(flexibleDigits) : NaN;
+                  setOtherParticipantsText(flexibleDigits);
                   setOtherForm({
                     ...otherForm,
-                    participantsCount: digitsOnly ? Number(digitsOnly) : undefined,
+                    participantsCount: Number.isInteger(parsed) ? parsed : undefined,
                   });
                 }}
-                placeholder="संख्या लिहा (उदा. 25)"
+                placeholder="संख्या लिहा (उदा. 25 / २५)"
                 className="w-full rounded-lg border border-[#D8C39A] bg-white px-3 py-2 text-sm text-[#2E1D12] focus:border-[#B85014] focus:outline-none"
               />
             </div>

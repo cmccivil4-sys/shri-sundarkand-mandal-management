@@ -81,26 +81,26 @@ const StatCard: React.FC<{
   symbol: string;
   kind: 'income' | 'expense' | 'balance';
 }> = ({ label, value, symbol, kind }) => (
-  <div className="mandal-motion-card rounded-xl border border-gold-light/70 bg-white p-4 shadow-sm sm:p-5">
-    <div className="flex items-center justify-between gap-2 text-sm font-medium text-gray-600">
+  <div className="rounded-xl border border-[#EAE2D3] bg-white p-4 sm:p-5">
+    <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#7A6355] sm:text-sm">
       <span>{label}</span>
       {kind === 'income' ? (
-        <ArrowDownLeft className="h-4 w-4 shrink-0 text-green-600" aria-hidden="true" />
+        <ArrowDownLeft className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
       ) : kind === 'expense' ? (
-        <ArrowUpRight className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+        <ArrowUpRight className="h-4 w-4 shrink-0 text-rose-700" aria-hidden="true" />
       ) : (
-        <Wallet className="h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
+        <Wallet className="h-4 w-4 shrink-0 text-[#241914]" aria-hidden="true" />
       )}
     </div>
     <p
-      className={`mt-2 text-xl font-bold tabular-nums sm:text-2xl ${
+      className={`mt-1.5 text-xl font-bold tabular-nums sm:text-2xl ${
         kind === 'income'
-          ? 'text-green-700'
+          ? 'text-emerald-700'
           : kind === 'expense'
-          ? 'text-red-700'
+          ? 'text-rose-700'
           : value >= 0
-          ? 'text-blue-800'
-          : 'text-red-700'
+          ? 'text-[#241914]'
+          : 'text-rose-700'
       }`}
     >
       {money(value, symbol)}
@@ -326,113 +326,120 @@ const Dashboard: React.FC = () => {
   );
 
   return (
-    <div className="mandal-enter mx-auto max-w-7xl space-y-5 sm:space-y-6">
-      {/* 0. सुंदरकांड पाठ बुकिंग (Highlighted Top Banner) */}
-      <section
-        id="dashboard-path-booking"
-        className="flex flex-col gap-4 rounded-2xl border-2 border-[#E0A82E] bg-gradient-to-r from-[#6B1D1D] via-[#8B251E] to-[#A63A14] p-4 text-[#FFF9EC] shadow-lg ring-2 ring-[#F5D37A]/50 sm:flex-row sm:items-center sm:justify-between sm:p-5"
-      >
-        <div className="flex min-w-0 items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#F5D37A] bg-[#FFF9EC] text-[#7A231D] shadow-sm">
-            <CalendarClock className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-base font-extrabold tracking-tight text-[#FFF9EC] sm:text-xl">
-              सुंदरकांड पाठ बुकिंग
-            </h3>
-            <p className="mt-0.5 text-sm leading-snug text-[#FDECC8]">
-              शनिवारचा मंदिरातील पाठ किंवा इतर दिवशी घरी / इतर ठिकाणी पाठाची उपलब्धता तपासा व WhatsApp पावती मिळवा.
-            </p>
-          </div>
-        </div>
-        <Link
-          to="/programs#path-booking"
-          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#F5D37A] px-5 py-2.5 text-sm font-bold text-[#5C1618] shadow-md transition hover:bg-[#FFE39A]"
-        >
-          <span>पाठ बुकिंग करा</span>
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
-      </section>
-
-      {/* Mandal Banner + View Controls */}
-      <div className="flex flex-col gap-3 rounded-xl border border-gold-light bg-cream px-4 py-4 sm:px-5">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="flex min-w-0 items-center gap-3">
-            <MandalLogo size="md" />
+    <div className="mandal-enter mx-auto max-w-5xl space-y-4 sm:space-y-5">
+      {/* Profile-style Mandal Feed Header */}
+      <div className="overflow-hidden rounded-2xl border border-[#EAE2D3] bg-white">
+        <div className="flex flex-col gap-3 px-4 py-4 sm:px-5 md:flex-row md:items-center md:justify-between">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <div className="ig-story-ring flex shrink-0 items-center justify-center rounded-full p-[2.5px] leading-none">
+              <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-[2px] leading-none">
+                <MandalLogo size="md" />
+              </div>
+            </div>
             <div className="min-w-0">
-              <p className="meta-text font-semibold text-forest">
-                {BRAND_TEXT.greeting} · {BRAND_TEXT.motto}
-              </p>
-              <h2 className="page-title break-words text-maroon">
+              <h2 className="text-[17px] font-bold leading-snug text-[#241914] sm:text-xl break-words">
                 {BRAND_TEXT.name}, {BRAND_TEXT.location}
               </h2>
-              <p className="meta-text break-words text-[#6B4E3B]">
+              <p className="mt-0.5 text-xs text-[#7A6355] sm:text-[13px] break-words">
                 {overview.mandalName} · प्रवेश स्तर: {getDashboardRoleLabel(overview.role)}
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-maroon">
+                {BRAND_TEXT.greeting} · {BRAND_TEXT.motto}
               </p>
             </div>
           </div>
 
-          <div className="flex w-full shrink-0 flex-col gap-2 md:w-auto md:items-end">
+          <div className="flex w-full shrink-0 flex-wrap items-center gap-2 md:w-auto md:justify-end">
             <a
               href="https://www.instagram.com/sundarkand_mandal_urjanagar/"
               target="_blank"
               rel="noopener noreferrer"
               title="Instagram वर फॉलो करा: @sundarkand_mandal_urjanagar"
               aria-label="सुंदरकांड मंडळ ऊर्जानगर Instagram प्रोफाइल उघडा (@sundarkand_mandal_urjanagar)"
-              className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-gradient-to-br from-[#833AB4] via-[#C13584] to-[#F77737] px-3 py-1.5 text-left text-white shadow-sm transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A83278] md:w-auto"
+              className="inline-flex min-h-[40px] max-w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-[#833AB4] via-[#C13584] to-[#F77737] px-3.5 py-2 text-white shadow-sm transition hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C13584]"
             >
               <Instagram className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="flex flex-col leading-tight">
-                <span className="text-xs font-bold">Follow on Instagram</span>
-                <span className="text-[11px] font-medium text-white/95">@sundarkand_mandal_urjanagar</span>
-              </span>
+              <span className="truncate text-xs font-bold">@sundarkand_mandal_urjanagar</span>
             </a>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-gold-light/60 pt-3">
-          <button
-            type="button"
-            onClick={() => setView('month')}
-            aria-pressed={view === 'month'}
-            className={`min-h-[40px] whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
-              view === 'month'
-                ? 'bg-maroon text-[#FFF9EC]'
-                : 'border border-gold-light bg-white text-maroon hover:bg-cream-deep'
-            }`}
-          >
-            चालू महिना
-          </button>
-          <button
-            type="button"
-            onClick={() => setView('all')}
-            aria-pressed={view === 'all'}
-            className={`min-h-[40px] whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
-              view === 'all'
-                ? 'bg-maroon text-[#FFF9EC]'
-                : 'border border-gold-light bg-white text-maroon hover:bg-cream-deep'
-            }`}
-          >
-            सर्वकालीन
-          </button>
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-gold-light bg-white px-3 py-2 text-maroon transition hover:bg-cream-deep"
-            title="रिफ्रेश करा"
-            aria-label="डॅशबोर्ड रिफ्रेश करा"
-          >
-            <RefreshCw className="h-4 w-4" />
-          </button>
-          {isOfflineOverview && (
-            <span className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">
-              ऑफलाइन जतन केलेली माहिती
-            </span>
-          )}
+        {/* Threads-style hairline segmented control bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EFE8DB] bg-[#FCFAF6] px-4 py-2.5 sm:px-5">
+          <div className="flex items-center gap-1 rounded-full bg-[#EFE8DB]/70 p-1">
+            <button
+              type="button"
+              onClick={() => setView('month')}
+              aria-pressed={view === 'month'}
+              className={`min-h-[34px] whitespace-nowrap rounded-full px-3.5 py-1 text-xs font-semibold transition sm:text-sm ${
+                view === 'month'
+                  ? 'bg-white text-maroon shadow-sm'
+                  : 'text-[#6B5446] hover:text-[#241914]'
+              }`}
+            >
+              चालू महिना
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('all')}
+              aria-pressed={view === 'all'}
+              className={`min-h-[34px] whitespace-nowrap rounded-full px-3.5 py-1 text-xs font-semibold transition sm:text-sm ${
+                view === 'all'
+                  ? 'bg-white text-maroon shadow-sm'
+                  : 'text-[#6B5446] hover:text-[#241914]'
+              }`}
+            >
+              सर्वकालीन
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {isOfflineOverview && (
+              <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900">
+                ऑफलाइन माहिती
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => void load()}
+              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-full border border-[#E6DCCB] bg-white text-[#241914] transition hover:bg-[#F5EFE4]"
+              title="रिफ्रेश करा"
+              aria-label="डॅशबोर्ड रिफ्रेश करा"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* 0.5 आजची स्मरणपत्रे व अलीकडील सूचना (Merged Unified Card) */}
+      {/* 0. सुंदरकांड पाठ बुकिंग (Clean Featured Post Card) */}
+      <section
+        id="dashboard-path-booking"
+        className="flex flex-col gap-3.5 rounded-2xl border border-[#EAE2D3] bg-gradient-to-r from-[#6B1D1D] via-[#84241D] to-[#9E3514] p-4 text-[#FFF9EC] sm:flex-row sm:items-center sm:justify-between sm:p-5"
+      >
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-[#FFF9EC] ring-1 ring-white/25">
+            <CalendarClock className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-base font-bold tracking-tight text-[#FFF9EC] sm:text-lg">
+              सुंदरकांड पाठ बुकिंग
+            </h3>
+            <p className="mt-0.5 text-xs leading-relaxed text-[#FDECC8] sm:text-sm">
+              शनिवारचा मंदिरातील पाठ किंवा इतर दिवशी घरी / इतर ठिकाणी पाठाची उपलब्धता तपासा व WhatsApp पावती मिळवा.
+            </p>
+          </div>
+        </div>
+        <Link
+          to="/programs#path-booking"
+          className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#FFF9EC] px-5 py-2 text-sm font-bold text-[#6B1D1D] transition hover:bg-[#FDECC8]"
+        >
+          <span>पाठ बुकिंग करा</span>
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      </section>
+
+      {/* 0.5 आजची स्मरणपत्रे व अलीकडील सूचना (Threads Feed Block) */}
       <RemindersHubWidget
         role={overview.role}
         language={language}
@@ -449,18 +456,18 @@ const Dashboard: React.FC = () => {
       {canManageDashboard && (
         <section
           id="dashboard-finance"
-          className="mandal-motion-card space-y-4 rounded-2xl border border-gold-light bg-white p-4 shadow-sm sm:p-5"
+          className="space-y-4 rounded-2xl border border-[#EAE2D3] bg-white p-4 sm:p-5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 text-base font-bold text-maroon sm:text-lg">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE8DB] pb-3">
+            <h3 className="flex items-center gap-2 text-base font-bold text-[#241914] sm:text-lg">
               <Wallet className="h-5 w-5 shrink-0 text-maroon" aria-hidden="true" />
               <span>स्वतंत्र आर्थिक सारांश</span>
             </h3>
-            <span className="text-xs font-medium text-[#6B4E3B]">
+            <span className="text-xs font-medium text-[#7A6355]">
               {view === 'month' ? monthTitle(today) : 'सर्वकालीन'}
             </span>
           </div>
-          <div className="space-y-4">
+          <div className="space-y-5">
             {([
               {
                 key: 'regular',
@@ -476,9 +483,12 @@ const Dashboard: React.FC = () => {
                     },
                   ]
                 : []),
-            ] as const).map((summary) => (
-              <div key={summary.key} className="mandal-motion-card space-y-3 rounded-2xl border border-gold-light/80 bg-[#FFFCF5] p-3.5 sm:p-4">
-                <h4 className="font-bold text-maroon">{summary.title}</h4>
+            ] as const).map((summary, idx) => (
+              <div
+                key={summary.key}
+                className={`space-y-3 ${idx > 0 ? 'border-t border-[#EFE8DB] pt-4' : ''}`}
+              >
+                <h4 className="text-sm font-bold text-maroon sm:text-base">{summary.title}</h4>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <StatCard label="एकूण जमा" value={summary.totals.income} symbol={overview.currencySymbol} kind="income" />
                   <StatCard label="एकूण खर्च" value={summary.totals.expense} symbol={overview.currencySymbol} kind="expense" />
@@ -486,7 +496,7 @@ const Dashboard: React.FC = () => {
                 </div>
               </div>
             ))}
-            <p className="text-xs leading-relaxed text-gray-500">
+            <p className="border-t border-[#EFE8DB] pt-3 text-xs leading-relaxed text-[#7A6355]">
               {showProgramSummary
                 ? 'दोन्ही सारांशांमध्ये फक्त मंजूर आणि रद्द न केलेले व्यवहार समाविष्ट आहेत. येथे फक्त सक्रिय (बंद न केलेले) कार्यक्रमांचा हिशोब दिसतो; बंद कार्यक्रमांचा तपशील मासिक अहवालामध्ये उपलब्ध आहे. Dashboard वर वैयक्तिक व्यवहार, पावत्या किंवा देणगीदारांची माहिती दिसत नाही.'
                 : 'सारांशामध्ये फक्त मंजूर आणि रद्द न केलेले व्यवहार समाविष्ट आहेत. सध्या कोणताही सक्रिय कार्यक्रम नसल्याने कार्यक्रम आर्थिक सारांश लपवला आहे; बंद कार्यक्रमांचा तपशील मासिक अहवालामध्ये उपलब्ध आहे. Dashboard वर वैयक्तिक व्यवहार, पावत्या किंवा देणगीदारांची माहिती दिसत नाही.'}

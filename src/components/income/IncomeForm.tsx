@@ -9,6 +9,7 @@ import { canShareOfficialReceipt } from '../../utils/receiptShare';
 import { ACCOUNTING_DEPARTMENTS, inferDepartmentFromCategoryAndScope, resolveTransactionDepartment } from '../../utils/departments';
 import { usePinVerification } from '../../contexts/PinVerificationContext';
 import { useAccountingDraft } from '../../hooks/useAccountingDraft';
+import { parseFlexibleNumber } from '../../utils/numerals';
 
 interface Props { onSuccess?: () => void; editTransaction?: IncomeTransaction; onCancelEdit?: () => void; defaultDate?: string; fixedProgramId?: string; fixedProgramName?: string; lockScope?: AccountingScope; }
 const categories = ['देणगी','पूजा देणगी','महाप्रसाद देणगी','हरिपाठ देणगी','वर्गणी','दानपेटी','सदस्य योगदान','कार्यक्रम देणगी','व्याज','इतर जमा'];
@@ -70,7 +71,8 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
     if(!date)next.push('कृपया तारीख निवडा.');
     if(!category)next.push('कृपया वर्ग निवडा.');
     if(!description.trim())next.push('वर्णन आवश्यक आहे.');
-    if(!Number.isFinite(Number(amount))||Number(amount)<=0)next.push('रक्कम शून्य किंवा नकारात्मक असू शकत नाही.');
+    const parsedAmount = parseFlexibleNumber(amount);
+    if(!Number.isFinite(parsedAmount)||parsedAmount<=0)next.push('रक्कम शून्य किंवा नकारात्मक असू शकत नाही.');
     if(scope==='PROGRAM'&&!programId)next.push('कार्यक्रम निवडा.');
     if(next.length){setErrors(next);return;}
     const pinOk=await requirePin({actionLabel:editTransaction?'जमा नोंद अद्यतनित करा':'नवीन जमा नोंद जोडा'});
@@ -79,7 +81,7 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
     draft.beginSubmission();
     setSaving(true);setErrors([]);setDeptNotice('');setLastSavedRow(null);
     try{
-      const payload={date,category,description,amount:Number(amount),paymentMode,scope,department,programId:scope==='PROGRAM'?programId:undefined,notes:notes||undefined,payer:payer||undefined,referenceNumber:referenceNumber||undefined,receiptRequired};
+      const payload={date,category,description,amount:parsedAmount,paymentMode,scope,department,programId:scope==='PROGRAM'?programId:undefined,notes:notes||undefined,payer:payer||undefined,referenceNumber:referenceNumber||undefined,receiptRequired};
       let savedId: string;
       let savedRow: LedgerRow;
       if(editTransaction){
@@ -133,7 +135,7 @@ export const IncomeForm: React.FC<Props> = ({ onSuccess, editTransaction, onCanc
       <label className="text-sm">वर्ग<select required value={category} onChange={e=>{const nextCat=e.target.value;setCategory(nextCat);if(!deptTouched){setDepartment(inferDepartmentFromCategoryAndScope(nextCat,scope));}}} className="w-full border rounded px-2 py-1"><option value="">-- निवडा --</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
       <label className="sm:col-span-2 text-sm">विभाग<select value={department} onChange={e=>{setDepartment(e.target.value as AccountingDepartment);setDeptTouched(true);}} className="w-full border rounded px-2 py-1 bg-white">{ACCOUNTING_DEPARTMENTS.map(d=><option key={d.code} value={d.code}>{d.labels.mr}</option>)}</select></label>
       <label className="sm:col-span-2 text-sm">वर्णन<textarea required value={description} onChange={e=>setDescription(e.target.value)} className="w-full border rounded px-2 py-1" rows={2}/></label>
-      <label className="text-sm">रक्कम (₹)<input required type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} className="w-full border rounded px-2 py-1"/></label>
+      <label className="text-sm">रक्कम (₹)<input required type="text" inputMode="decimal" placeholder="उदा. 1000 / १०००" value={amount} onChange={e=>setAmount(e.target.value)} className="w-full border rounded px-2 py-1"/></label>
       <label className="text-sm">पेमेंट मोड<select value={paymentMode} onChange={e=>setPaymentMode(e.target.value as PaymentMode)} className="w-full border rounded px-2 py-1"><option value="CASH">CASH</option><option value="BANK">BANK</option><option value="UPI">UPI</option></select></label>
       {lockedProgramId ? (
         <div className="sm:col-span-2 rounded-lg border border-gold-light bg-cream px-3 py-2 text-sm text-maroon">

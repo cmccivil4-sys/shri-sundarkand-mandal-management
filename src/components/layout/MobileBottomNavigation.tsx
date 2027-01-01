@@ -64,8 +64,8 @@ export const MobileBottomNavigation: React.FC = () => {
     <nav
       aria-label={strings.mainNav}
       data-no-translate
-      className="mandal-bottom-nav fixed inset-x-0 bottom-0 z-40 grid border-t border-gold-light/80 bg-cream/95 px-1 pt-2 shadow-[0_-8px_24px_-18px_rgba(78,18,18,0.45)] backdrop-blur-lg md:hidden"
-      style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))`, paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
+      className="mandal-bottom-nav fixed inset-x-0 bottom-0 z-40 grid border-t border-[#EAE2D3] bg-white/95 px-1 pt-1.5 backdrop-blur-lg md:hidden"
+      style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))`, paddingBottom: 'max(0.45rem, env(safe-area-inset-bottom))' }}
     >
       {tabs.map((tab) => (
         <NavLink
@@ -73,15 +73,25 @@ export const MobileBottomNavigation: React.FC = () => {
           to={tab.to}
           aria-label={tab.ariaLabel}
           className={({ isActive }) =>
-            `group flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 text-[10px] font-semibold transition-all duration-200 active:scale-95 ${
+            `group relative flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-1 text-[10px] transition-colors duration-150 active:scale-95 ${
               isActive
-                ? 'bg-[#F2DFB4] text-maroon shadow-sm'
-                : 'text-[#76543A] hover:bg-cream-deep'
+                ? 'font-bold text-maroon'
+                : 'font-medium text-[#7A6355] hover:text-[#241914]'
             }`
           }
         >
-          <span className="transition-transform duration-200 group-[.active]:-translate-y-0.5">{tab.icon}</span>
-          <span className="max-w-full truncate leading-tight">{tab.shortLabel}</span>
+          {({ isActive }) => (
+            <>
+              <span className="transition-transform duration-150">{tab.icon}</span>
+              <span className="max-w-full truncate leading-tight">{tab.shortLabel}</span>
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="mt-0.5 h-1 w-1 rounded-full bg-maroon"
+                />
+              )}
+            </>
+          )}
         </NavLink>
       ))}
     </nav>

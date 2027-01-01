@@ -48,18 +48,18 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <header className="bg-maroon text-[#FFF9EC] border-b-2 border-gold px-3 sm:px-5 lg:px-6 py-2.5 sm:py-3 pl-12 sm:pl-14 md:pl-5 shadow-sm flex justify-between items-center gap-2 sm:gap-3">
+    <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-[#EAE2D3] bg-[#FFFFFF]/95 px-3 py-2.5 pl-12 text-maroon backdrop-blur-md sm:gap-3 sm:px-5 sm:py-2.5 sm:pl-14 md:pl-5 lg:px-6">
       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
         <MandalLogo size="sm" className="hidden sm:block" />
         <h1
           data-no-translate
-          className="text-[15.5px] sm:text-[20px] lg:text-[24px] font-bold leading-snug tracking-[-0.01em] truncate whitespace-nowrap"
+          className="text-[16px] sm:text-[19px] lg:text-[21px] font-bold leading-snug tracking-[-0.02em] text-[#241914] truncate whitespace-nowrap"
         >
           {title}
         </h1>
       </div>
       <div className="flex items-center gap-1.5 sm:gap-2 lg:gap-2.5 shrink-0">
-        <span className="hidden xl:block max-w-52 truncate text-[13px] text-[#F3E2B8]" data-no-translate>
+        <span className="hidden xl:block max-w-52 truncate text-[12.5px] text-[#7A6355]" data-no-translate>
           {email}
         </span>
         <HeaderOfflineSyncBadge />
@@ -70,10 +70,10 @@ export const Header: React.FC = () => {
           data-testid="header-refresh-btn"
           aria-label={refreshStrings.headerAria}
           title={refreshStrings.headerAria}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-gold-light/50 bg-maroon-dark/50 px-2 sm:px-2.5 py-1.5 sm:py-2 text-xs sm:text-[13px] lg:text-sm font-medium text-[#FFF9EC] hover:bg-maroon-dark transition whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#E6DCCB] bg-[#FAF6EE] px-2.5 py-1.5 text-xs sm:text-[13px] font-medium text-[#241914] hover:bg-[#F2EAE0] transition whitespace-nowrap shrink-0"
         >
           <RefreshCw
-            className={`h-3.5 w-3.5 sm:h-4 sm:w-4 text-gold-light ${refreshing ? 'animate-spin' : ''}`}
+            className={`h-3.5 w-3.5 sm:h-4 sm:w-4 text-maroon ${refreshing ? 'animate-spin' : ''}`}
             aria-hidden="true"
           />
           <span className="hidden lg:inline">{refreshStrings.headerLabel}</span>
@@ -83,17 +83,17 @@ export const Header: React.FC = () => {
           type="button"
           onClick={openManagePinModal}
           data-no-translate
-          className="inline-flex items-center gap-1.5 rounded-lg border border-gold-light/50 bg-maroon-dark/50 px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-[13px] lg:text-sm font-medium text-[#FFF9EC] hover:bg-maroon-dark transition whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#E6DCCB] bg-[#FAF6EE] px-2.5 sm:px-3 py-1.5 text-xs sm:text-[13px] font-medium text-[#241914] hover:bg-[#F2EAE0] transition whitespace-nowrap shrink-0"
           aria-label={strings.pinAria}
         >
-          <LockKeyhole className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-gold-light" />
+          <LockKeyhole className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-maroon" />
           <span className="hidden sm:inline">{strings.pinButton}</span>
           <span className="sm:hidden">PIN</span>
         </button>
         <button
           onClick={signOut}
           data-no-translate
-          className="inline-flex items-center gap-1.5 sm:gap-2 rounded-lg border border-gold-light/50 bg-forest px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-[13px] lg:text-sm font-medium text-white hover:bg-saffron-deep transition whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[36px] items-center gap-1.5 sm:gap-2 rounded-full bg-maroon px-3 sm:px-3.5 py-1.5 text-xs sm:text-[13px] font-semibold text-[#FFF9EC] hover:bg-[#5c1618] transition whitespace-nowrap shrink-0"
           aria-label={strings.signOut}
         >
           <LogOut className="h-3.5 w-3.5 sm:h-4 sm:w-4" />

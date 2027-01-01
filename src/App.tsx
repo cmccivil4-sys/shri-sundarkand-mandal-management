@@ -7,6 +7,7 @@ import { useMandalRole } from './hooks/useMandalRole';
 import { MandalLogo } from './components/common/BrandAssets';
 import { canAccessV2Tab, type V2TabKey } from './utils/rolePermissions';
 import { lazyWithRetry } from './utils/lazyWithRetry';
+import { MusicPlayerProvider } from './contexts/MusicPlayerContext';
 
 const Layout = lazyWithRetry(() => import('./components/layout/Layout').then((mod) => ({ default: mod.Layout })));
 const PinVerificationProvider = lazyWithRetry(() => import('./contexts/PinVerificationContext').then((mod) => ({ default: mod.PinVerificationProvider })));
@@ -74,7 +75,8 @@ const ProtectedApp: React.FC = () => (
   <AuthGate>
     <Suspense fallback={<FullPageLoadingFallback label="Dashboard तयार होत आहे…" />}>
       <PinVerificationProvider>
-        <Layout>
+        <MusicPlayerProvider>
+          <Layout>
           <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
@@ -165,7 +167,8 @@ const ProtectedApp: React.FC = () => (
               <Route path="*" element={<div className="p-4">पृष्ठ सापडले नाही</div>} />
             </Routes>
           </Suspense>
-        </Layout>
+          </Layout>
+        </MusicPlayerProvider>
       </PinVerificationProvider>
     </Suspense>
   </AuthGate>
