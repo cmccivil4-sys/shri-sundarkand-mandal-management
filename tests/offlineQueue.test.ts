@@ -5,6 +5,7 @@ import {
   canQueueOfflineAction,
   classifySyncError,
   computeQueueSummary,
+  filterQueueForContext,
   mergePendingBookingsIntoList,
   mergePendingMembersIntoList,
   mergePendingProgramsIntoList,
@@ -293,11 +294,15 @@ test('IndexedDB wrapper fallback persists snapshots and queue items safely and c
   await idbPutSnapshot('programs', {
     data: [{ id: 'p1', name: 'Test' }],
     savedAt: '2026-12-30T12:00:00.000Z',
+    userId: 'user-1',
     mandalId: 'mandal-1',
+    role: 'admin',
   });
-  const snap = await idbGetSnapshot<Array<{ id: string }>>('programs', { mandalId: 'mandal-1' });
+  const snap = await idbGetSnapshot<Array<{ id: string }>>('programs', { userId: 'user-1', mandalId: 'mandal-1', role: 'admin' });
   assert.equal(snap?.data[0]?.id, 'p1');
-  assert.equal(await idbGetSnapshot('programs', { mandalId: 'mandal-2' }), null);
+  assert.equal(await idbGetSnapshot('programs', { userId: 'user-2', mandalId: 'mandal-1', role: 'admin' }), null);
+  assert.equal(await idbGetSnapshot('programs', { userId: 'user-1', mandalId: 'mandal-1', role: 'member' }), null);
+  assert.equal(await idbGetSnapshot('programs', { mandalId: 'mandal-1' }), null);
 
   await idbPutQueueItem(makeQueueItem({ id: 'a', status: 'PENDING', createdAt: '2026-12-30T10:00:00.000Z' }));
   await idbPutQueueItem(makeQueueItem({ id: 'b', status: 'NEEDS_ATTENTION', createdAt: '2026-12-30T10:01:00.000Z' }));
@@ -317,4 +322,20 @@ test('IndexedDB wrapper fallback persists snapshots and queue items safely and c
   assert.equal((await idbGetAllQueueItems()).length, 1);
   await idbClearQueue();
   assert.equal((await idbGetAllQueueItems()).length, 0);
+});
+
+
+test('queue listing fails closed unless both user and Mandal context are supplied', () => {
+  const items = [
+    makeQueueItem({ id: 'user-a', userId: 'user-a', mandalId: 'mandal-a' }),
+    makeQueueItem({ id: 'user-b', userId: 'user-b', mandalId: 'mandal-a' }),
+    makeQueueItem({ id: 'mandal-b', userId: 'user-a', mandalId: 'mandal-b' }),
+  ];
+  assert.deepEqual(filterQueueForContext(items), []);
+  assert.deepEqual(filterQueueForContext(items, { userId: 'user-a' }), []);
+  assert.deepEqual(filterQueueForContext(items, { mandalId: 'mandal-a' }), []);
+  assert.deepEqual(
+    filterQueueForContext(items, { userId: 'user-a', mandalId: 'mandal-a' }).map((item) => item.id),
+    ['user-a']
+  );
 });
