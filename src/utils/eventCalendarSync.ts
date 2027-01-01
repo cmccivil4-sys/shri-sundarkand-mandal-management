@@ -176,9 +176,11 @@ export function expandProgramOccurrencesInRange(
   const winEnd = parseIsoDate(rangeEnd);
   if (!startDt || !endDt || !winStart || !winEnd || winEnd < winStart) return [];
 
-  const durationDays = Math.min(
-    31,
-    Math.max(0, Math.round((endDt.getTime() - startDt.getTime()) / 86_400_000))
+  // Preserve the complete configured date..endDate span. The previous
+  // 31-day cap silently truncated longer festivals and multi-day programs.
+  const durationDays = Math.max(
+    0,
+    Math.round((endDt.getTime() - startDt.getTime()) / 86_400_000)
   );
   const rule: ProgramRecurrenceRule = program.recurrenceRule ?? 'NONE';
   const result = new Set<string>();
