@@ -138,7 +138,7 @@ BEGIN
 END;
 $function$;
 
--- Keep read access only for authenticated clients. SECURITY DEFINER booking RPCs
+-- Keep read access only for authenticated clients. Trusted booking RPCs
 -- continue to create their private backing slots without exposing table writes.
 REVOKE INSERT, UPDATE, DELETE ON public.path_booking_slots FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.path_booking_slots TO authenticated;
