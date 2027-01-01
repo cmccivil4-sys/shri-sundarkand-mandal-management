@@ -9,7 +9,8 @@
     "lint": "tsc --noEmit",
     "test": "npx --yes tsx --test tests/*.test.ts",
     "android:add": "cap add android",
-    "android:sync": "cap sync android"
+    "android:sync": "cap sync android",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",
