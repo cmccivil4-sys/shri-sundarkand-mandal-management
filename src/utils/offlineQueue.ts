@@ -259,12 +259,10 @@ export function filterQueueForContext(
   items: ReadonlyArray<OfflineQueueItem>,
   context?: { mandalId?: string; userId?: string }
 ): OfflineQueueItem[] {
-  if (!context) return [...items];
-  return items.filter((item) => {
-    if (context.mandalId && item.mandalId !== context.mandalId) return false;
-    if (context.userId && item.userId !== context.userId) return false;
-    return true;
-  });
+  // Queue contents are private to one authenticated account in one Mandal.
+  // Missing either dimension must never widen the result to all local users.
+  if (!context?.userId || !context?.mandalId) return [];
+  return items.filter((item) => item.userId === context.userId && item.mandalId === context.mandalId);
 }
 
 /**
