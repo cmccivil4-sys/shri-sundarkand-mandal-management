@@ -21,6 +21,7 @@ export interface OfflineCacheEntry<T> {
   savedAt: string;
   userId?: string;
   mandalId?: string;
+  role?: CachedMandalContext['role'];
 }
 
 export interface OfflineCacheDatasetSummary {
@@ -106,12 +107,12 @@ export function writeOfflineCache<T>(
   data: T,
   meta?: { userId?: string; mandalId?: string; savedAt?: string }
 ): boolean {
-  const entry: OfflineCacheEntry<T> = {
-    data,
-    savedAt: meta?.savedAt ?? new Date().toISOString(),
-    ...(meta?.userId ? { userId: meta.userId } : {}),
-    ...(meta?.mandalId ? { mandalId: meta.mandalId } : {}),
-  };
+  const activeContext = key === 'mandal_context' ? null : readOfflineCache<CachedMandalContext>('mandal_context');
+  const userId = meta?.userId ?? activeContext?.data.userId;
+  const mandalId = meta?.mandalId ?? activeContext?.data.mandalId;
+  const role = key === 'mandal_context' ? (data as CachedMandalContext).role : activeContext?.data.role;
+  if (!userId || !mandalId || !role) return false;
+  const entry: OfflineCacheEntry<T> = { data, savedAt: meta?.savedAt ?? new Date().toISOString(), userId, mandalId, role };
   // Always persist durably to IndexedDB (handles large datasets beyond localStorage's ~5 MB limit)
   void idbPutSnapshot(key, entry).catch(() => undefined);
 
@@ -135,15 +136,29 @@ export async function readOfflineSnapshotAsync<T>(
   key: OfflineCacheKey,
   expect?: { userId?: string; mandalId?: string }
 ): Promise<OfflineCacheEntry<T> | null> {
-  const idbEntry = await idbGetSnapshot<T>(key, expect).catch(() => null);
+  const scope = resolveCacheScope(key, expect);
+  if (!scope) return null;
+  const idbEntry = await idbGetSnapshot<T>(key, scope).catch(() => null);
   if (idbEntry) return idbEntry;
   return readOfflineCache<T>(key, expect);
+}
+
+function resolveCacheScope(key: OfflineCacheKey, expect?: { userId?: string; mandalId?: string }): { userId: string; mandalId: string; role: CachedMandalContext['role'] } | null {
+  if (key === 'mandal_context') return null;
+  const context = readOfflineCache<CachedMandalContext>('mandal_context');
+  const userId = expect?.userId ?? context?.data.userId;
+  const mandalId = expect?.mandalId ?? context?.data.mandalId;
+  if (!userId || !mandalId || !context) return null;
+  if (context.data.userId !== userId || context.data.mandalId !== mandalId) return null;
+  return { userId, mandalId, role: context.data.role };
 }
 
 export function readOfflineCache<T>(
   key: OfflineCacheKey,
   expect?: { userId?: string; mandalId?: string }
 ): OfflineCacheEntry<T> | null {
+  const scope = key === 'mandal_context' ? null : resolveCacheScope(key, expect);
+  if (key !== 'mandal_context' && !scope) return null;
   const storage = getStorage();
   if (!storage) return null;
   try {
@@ -153,12 +168,8 @@ export function readOfflineCache<T>(
     if (!parsed || typeof parsed !== 'object' || typeof parsed.savedAt !== 'string' || !('data' in parsed)) {
       return null;
     }
-    if (expect?.userId && parsed.userId && parsed.userId !== expect.userId) {
-      return null;
-    }
-    if (expect?.mandalId && parsed.mandalId && parsed.mandalId !== expect.mandalId) {
-      return null;
-    }
+    if (key !== 'mandal_context' && (parsed.userId !== scope?.userId || parsed.mandalId !== scope?.mandalId)) return null;
+    if (key === 'mandal_context' && (!parsed.userId || !parsed.mandalId || !parsed.role || (expect?.userId && parsed.userId !== expect.userId))) return null;
     return parsed as OfflineCacheEntry<T>;
   } catch {
     return null;
