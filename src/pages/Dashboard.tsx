@@ -41,33 +41,9 @@ import {
 } from '../utils/notifications';
 import { LIVE_REFRESH_EVENT } from '../utils/pullToRefresh';
 import {
-  OFFLINE_CACHE_PREFIX,
   isBrowserOffline,
   isLikelyNetworkError,
 } from '../utils/offlineCache';
-
-const DASHBOARD_OVERVIEW_CACHE_KEY = `${OFFLINE_CACHE_PREFIX}dashboard_overview`;
-
-function writeCachedDashboardOverview(overview: DashboardOverview): void {
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(DASHBOARD_OVERVIEW_CACHE_KEY, JSON.stringify(overview));
-    }
-  } catch {
-    // Ignore storage quota / sandbox errors
-  }
-}
-
-function readCachedDashboardOverview(): DashboardOverview | null {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return null;
-    const raw = window.localStorage.getItem(DASHBOARD_OVERVIEW_CACHE_KEY);
-    if (!raw) return null;
-    return normalizeDashboardOverview(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-}
 
 const money = (value: number, symbol: string) =>
   `${symbol}${Number(value || 0).toLocaleString('mr-IN', { maximumFractionDigits: 2 })}`;
@@ -117,29 +93,18 @@ const Dashboard: React.FC = () => {
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
   const [brokenImageIds, setBrokenImageIds] = useState<Record<string, boolean>>({});
 
-  const [isOfflineOverview, setIsOfflineOverview] = useState(false);
-
   const load = useCallback(async () => {
-    const cached = readCachedDashboardOverview();
     if (!supabase) {
-      if (cached) {
-        setOverview(cached);
-        setIsOfflineOverview(true);
-        setError('');
-      } else {
-        setError('Supabase configuration उपलब्ध नाही.');
-      }
+      setOverview(null);
+      setError('Supabase configuration उपलब्ध नाही.');
       setLoading(false);
       return;
     }
     if (isBrowserOffline()) {
-      if (cached) {
-        setOverview(cached);
-        setIsOfflineOverview(true);
-        setError('');
-      } else {
-        setError('तुम्ही सध्या ऑफलाइन आहात आणि डॅशबोर्ड माहिती अद्याप जतन नाही.');
-      }
+      // Never render a shared dashboard snapshot: Admin financial aggregates
+      // must not survive an account switch or role downgrade in local storage.
+      setOverview(null);
+      setError('तुम्ही सध्या ऑफलाइन आहात. डॅशबोर्डची सुरक्षित माहिती पाहण्यासाठी इंटरनेटशी पुन्हा जोडा.');
       setLoading(false);
       return;
     }
@@ -148,13 +113,12 @@ const Dashboard: React.FC = () => {
     try {
       const { data, error: rpcError } = await supabase.rpc('get_dashboard_overview');
       if (rpcError) {
-        if (isLikelyNetworkError(rpcError) && cached) {
-          setOverview(cached);
-          setIsOfflineOverview(true);
-        } else {
-          setError(rpcError.message || 'डॅशबोर्ड माहिती लोड करता आली नाही.');
-          setOverview(null);
-        }
+        setError(
+          isLikelyNetworkError(rpcError)
+            ? 'नेटवर्क उपलब्ध नाही. सुरक्षित डॅशबोर्ड माहिती लोड करता आली नाही.'
+            : rpcError.message || 'डॅशबोर्ड माहिती लोड करता आली नाही.'
+        );
+        setOverview(null);
       } else {
         const normalized = normalizeDashboardOverview(data);
         if (!normalized) {
@@ -192,19 +156,16 @@ const Dashboard: React.FC = () => {
             }
           }
           setOverview(nextOverview);
-          setIsOfflineOverview(false);
-          writeCachedDashboardOverview(nextOverview);
           setBrokenImageIds({});
         }
       }
     } catch (err) {
-      if (isLikelyNetworkError(err) && cached) {
-        setOverview(cached);
-        setIsOfflineOverview(true);
-      } else {
-        setError(err instanceof Error ? err.message : 'डॅशबोर्ड माहिती लोड करता आली नाही.');
-        setOverview(null);
-      }
+      setError(
+        isLikelyNetworkError(err)
+          ? 'नेटवर्क उपलब्ध नाही. सुरक्षित डॅशबोर्ड माहिती लोड करता आली नाही.'
+          : err instanceof Error ? err.message : 'डॅशबोर्ड माहिती लोड करता आली नाही.'
+      );
+      setOverview(null);
     } finally {
       setLoading(false);
     }
@@ -376,23 +337,7 @@ const Dashboard: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-1.5">
-              {isOfflineOverview && (
-                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-900">
-                  ऑफलाइन
-                </span>
-              )}
-              <a
-                href="https://www.instagram.com/sundarkand_mandal_urjanagar/"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Instagram वर फॉलो करा: @sundarkand_mandal_urjanagar"
-                aria-label="सुंदरकांड मंडळ ऊर्जानगर Instagram प्रोफाइल उघडा (@sundarkand_mandal_urjanagar)"
-                className="inline-flex min-h-[32px] max-w-full items-center justify-center gap-1.5 rounded-full bg-gradient-to-br from-[#833AB4] via-[#C13584] to-[#F77737] px-3 py-1 text-white shadow-sm transition hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C13584]"
-              >
-                <Instagram className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="hidden truncate text-[11px] font-bold sm:inline">Instagram</span>
-              </a>
-              <button
+            <button
                 type="button"
                 onClick={() => void load()}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E4D8C4] bg-white text-[#241914] shadow-sm transition hover:bg-[#F4ECE0]"
