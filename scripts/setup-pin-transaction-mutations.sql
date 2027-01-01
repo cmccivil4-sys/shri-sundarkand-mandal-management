@@ -5,6 +5,12 @@ CREATE TABLE public.transactions (
   mandal_id uuid NOT NULL
 );
 
+CREATE TABLE public.programs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  mandal_id uuid NOT NULL,
+  title text NOT NULL
+);
+
 CREATE OR REPLACE FUNCTION auth.role()
 RETURNS text
 LANGUAGE sql STABLE
