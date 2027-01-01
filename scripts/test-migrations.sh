@@ -169,6 +169,7 @@ assert_migration_inventory() {
     20261229132427_music_playlists_cloud_persistence.sql
     20261229134316_bhajan_library_private_storage.sql
     20270101140000_enforce_pin_for_transaction_mutations.sql
+    20270101150000_enforce_pin_for_program_writes.sql
   )
 
   mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
@@ -315,6 +316,8 @@ create_test_database "$pin_transaction_db"
 psql --set=ON_ERROR_STOP=1 --dbname="$pin_transaction_db" --file="$repo_root/scripts/setup-pin-transaction-mutations.sql"
 run_migration "$pin_transaction_db" "20270101140000_enforce_pin_for_transaction_mutations.sql"
 psql --set=ON_ERROR_STOP=1 --dbname="$pin_transaction_db" --file="$repo_root/scripts/test-pin-transaction-mutations.sql"
+run_migration "$pin_transaction_db" "20270101150000_enforce_pin_for_program_writes.sql"
+psql --set=ON_ERROR_STOP=1 --dbname="$pin_transaction_db" --file="$repo_root/scripts/test-program-pin-mutations.sql"
 
 create_test_database "$clean_db"
 for migration in \
