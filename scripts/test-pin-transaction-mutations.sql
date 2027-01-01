@@ -69,7 +69,7 @@ BEGIN
   END;
 END;
 $coadmin_direct_expense_create_denied$;
-DELETE FROM public.test_pin_proofs;
+SELECT public.test_clear_pin_proofs();
 SELECT set_config('test.is_admin', 'true', false);
 
 DO $test_create_replay_fails$
@@ -106,7 +106,7 @@ BEGIN
   END;
 END;
 $coadmin_income_edit_denied$;
-DELETE FROM public.test_pin_proofs;
+SELECT public.test_clear_pin_proofs();
 SELECT set_config('test.is_admin', 'true', false);
 
 DO $test_edit_requires_pin$
