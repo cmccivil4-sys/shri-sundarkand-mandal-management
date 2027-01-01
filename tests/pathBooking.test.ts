@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildBookingReceiptMessage,
+  canAutoApprovePathBooking,
+  canGenerateBookingReceipt,
   validatePathBookingForType,
   type PathBookingInput,
   type PathBookingRequest,
@@ -56,5 +58,20 @@ describe('Path Booking participant count', () => {
       updatedAt: '2026-12-29T10:00:00.000Z',
     };
     assert.match(buildBookingReceiptMessage(booking), /सहभागी संख्या:\* 25/);
+  });
+
+  it('auto-approves only Admin and Co-Admin roles and gates WhatsApp receipts on APPROVED status', () => {
+    assert.equal(canAutoApprovePathBooking('admin'), true);
+    assert.equal(canAutoApprovePathBooking('sub_admin'), true);
+    assert.equal(canAutoApprovePathBooking('member'), false);
+    assert.equal(canAutoApprovePathBooking('user'), false);
+    assert.equal(canAutoApprovePathBooking(null), false);
+
+    assert.equal(canGenerateBookingReceipt({ status: 'APPROVED' }), true);
+    assert.equal(canGenerateBookingReceipt({ status: 'PENDING' }), false);
+    assert.equal(canGenerateBookingReceipt({ status: 'REJECTED' }), false);
+    assert.equal(canGenerateBookingReceipt({ status: 'CANCELLED' }), false);
+    assert.equal(canGenerateBookingReceipt({ status: 'RESCHEDULED' }), false);
+    assert.equal(canGenerateBookingReceipt(null), false);
   });
 });

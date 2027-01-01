@@ -1,6 +1,7 @@
 import { v2PathBookingService, type V2BookingType, type V2PathBookingRequest } from './v2PathBookingService';
 import {
   MANDIR_FIXED_ADDRESS,
+  canAutoApprovePathBooking,
   getLocalTodayDateKey,
   normalizeIndianMobile,
   validatePathBookingForType,
@@ -10,6 +11,7 @@ import {
   type PathBookingStatus,
   type PathBookingType,
 } from '../utils/pathBooking';
+import { getActiveMandalContext } from './supabaseLedgerService';
 import { emitMandalEventsChanged } from '../utils/eventCalendarSync';
 import {
   isBrowserOffline,
@@ -214,6 +216,7 @@ export const pathBookingService = {
     }
 
     try {
+      const ctx = await getActiveMandalContext().catch(() => null);
       const id = await v2PathBookingService.createRequest({
         serviceDate: payload.preferredDate,
         startTime,
@@ -225,8 +228,26 @@ export const pathBookingService = {
         specialInstructions: payload.notes,
         participantsCount: payload.participantsCount,
       });
+
+      let conflictWarning: string | undefined;
+      if (canAutoApprovePathBooking(ctx?.role)) {
+        try {
+          await v2PathBookingService.reviewRequest({
+            bookingId: id,
+            action: 'APPROVE',
+            adminNotes: 'Admin / Co-Admin द्वारे थेट मंजूर बुकिंग.',
+          });
+        } catch (approveErr) {
+          conflictWarning =
+            approveErr instanceof Error
+              ? approveErr.message
+              : 'थेट मंजुरी देता आली नाही; कृपया वेळ तपासून मंजूर करा.';
+        }
+      }
+
       emitMandalEventsChanged();
-      return getRequest(id);
+      const saved = await getRequest(id);
+      return conflictWarning ? { ...saved, conflictWarning } : saved;
     } catch (err) {
       if (!options?.skipOfflineQueue && isLikelyNetworkError(err)) {
         return queueOffline();

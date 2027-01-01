@@ -13,6 +13,8 @@ import {
   PATH_VENUE_TYPE_LABELS,
   buildBookingReceiptMessage,
   buildWhatsAppBookingReceiptUrl,
+  canAutoApprovePathBooking,
+  canGenerateBookingReceipt,
   validatePathBookingForType,
   type PathBookingInput,
   type PathBookingRequest,
@@ -21,6 +23,7 @@ import {
 } from '../../utils/pathBooking';
 import { formatMarathiDisplayDate } from '../../utils/marathiCalendar';
 import { keepFlexibleDigits, parseFlexibleInteger } from '../../utils/numerals';
+import { useMandalRole } from '../../hooks/useMandalRole';
 
 const createEmptySaturdayForm = (preferredDate = ''): PathBookingInput => ({
   bookingType: 'SATURDAY_MANDIR',
@@ -65,6 +68,9 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const { role } = useMandalRole();
+  const canDirectConfirm = canAutoApprovePathBooking(role);
+
   const [satForm, setSatForm] = useState<PathBookingInput>(() => createEmptySaturdayForm(selectedDate));
   const [satParticipantsText, setSatParticipantsText] = useState('');
   const [satError, setSatError] = useState('');
@@ -129,10 +135,13 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
       setSatForm(createEmptySaturdayForm());
       setSatParticipantsText('');
       onClose();
-      onSuccess(
-        created,
-        `${created.familyName} यांची "शनिवार मंदिर सुंदरकांड बुकिंग" विनंती नोंदवली गेली (स्थिती: प्रलंबित). Admin / Co-Admin यांची मंजुरी मिळाल्यानंतरच बुकिंग निश्चित होईल.`
-      );
+      const msg =
+        created.status === 'APPROVED'
+          ? `${created.familyName} यांची "शनिवार मंदिर सुंदरकांड बुकिंग" थेट मंजूर व निश्चित झाली आहे. WhatsApp पावती तयार आहे.`
+          : created.conflictWarning
+            ? `${created.familyName} यांची बुकिंग विनंती नोंदवली गेली, पण थेट मंजुरी देता आली नाही: ${created.conflictWarning} मंजुरीनंतरच WhatsApp पावती तयार होईल.`
+            : `${created.familyName} यांची "शनिवार मंदिर सुंदरकांड बुकिंग" विनंती नोंदवली गेली (स्थिती: प्रलंबित). Admin / Co-Admin यांच्या मंजुरीनंतरच WhatsApp पावती तयार होईल.`;
+      onSuccess(created, msg);
     } catch (err) {
       setSatError(err instanceof Error ? err.message : 'शनिवार मंदिर पाठ विनंती पाठवता आली नाही.');
     } finally {
@@ -170,10 +179,13 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
       setOtherVenueChoice('');
       setOtherParticipantsText('');
       onClose();
-      onSuccess(
-        created,
-        `${created.familyName} यांची "इतर दिवशी पाठ बुकिंग – ${PATH_VENUE_TYPE_LABELS[venue]}" विनंती नोंदवली गेली (स्थिती: प्रलंबित).`
-      );
+      const msg =
+        created.status === 'APPROVED'
+          ? `${created.familyName} यांची "इतर दिवशी पाठ बुकिंग – ${PATH_VENUE_TYPE_LABELS[venue]}" थेट मंजूर व निश्चित झाली आहे. WhatsApp पावती तयार आहे.`
+          : created.conflictWarning
+            ? `${created.familyName} यांची बुकिंग विनंती नोंदवली गेली, पण थेट मंजुरी देता आली नाही: ${created.conflictWarning} मंजुरीनंतरच WhatsApp पावती तयार होईल.`
+            : `${created.familyName} यांची "इतर दिवशी पाठ बुकिंग – ${PATH_VENUE_TYPE_LABELS[venue]}" विनंती नोंदवली गेली (स्थिती: प्रलंबित). Admin / Co-Admin यांच्या मंजुरीनंतरच WhatsApp पावती तयार होईल.`;
+      onSuccess(created, msg);
     } catch (err) {
       setOtherError(err instanceof Error ? err.message : 'इतर दिवशी पाठ विनंती पाठवता आली नाही.');
     } finally {
@@ -311,7 +323,13 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#6D1F1B] px-4 py-2 text-xs font-semibold text-[#FFF9EE] hover:bg-[#561714] disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
-              <span>{satSubmitting ? 'पाठवत आहे…' : 'शनिवार मंदिर बुकिंग विनंती पाठवा'}</span>
+              <span>
+                {satSubmitting
+                  ? 'जतन होत आहे…'
+                  : canDirectConfirm
+                    ? 'शनिवार मंदिर बुकिंग निश्चित करा'
+                    : 'शनिवार मंदिर बुकिंग विनंती पाठवा'}
+              </span>
             </button>
           </div>
         </form>
@@ -498,7 +516,13 @@ export const PathBookingFormModals: React.FC<PathBookingFormModalsProps> = ({
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#B85014] px-4 py-2 text-xs font-semibold text-[#FFFDF9] hover:bg-[#97400D] disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
-              <span>{otherSubmitting ? 'पाठवत आहे…' : 'इतर दिवशी पाठ विनंती पाठवा'}</span>
+              <span>
+                {otherSubmitting
+                  ? 'जतन होत आहे…'
+                  : canDirectConfirm
+                    ? 'इतर दिवशी पाठ निश्चित करा'
+                    : 'इतर दिवशी पाठ विनंती पाठवा'}
+              </span>
             </button>
           </div>
         </form>
@@ -518,6 +542,10 @@ export const BookingReceiptBanner: React.FC<BookingReceiptBannerProps> = ({
   onDismiss,
   onCopied,
 }) => {
+  if (!canGenerateBookingReceipt(booking)) {
+    return null;
+  }
+
   const handleCopy = async () => {
     const text = buildBookingReceiptMessage(booking);
     try {

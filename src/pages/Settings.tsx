@@ -19,6 +19,8 @@ import {
   Wifi,
   WifiOff,
   MapPin,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AccountingScope, MandalSettings, PaymentMode } from '../types/Transaction';
@@ -28,11 +30,14 @@ import { clearAllAppData } from '../services/clearDataService';
 import { ProfileSettingsSection, type ProfileSubtabKey } from '../components/settings/ProfileSettingsSection';
 import { AppUpdateNoticeSection } from '../components/settings/AppUpdateNoticeSection';
 import { OfflineModeSettingsSection } from '../components/settings/OfflineModeSettingsSection';
+import { ThemeSettingsSection } from '../components/settings/ThemeSettingsSection';
 import { MandirMapPreview } from '../components/settings/MandirMapPreview';
 import { LanguageSelector } from '../components/common/LanguageSelector';
 import AdminPinPreflight from '../components/AdminPinPreflight';
 import { usePinVerification } from '../contexts/PinVerificationContext';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useTheme } from '../contexts/ThemeContext';
+import { getThemeCopy } from '../utils/theme';
 import { useOfflineAutoSavePreference, useOnlineStatus } from '../hooks/useOnlineStatus';
 import { APP_LANGUAGE_OPTIONS } from '../utils/i18n';
 import { getRolePermissions, type AppRole } from '../utils/rolePermissions';
@@ -43,10 +48,11 @@ import {
   saveMapUrl,
 } from '../utils/mandalMap';
 
-type SettingsSectionKey = 'language' | 'offline' | 'profile' | 'updates' | 'admin' | 'mandal' | 'reset';
+type SettingsSectionKey = 'language' | 'theme' | 'offline' | 'profile' | 'updates' | 'admin' | 'mandal' | 'reset';
 
 const isSettingsSectionKey = (v: string | null): v is SettingsSectionKey =>
   v === 'language' ||
+  v === 'theme' ||
   v === 'offline' ||
   v === 'profile' ||
   v === 'updates' ||
@@ -115,6 +121,8 @@ const Settings: React.FC = () => {
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const { requirePin } = usePinVerification();
   const { language, strings: langStrings } = useLanguage();
+  const { isDark, toggleTheme } = useTheme();
+  const themeCopy = getThemeCopy(language);
   const isOnline = useOnlineStatus();
   const [autoOfflineSave] = useOfflineAutoSavePreference();
   const currentLangLabel =
@@ -268,6 +276,8 @@ const Settings: React.FC = () => {
   const pageTitle =
     resolvedSection === 'language'
       ? langStrings.sectionTitle
+      : resolvedSection === 'theme'
+      ? themeCopy.sectionTitle
       : resolvedSection === 'offline'
       ? 'ऑफलाइन मोड व ॲप इंस्टॉल'
       : resolvedSection === 'profile'
@@ -343,6 +353,49 @@ const Settings: React.FC = () => {
                 meta={currentLangLabel}
                 onClick={() => openSection('language')}
               />
+              <div className="flex w-full items-center gap-3 px-4 py-2 transition-colors hover:bg-[#F7F1E5] sm:px-6">
+                <button
+                  id="theme-settings"
+                  type="button"
+                  onClick={() => openSection('theme')}
+                  className="flex min-w-0 flex-1 items-center gap-5 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maroon"
+                >
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center text-[#3D2E25]">
+                    {isDark ? (
+                      <Moon className="h-6 w-6 stroke-[1.6] text-[#F4CC6A]" aria-hidden="true" />
+                    ) : (
+                      <Sun className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className="flex-1 truncate text-[15px] font-normal leading-snug text-[#241914] sm:text-base">
+                    {themeCopy.rowLabel}
+                  </span>
+                  <span className="shrink-0 text-xs font-medium text-[#7A6352] sm:text-sm">
+                    {isDark ? themeCopy.modeOn : themeCopy.modeOff}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isDark}
+                  aria-label={themeCopy.quickToggleLabel}
+                  data-testid="settings-dark-theme-toggle"
+                  onClick={toggleTheme}
+                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maroon ${
+                    isDark
+                      ? 'border-[#F4CC6A] bg-[#F4CC6A]'
+                      : 'border-[#C9BA9E] bg-[#E8DFCE]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full shadow-sm transition-transform ${
+                      isDark
+                        ? 'translate-x-6 bg-[#14100D]'
+                        : 'translate-x-1 bg-white'
+                    }`}
+                  />
+                </button>
+              </div>
               <SettingsRowButton
                 id="offline-mode-settings"
                 icon={
@@ -434,6 +487,10 @@ const Settings: React.FC = () => {
         <section id="language-settings-page" className="space-y-4 p-4 sm:p-6">
           <p className="text-sm text-[#6B4F39]">{langStrings.sectionSubtitle}</p>
           <LanguageSelector variant="settings" />
+        </section>
+      ) : resolvedSection === 'theme' ? (
+        <section id="theme-settings-page">
+          <ThemeSettingsSection />
         </section>
       ) : resolvedSection === 'offline' ? (
         <section id="offline-mode-settings-page">

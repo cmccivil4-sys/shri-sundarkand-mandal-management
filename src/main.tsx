@@ -8,7 +8,9 @@ import '@fontsource/noto-sans-devanagari/700.css';
 import App from './App';
 import { AppLifecyclePersistence } from './components/common/AppLifecyclePersistence';
 import { LanguageProvider } from './contexts/LanguageContext';
+import { ThemeProvider } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
+import { applyThemeToDocument, loadThemePreference } from './utils/theme';
 import { registerSW } from 'virtual:pwa-register';
 import './index.css';
 
@@ -35,15 +37,19 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   });
 }
 
+applyThemeToDocument(loadThemePreference());
+
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <BrowserRouter>
       <AppLifecyclePersistence />
-      <LanguageProvider>
-        <ToastProvider>
-          <App />
-        </ToastProvider>
-      </LanguageProvider>
+      <ThemeProvider>
+        <LanguageProvider>
+          <ToastProvider>
+            <App />
+          </ToastProvider>
+        </LanguageProvider>
+      </ThemeProvider>
     </BrowserRouter>
   </React.StrictMode>
 );

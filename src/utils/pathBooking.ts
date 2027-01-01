@@ -76,6 +76,16 @@ export const PATH_VENUE_TYPE_LABELS: Record<PathVenueType, string> = {
   OTHER_LOCATION: 'इतर ठिकाण (Other Location)',
 };
 
+export function canAutoApprovePathBooking(role?: string | null): boolean {
+  return role === 'admin' || role === 'sub_admin';
+}
+
+export function canGenerateBookingReceipt(
+  booking: Pick<PathBookingRequest, 'status'> | null | undefined
+): boolean {
+  return Boolean(booking && booking.status === 'APPROVED');
+}
+
 export function normalizeIndianMobile(raw: string): string {
   const digits = extractAsciiDigits(raw);
   if (digits.length === 12 && digits.startsWith('91')) {

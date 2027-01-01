@@ -15,6 +15,7 @@ import { getCalendarLanguageForApp } from '../../utils/i18n';
 import type { Program } from '../../types/Transaction';
 import {
   buildMonthCalendarGrid,
+  canGenerateBookingReceipt,
   getLocalTodayDateKey,
   type BookingAvailabilitySlot,
   type PathBookingRequest,
@@ -403,7 +404,7 @@ export const EventCalendar: React.FC<EventCalendarProps> = ({
         bookings={bookings}
         onClose={() => setBookingFormState(null)}
         onSuccess={(created, message) => {
-          setLatestReceiptBooking(created);
+          setLatestReceiptBooking(canGenerateBookingReceipt(created) ? created : null);
           setBookingNotice(message);
           void loadSlots();
         }}

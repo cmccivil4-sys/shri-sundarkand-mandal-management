@@ -23,6 +23,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
+import { BookingReceiptBanner } from './PathBookingFormModals';
 import { pathBookingService } from '../../services/pathBookingService';
 import { listCloudPrograms } from '../../services/cloudProgramService';
 import type { Program } from '../../types/Transaction';
@@ -34,6 +35,7 @@ import {
   PATH_VENUE_TYPE_LABELS,
   buildBookingReceiptMessage,
   buildWhatsAppBookingReceiptUrl,
+  canGenerateBookingReceipt,
   getBookedPathDateParts,
   getLocalTodayDateKey,
   selectBookedPaths,
@@ -70,6 +72,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
   const [satSearch, setSatSearch] = useState('');
   const [otherSearch, setOtherSearch] = useState('');
   const [selectedBookedPath, setSelectedBookedPath] = useState<PathBookingRequest | null>(null);
+  const [approvedReceiptBooking, setApprovedReceiptBooking] = useState<PathBookingRequest | null>(null);
 
   // Admin/Co-Admin reschedule state
   const [reschedulingId, setReschedulingId] = useState<string | null>(null);
@@ -213,12 +216,20 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
     if (!canManage) return;
     setNotice(null);
     try {
-      await pathBookingService.updateBookingStatus(id, status, patch);
+      const updated = await pathBookingService.updateBookingStatus(id, status, patch);
       setReschedulingId(null);
       setAdminNote('');
+      if (canGenerateBookingReceipt(updated)) {
+        setApprovedReceiptBooking(updated);
+      } else if (approvedReceiptBooking?.id === id) {
+        setApprovedReceiptBooking(null);
+      }
       setNotice({
         type: 'ok',
-        text: `बुकिंग स्थिती "${PATH_BOOKING_STATUS_LABELS[status]}" अशी अद्यतनित केली.`,
+        text:
+          status === 'APPROVED' && canGenerateBookingReceipt(updated)
+            ? `बुकिंग यशस्वीरीत्या "${PATH_BOOKING_STATUS_LABELS[status]}" झाली. आता WhatsApp पावती तयार आहे.`
+            : `बुकिंग स्थिती "${PATH_BOOKING_STATUS_LABELS[status]}" अशी अद्यतनित केली.`,
       });
       await loadAll();
     } catch (err) {
@@ -309,23 +320,29 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
             प्रशासक टीप: {b.adminNote}
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          <a
-            href={buildWhatsAppBookingReceiptUrl(b)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1 font-semibold text-white hover:bg-[#15803D]"
-          >
-            <MessageCircle className="h-3.5 w-3.5" /> WhatsApp पावती
-          </a>
-          <button
-            type="button"
-            onClick={() => void handleCopyReceipt(b)}
-            className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold text-[#7A231D] hover:bg-amber-50"
-          >
-            <Share2 className="h-3 w-3" /> शेअर / कॉपी
-          </button>
-        </div>
+        {canGenerateBookingReceipt(b) ? (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <a
+              href={buildWhatsAppBookingReceiptUrl(b)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1 font-semibold text-white hover:bg-[#15803D]"
+            >
+              <MessageCircle className="h-3.5 w-3.5" /> WhatsApp पावती
+            </a>
+            <button
+              type="button"
+              onClick={() => void handleCopyReceipt(b)}
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold text-[#7A231D] hover:bg-amber-50"
+            >
+              <Share2 className="h-3 w-3" /> शेअर / कॉपी
+            </button>
+          </div>
+        ) : b.status === 'PENDING' ? (
+          <p className="pt-1 text-[11px] font-medium text-amber-800">
+            मंजुरीनंतरच WhatsApp पावती उपलब्ध होईल.
+          </p>
+        ) : null}
       </div>
 
       {canManage && reschedulingId !== b.id && (
@@ -488,6 +505,14 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
       </div>
 
       {noticesBlock}
+
+      {approvedReceiptBooking && (
+        <BookingReceiptBanner
+          booking={approvedReceiptBooking}
+          onDismiss={() => setApprovedReceiptBooking(null)}
+          onCopied={(text) => setNotice({ type: 'ok', text })}
+        />
+      )}
 
       {(() => {
         const renderBookedDateTabs = (list: PathBookingRequest[], type: PathBookingType) => {
@@ -881,23 +906,25 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
               )}
             </div>
 
-            <div className="flex flex-wrap justify-end gap-2 border-t border-amber-200/70 pt-3">
-              <a
-                href={buildWhatsAppBookingReceiptUrl(selectedBookedPath)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-3 py-1.5 font-semibold text-white hover:bg-[#15803D]"
-              >
-                <MessageCircle className="h-3.5 w-3.5" /> WhatsApp पावती
-              </a>
-              <button
-                type="button"
-                onClick={() => void handleCopyReceipt(selectedBookedPath)}
-                className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-semibold text-[#7A231D] hover:bg-amber-50"
-              >
-                <Share2 className="h-3 w-3" /> शेअर / कॉपी
-              </button>
-            </div>
+            {canGenerateBookingReceipt(selectedBookedPath) && (
+              <div className="flex flex-wrap justify-end gap-2 border-t border-amber-200/70 pt-3">
+                <a
+                  href={buildWhatsAppBookingReceiptUrl(selectedBookedPath)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-3 py-1.5 font-semibold text-white hover:bg-[#15803D]"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" /> WhatsApp पावती
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyReceipt(selectedBookedPath)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-semibold text-[#7A231D] hover:bg-amber-50"
+                >
+                  <Share2 className="h-3 w-3" /> शेअर / कॉपी
+                </button>
+              </div>
+            )}
           </div>
         </Modal>
       )}

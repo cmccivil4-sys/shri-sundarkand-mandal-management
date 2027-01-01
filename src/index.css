@@ -549,3 +549,267 @@
     animation: none !important;
   }
 }
+
+/* ============================================================================
+   High-Contrast Devotional Dark Theme (Night-Time Reading Mode)
+   Activated via html[data-theme="dark"] (toggled in Settings).
+   Deep warm obsidian canvas + crisp ivory Devanagari ink (>14:1 contrast).
+   ============================================================================ */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  background-color: #0f0b09;
+  color: #faf3e6;
+}
+
+html[data-theme="dark"] body {
+  background-color: #0f0b09 !important;
+  background-image: none !important;
+  color: #faf3e6 !important;
+}
+
+html[data-theme="dark"] header,
+html[data-theme="dark"] aside,
+html[data-theme="dark"] nav.mandal-bottom-nav {
+  background-color: #16110e !important;
+  border-color: #3a2f27 !important;
+  color: #faf3e6 !important;
+}
+
+html[data-theme="dark"] main {
+  color: #faf3e6;
+}
+
+/* Neutralize light card & reader surfaces while preserving explicitly isolated preview swatches */
+html[data-theme="dark"] :is(
+  .bg-white,
+  .bg-\[\#FFFCF5\],
+  .bg-\[\#FFFDF8\],
+  .bg-\[\#FFFDF9\],
+  .bg-\[\#FFFCF4\],
+  .bg-\[\#FFFCF7\],
+  .bg-\[\#FFFBF2\],
+  .bg-\[\#FCFAF6\],
+  .bg-\[\#FAF6EE\],
+  .bg-\[\#FBF8F1\],
+  .bg-\[\#FFF8E6\],
+  .bg-\[\#FFF7E7\],
+  .bg-\[\#FFF4D8\],
+  .bg-\[\#F5EBD6\],
+  .bg-\[\#FBF6E9\],
+  .bg-\[\#F5EFE3\],
+  .bg-\[\#EFE8DB\],
+  .bg-\[\#FFF5EC\],
+  .bg-cream,
+  .bg-cream\/60,
+  .bg-cream\/70,
+  .bg-cream\/80,
+  .bg-cream-deep,
+  .bg-stone-50,
+  .bg-stone-100,
+  .bg-gray-50,
+  .bg-gray-100
+):not([data-no-theme-override="true"]):not([data-no-theme-override="true"] *) {
+  background-color: #1b1512 !important;
+  border-color: #3f332a !important;
+}
+
+html[data-theme="dark"] :is(
+  .bg-white\/95,
+  .bg-white\/90,
+  .bg-white\/80,
+  .bg-white\/70,
+  .bg-\[\#FFF8E6\]\/75,
+  .bg-\[\#FFF5EC\]\/80,
+  .bg-\[\#EFE8DB\]\/70
+):not([data-no-theme-override="true"]):not([data-no-theme-override="true"] *) {
+  background-color: #231c17 !important;
+  border-color: #46382d !important;
+}
+
+/* Borders */
+html[data-theme="dark"] :is(
+  .border-stone-200,
+  .border-stone-200\/70,
+  .border-stone-200\/80,
+  .border-stone-300,
+  .border-gray-200,
+  .border-gray-300,
+  .border-gold-light,
+  .border-gold-light\/60,
+  .border-gold-light\/70,
+  .border-gold-light\/80,
+  .border-gold-light\/90,
+  .border-\[\#EAE2D3\],
+  .border-\[\#EFE8DB\],
+  .border-\[\#E6DCCB\],
+  .border-\[\#E5D3A8\],
+  .border-\[\#E5D6BA\],
+  .border-\[\#EAE0CC\],
+  .border-\[\#D8C39A\],
+  .border-\[\#DFD0B2\],
+  .border-\[\#D7AD52\],
+  .border-\[\#D7AD52\]\/70,
+  .border-\[\#E8D5A8\],
+  .border-\[\#F0D3B8\],
+  .border-\[\#F0E7D8\],
+  .border-\[\#DFCCA0\]
+):not([data-no-theme-override="true"]):not([data-no-theme-override="true"] *) {
+  border-color: #3f332a !important;
+}
+
+/* High-contrast readable text (ivory primary, warm sand secondary, soft gold headings) */
+html[data-theme="dark"] :is(
+  .text-\[\#241914\],
+  .text-\[\#2C1810\],
+  .text-\[\#2E1D12\],
+  .text-\[\#2E2620\],
+  .text-\[\#2B1F12\],
+  .text-\[\#3D2E25\],
+  .text-\[\#512D16\],
+  .text-stone-900,
+  .text-stone-800,
+  .text-stone-700,
+  .text-gray-900,
+  .text-gray-800,
+  .text-gray-700
+):not([data-no-theme-override="true"]):not([data-no-theme-override="true"] *) {
+  color: #faf3e6 !important;
+}
+
+html[data-theme="dark"] :is(
+  .text-\[\#6B4E3B\],
+  .text-\[\#6B4F39\],
+  .text-\[\#6B5446\],
+  .text-\[\#5E4431\],
+  .text-\[\#5C442C\],
+  .text-\[\#4F3B27\],
+  .text-\[\#7A6355\],
+  .text-\[\#7A6352\],
+  .text-\[\#7A5B47\],
+  .text-\[\#8A6D57\],
+  .text-\[\#8B6239\],
+  .text-stone-600,
+  .text-stone-500,
+  .text-gray-600,
+  .text-gray-500
+):not([data-no-theme-override="true"]):not([data-no-theme-override="true"] *) {
+  color: #d6c5ad !important;
+}
+
+html[data-theme="dark"] :is(
+  .text-maroon,
+  .text-\[\#6B1D1D\],
+  .text-\[\#6D1F1B\],
+  .text-\[\#7A231D\],
+  .text-\[\#9B2C2C\]
+):not([data-no-theme-override="true"]):not([data-no-theme-override="true"] *) {
+  color: #f4cc6a !important;
+}
+
+html[data-theme="dark"] .text-forest:not([data-no-theme-override="true"]) {
+  color: #7ee2b8 !important;
+}
+
+/* Status tint surfaces tuned for dark mode legibility */
+html[data-theme="dark"] :is(.bg-emerald-50, .bg-emerald-50\/90, .bg-green-50) {
+  background-color: #102a20 !important;
+  border-color: #24634b !important;
+}
+html[data-theme="dark"] :is(.text-emerald-950, .text-emerald-900, .text-emerald-800, .text-emerald-700, .text-green-900, .text-green-800) {
+  color: #86efac !important;
+}
+
+html[data-theme="dark"] :is(.bg-amber-50, .bg-amber-50\/70, .bg-amber-50\/80, .bg-amber-100) {
+  background-color: #2b200e !important;
+  border-color: #6b4e1e !important;
+}
+html[data-theme="dark"] :is(.text-amber-950, .text-amber-900, .text-amber-800, .text-amber-700) {
+  color: #fcd34d !important;
+}
+
+html[data-theme="dark"] :is(.bg-red-50, .bg-red-100, .bg-rose-50, .bg-rose-50\/70, .bg-\[\#FFF4F7\], .bg-\[\#FBF0EE\]) {
+  background-color: #2d1418 !important;
+  border-color: #7f2d38 !important;
+}
+html[data-theme="dark"] :is(.text-red-900, .text-red-800, .text-red-700, .text-rose-800, .text-rose-700, .text-\[\#87245F\], .text-\[\#7D2620\]) {
+  color: #fda4af !important;
+}
+
+html[data-theme="dark"] :is(.bg-blue-50, .bg-blue-50\/70) {
+  background-color: #122238 !important;
+  border-color: #285182 !important;
+}
+html[data-theme="dark"] :is(.text-blue-900, .text-blue-800, .text-\[\#133C75\]) {
+  color: #93c5fd !important;
+}
+
+/* Inputs, selects, and textareas */
+html[data-theme="dark"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) {
+  background-color: #130f0c !important;
+  color: #faf3e6 !important;
+  border-color: #564538 !important;
+}
+
+html[data-theme="dark"] :is(input, select, textarea)::placeholder {
+  color: #a8957c !important;
+}
+
+html[data-theme="dark"] :is(input, select, textarea):focus {
+  border-color: #f4cc6a !important;
+}
+
+/* Hover rows & subtle interactive surfaces */
+html[data-theme="dark"] :is(.hover\:bg-\[\#F7F1E5\], .hover\:bg-\[\#F4EDE0\], .hover\:bg-\[\#F5EFE4\], .hover\:bg-cream, .hover\:bg-cream-deep):hover {
+  background-color: #2b221b !important;
+}
+
+/* Keep solid action buttons crisp and unmistakable */
+html[data-theme="dark"] .bg-maroon {
+  background-color: #8f2629 !important;
+  color: #fff9ec !important;
+}
+html[data-theme="dark"] .bg-maroon:hover {
+  background-color: #a62f33 !important;
+}
+
+/* Extra-high contrast for Sundarkand & Bhajan night-time reading */
+html[data-theme="dark"] :is([id*="sundarkand"], [class*="sundarkand"]) {
+  color: #fff9ee !important;
+}
+
+/* Preserve full vibrancy of logos, deity avatars, photos, and story rings */
+html[data-theme="dark"] img,
+html[data-theme="dark"] picture,
+html[data-theme="dark"] .ig-story-ring {
+  filter: none !important;
+}
+
+/* Table headers & dividers */
+html[data-theme="dark"] thead {
+  background-color: #241c16 !important;
+  color: #f4cc6a !important;
+}
+html[data-theme="dark"] tr {
+  border-color: #362b23 !important;
+}
+
+/* Persistent background mini music player */
+html[data-theme="dark"] [data-testid="background-music-player"] {
+  background-color: #181310 !important;
+  border-color: #4a3c30 !important;
+  color: #faf3e6 !important;
+}
+
+/* Make focus rings stand out cleanly on dark backgrounds */
+html[data-theme="dark"] button:focus-visible,
+html[data-theme="dark"] a:focus-visible {
+  outline-color: #f4cc6a;
+}
+
+/* Soft dark drop shadows instead of bright halos */
+html[data-theme="dark"] .shadow-sm,
+html[data-theme="dark"] .shadow,
+html[data-theme="dark"] .shadow-md,
+html[data-theme="dark"] .shadow-lg {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45) !important;
+}
