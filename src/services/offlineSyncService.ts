@@ -29,6 +29,8 @@ import {
 } from '../utils/offlineQueue';
 import { emitMandalEventsChanged } from '../utils/eventCalendarSync';
 import { emitNotificationsChanged } from '../utils/notifications';
+import { supabase } from '../lib/supabase';
+import { getActiveMandalContext } from './supabaseLedgerService';
 import type { MandalSettings, Member, PaymentMode, Program, AccountingScope } from '../types/Transaction';
 import type { PathBookingInput, PathBookingStatus } from '../utils/pathBooking';
 
@@ -49,13 +51,13 @@ export interface OfflineQueueFlushResult {
 }
 
 let inFlightSync: Promise<OfflineSyncResult> | null = null;
-let inFlightFlush: Promise<OfflineQueueFlushResult> | null = null;
+const inFlightFlushes = new Map<string, Promise<OfflineQueueFlushResult>>();
 let lastAttemptAt: number | null = null;
 
 export function resetOfflineSyncThrottleForTests(): void {
   lastAttemptAt = null;
   inFlightSync = null;
-  inFlightFlush = null;
+  inFlightFlushes.clear();
 }
 
 export function emitOfflineQueueChanged(): void {
@@ -432,8 +434,12 @@ export async function flushOfflineQueue(options?: {
   refreshSnapshotAfter?: boolean;
 }): Promise<OfflineQueueFlushResult> {
   if (isBrowserOffline()) {
+    const { data: sessionData } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
+    const userId = sessionData.session?.user?.id;
+    const cachedContext = userId ? readOfflineCache<CachedMandalContext>('mandal_context', { userId }) : null;
     const all = await idbGetAllQueueItems();
-    const summary = computeQueueSummary(all);
+    const scoped = cachedContext ? all.filter((item) => item.userId === userId && item.mandalId === cachedContext.data.mandalId) : [];
+    const summary = computeQueueSummary(scoped);
     return {
       ok: false,
       skipped: true,
@@ -443,25 +449,34 @@ export async function flushOfflineQueue(options?: {
     };
   }
 
-  if (inFlightFlush) {
-    return inFlightFlush;
-  }
+  if (!supabase) return { ok: false, skipped: true, syncedCount: 0, attentionCount: 0, remainingPendingCount: 0, error: 'Authentication context unavailable.' };
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError || !authData.user) return { ok: false, skipped: true, syncedCount: 0, attentionCount: 0, remainingPendingCount: 0, error: 'Sign in is required before syncing offline actions.' };
+  let liveContext: { mandalId: string; role: AppRole };
+  try { liveContext = await getActiveMandalContext(); }
+  catch { return { ok: false, skipped: true, syncedCount: 0, attentionCount: 0, remainingPendingCount: 0, error: 'Current account permissions could not be verified; offline actions were not synced.' }; }
+  const currentUserId = authData.user.id;
+  const identityKey = `${currentUserId}:${liveContext.mandalId}`;
+  const existingFlush = inFlightFlushes.get(identityKey);
+  if (existingFlush) return existingFlush;
 
-  inFlightFlush = (async () => {
-    const cachedCtx = readOfflineCache<CachedMandalContext>('mandal_context');
+  const flushPromise = (async () => {
+    const cachedCtx = readOfflineCache<CachedMandalContext>('mandal_context', { userId: currentUserId });
+    if (!cachedCtx || cachedCtx.data.mandalId !== liveContext.mandalId || cachedCtx.data.role !== liveContext.role) return { ok: false, skipped: true, syncedCount: 0, attentionCount: 0, remainingPendingCount: 0, error: 'Account or role changed; refresh the offline data before syncing.' };
     const allItems = await idbGetAllQueueItems();
 
-    // Only flush items belonging to the currently active user/mandal (when known)
+    // Never replay queued actions without a verified current account, mandal, and role.
     const eligible = allItems.filter((item) => {
-      if (cachedCtx?.data?.mandalId && item.mandalId !== cachedCtx.data.mandalId) return false;
-      if (cachedCtx?.data?.userId && item.userId !== cachedCtx.data.userId) return false;
+      if (item.userId !== currentUserId || item.mandalId !== liveContext.mandalId) return false;
+      if (!canQueueOfflineAction(liveContext.role, item.entity, item.operation)) return false;
       if (item.status === 'PENDING' || item.status === 'SYNCING') return true;
       if (options?.includeAttention && item.status === 'NEEDS_ATTENTION') return true;
       return false;
     });
 
     if (eligible.length === 0) {
-      const summary = computeQueueSummary(allItems);
+      const scopedItems = allItems.filter((item) => item.userId === currentUserId && item.mandalId === liveContext.mandalId);
+      const summary = computeQueueSummary(scopedItems);
       return {
         ok: true,
         skipped: true,
@@ -480,8 +495,36 @@ export async function flushOfflineQueue(options?: {
     const tempIdMap = new Map<string, string>();
 
     for (const item of eligible) {
-      if (networkStopped || isBrowserOffline()) {
+      if (networkStopped || isBrowserOffline()) break;
+      const { data: latestAuth, error: latestAuthError } = await supabase.auth.getUser();
+      if (latestAuthError || !latestAuth.user || latestAuth.user.id !== currentUserId) {
+        networkStopped = true;
+        lastError = 'Account changed during offline sync; remaining actions were kept pending.';
         break;
+      }
+      let latestContext: { mandalId: string; role: AppRole };
+      try {
+        latestContext = await getActiveMandalContext();
+      } catch {
+        networkStopped = true;
+        lastError = 'Current Mandal access could not be verified; remaining actions were kept pending.';
+        break;
+      }
+      if (latestContext.mandalId !== liveContext.mandalId || latestContext.role !== liveContext.role) {
+        networkStopped = true;
+        lastError = 'Mandal access or role changed during offline sync; remaining actions were kept pending.';
+        break;
+      }
+      if (!canQueueOfflineAction(latestContext.role, item.entity, item.operation)) {
+        await idbPutQueueItem({
+          ...item,
+          status: 'NEEDS_ATTENTION',
+          lastError: 'Current role no longer permits this queued action.',
+          updatedAt: new Date().toISOString(),
+        });
+        attentionCount += 1;
+        emitOfflineQueueChanged();
+        continue;
       }
 
       await idbPutQueueItem({
@@ -493,7 +536,7 @@ export async function flushOfflineQueue(options?: {
       emitOfflineQueueChanged();
 
       try {
-        const createdId = await executeQueuedItem(item, tempIdMap);
+        const createdId = await executeQueuedItem({ ...item, role: liveContext.role }, tempIdMap);
         if (item.tempId && createdId) {
           tempIdMap.set(item.tempId, createdId);
         }
@@ -534,12 +577,13 @@ export async function flushOfflineQueue(options?: {
     // Refresh local snapshots after successful sync so server-assigned receipt numbers,
     // balances, and booking approvals appear immediately.
     if (syncedCount > 0 && options?.refreshSnapshotAfter !== false) {
-      const effectiveRole = options?.role ?? cachedCtx?.data?.role ?? 'user';
+      const effectiveRole = liveContext.role;
       void syncOfflineSnapshot({ role: effectiveRole, force: true }).catch(() => undefined);
     }
 
     const afterItems = await idbGetAllQueueItems();
-    const afterSummary = computeQueueSummary(afterItems);
+    const afterScopedItems = afterItems.filter((item) => item.userId === currentUserId && item.mandalId === liveContext.mandalId);
+    const afterSummary = computeQueueSummary(afterScopedItems);
     return {
       ok: !networkStopped && attentionCount === 0,
       syncedCount,
@@ -548,11 +592,14 @@ export async function flushOfflineQueue(options?: {
       ...(lastError ? { error: lastError } : {}),
     };
   })();
+  inFlightFlushes.set(identityKey, flushPromise);
 
   try {
-    return await inFlightFlush;
+    return await flushPromise;
   } finally {
-    inFlightFlush = null;
+    if (inFlightFlushes.get(identityKey) === flushPromise) {
+      inFlightFlushes.delete(identityKey);
+    }
   }
 }
 
