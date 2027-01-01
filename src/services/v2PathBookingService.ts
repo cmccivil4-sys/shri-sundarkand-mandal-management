@@ -189,7 +189,7 @@ export const v2PathBookingService = {
 
   async createSlot(input: { serviceDate: string; startTime: string; endTime: string; bookingType: V2BookingType }): Promise<string> {
     const client = db();
-    const { mandalId, role } = await getActiveMandalContext();
+    const { role } = await getActiveMandalContext();
     if (!isManager(role)) throw new Error('Only Admin or Co-Admin can create slots.');
     const isSaturday = new Date(input.serviceDate + 'T12:00:00').getDay() === 6;
     if ((input.bookingType === 'TEMPLE' && !isSaturday) || (input.bookingType !== 'TEMPLE' && isSaturday)) {
@@ -213,7 +213,7 @@ export const v2PathBookingService = {
 
   async deleteSlot(slotId: string): Promise<void> {
     const client = db();
-    const { mandalId, role } = await getActiveMandalContext();
+    const { role } = await getActiveMandalContext();
     if (!isManager(role)) throw new Error('Only Admin or Co-Admin can remove slots.');
     const { error } = await client.rpc('deactivate_path_booking_slot', {
       p_slot_id: slotId,
