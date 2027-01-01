@@ -13,6 +13,7 @@ import { CLOUD_DEFAULT_SETTINGS, getCloudSettings } from '../services/cloudSetti
 import { usePinVerification } from '../contexts/PinVerificationContext';
 import { UserAccountsPanel } from '../components/UserAccountsPanel';
 import { MemberDirectoryPanel } from '../components/members/MemberDirectoryPanel';
+import { BirthdayListPanel } from '../components/members/BirthdayListPanel';
 import { SectionOverviewCard, SectionPageFrame, type SectionPageTabItem } from '../components/common/SectionPageView';
 import type { MandalSettings, Member } from '../types/Transaction';
 import {
@@ -22,11 +23,11 @@ import {
   validateInvitationEmail,
 } from '../utils/invitations';
 
-type MembersSectionKey = 'accounts' | 'directory' | 'invite' | 'settings';
+type MembersSectionKey = 'accounts' | 'directory' | 'birthdays' | 'invite' | 'settings';
 type InviteNotice = { type: 'ok' | 'err' | 'warn'; text: string };
 
 const isMembersSectionKey = (v: string | null): v is MembersSectionKey =>
-  v === 'accounts' || v === 'directory' || v === 'invite' || v === 'settings';
+  v === 'accounts' || v === 'directory' || v === 'birthdays' || v === 'invite' || v === 'settings';
 
 async function copyTextToClipboard(text: string): Promise<void> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -280,11 +281,15 @@ const Members: React.FC = () => {
     { key: 'accounts', label: 'User Accounts' },
     ...(isAdmin ? [{ key: 'invite' as const, label: 'आमंत्रण', count: invitations.length }] : []),
     { key: 'directory', label: 'सभासद निर्देशिका', count: directoryMembers.length },
+    ...((isAdmin || isSubAdmin) ? [{ key: 'birthdays' as const, label: 'वाढदिवस' }] : []),
     { key: 'settings', label: 'मंडळ सेटिंग्ज' },
   ];
 
   const resolvedSection: MembersSectionKey | null =
-    activeSection === 'invite' && !isAdmin ? null : activeSection;
+    (activeSection === 'invite' && !isAdmin) ||
+    (activeSection === 'birthdays' && !(isAdmin || isSubAdmin))
+      ? null
+      : activeSection;
 
   return (
     <div className="space-y-4">
@@ -538,6 +543,21 @@ const Members: React.FC = () => {
             canDelete={isAdmin}
             onRefresh={refreshDirectory}
           />
+        </SectionPageFrame>
+      ) : resolvedSection === 'birthdays' && (isAdmin || isSubAdmin) ? (
+        <SectionPageFrame
+          id="member-birthdays"
+          parentLabel="सभासद व्यवस्थापन"
+          activeKey="birthdays"
+          activeLabel="सभासद वाढदिवस"
+          activeSubtitle="Admin आणि Co-Admin साठी आगामी वाढदिवसांची यादी."
+          activeCount={directoryMembers.filter((member) => member.active && member.birthDate).length}
+          activeIcon={<Users className="h-5 w-5 text-forest shrink-0" />}
+          tabs={membersTabs}
+          onBack={() => openSection(null)}
+          onSelectTab={(k) => openSection(k)}
+        >
+          <BirthdayListPanel members={directoryMembers} />
         </SectionPageFrame>
       ) : resolvedSection === 'settings' ? (
         <SectionPageFrame

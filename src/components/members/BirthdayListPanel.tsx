@@ -15,7 +15,7 @@ export const BirthdayListPanel: React.FC<BirthdayListPanelProps> = ({ members })
       <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
         <p className="leading-relaxed">
-          सध्याच्या डेटाबेस रचनेत वाढदिवस तारीख (<code>birth_date</code>) फील्ड उपलब्ध नाही. Backend मध्ये हे फील्ड जोडल्यानंतर येथे आगामी वाढदिवसांची यादी आपोआप दिसेल.
+          ही यादी फक्त Admin आणि Co-Admin यांना दिसते. सक्रिय सभासदांची नोंदवलेली जन्मतारीखच येथे दाखवली जाते; कोणतेही SMS किंवा स्वयंचलित संदेश पाठवले जात नाहीत.
         </p>
       </div>
 
