@@ -223,7 +223,7 @@ export const pathBookingService = {
         mobile: payload.mobile,
         address,
         specialInstructions: payload.notes,
-        participantsCount: payload.participantsCount,
+        participantsCount: payload.participantsCount ?? 1,
       });
       emitMandalEventsChanged();
       return getRequest(id);
