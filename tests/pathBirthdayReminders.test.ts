@@ -215,7 +215,7 @@ describe('pathBirthdayReminders utilities', () => {
     });
   });
 
-  it('wires RemindersHubWidget, offline overview cache, and live refresh in Dashboard.tsx', () => {
+  it('wires RemindersHubWidget, fail-closed offline handling, and live refresh in Dashboard.tsx', () => {
     const dashboardSrc = fs.readFileSync(path.resolve('src/pages/Dashboard.tsx'), 'utf8');
     const widgetSrc = fs.readFileSync(
       path.resolve('src/components/dashboard/RemindersHubWidget.tsx'),
@@ -224,7 +224,9 @@ describe('pathBirthdayReminders utilities', () => {
     const serviceSrc = fs.readFileSync(path.resolve('src/services/pathBookingService.ts'), 'utf8');
 
     assert.match(dashboardSrc, /<RemindersHubWidget/);
-    assert.match(dashboardSrc, /DASHBOARD_OVERVIEW_CACHE_KEY/);
+    assert.doesNotMatch(dashboardSrc, /DASHBOARD_OVERVIEW_CACHE_KEY|dashboard_overview_cache|localStorage/);
+    assert.match(dashboardSrc, /if \(isBrowserOffline\(\)\)/);
+    assert.match(dashboardSrc, /setOverview\(null\)/);
     assert.match(dashboardSrc, /LIVE_REFRESH_EVENT/);
     assert.match(widgetSrc, /id="dashboard-reminders-hub"/);
     assert.match(widgetSrc, /data-testid=\{`reminders-tab-\$\{tab\.key\}`\}/);
