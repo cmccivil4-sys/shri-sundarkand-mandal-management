@@ -52,6 +52,12 @@ BEGIN
     RAISE EXCEPTION 'Authentication required.';
   END IF;
 
+  -- Direct approved transaction creation is Admin-only. Co-Admins must use
+  -- the separate expense submission/approval workflow.
+  IF NOT public.is_current_admin(p_mandal_id) THEN
+    RAISE EXCEPTION 'Only Admin may create direct transactions; Co-Admin expenses must be submitted for approval.';
+  END IF;
+
   -- Consumed in the same transaction as the underlying insert. If validation
   -- or insertion fails, PostgreSQL rolls the proof consumption back as well.
   PERFORM public.consume_recent_user_pin(p_mandal_id, auth.uid());
@@ -88,6 +94,7 @@ SET search_path = ''
 AS $function$
 DECLARE
   v_mandal_id uuid;
+  v_tx_type text;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Authentication required.';
@@ -95,14 +102,18 @@ BEGIN
 
   -- Lock and resolve the transaction's Mandal before consuming proof. The
   -- delegated implementation rechecks role, status, and all business rules.
-  SELECT t.mandal_id
-    INTO v_mandal_id
+  SELECT t.mandal_id, t.tx_type
+    INTO v_mandal_id, v_tx_type
   FROM public.transactions AS t
   WHERE t.id = p_transaction_id
   FOR UPDATE;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Transaction not found.';
+  END IF;
+
+  IF v_tx_type = 'INCOME' AND NOT public.is_current_admin(v_mandal_id) THEN
+    RAISE EXCEPTION 'Only Admin may edit income transactions.';
   END IF;
 
   PERFORM public.consume_recent_user_pin(v_mandal_id, auth.uid());
