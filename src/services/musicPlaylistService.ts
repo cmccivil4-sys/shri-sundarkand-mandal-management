@@ -143,8 +143,30 @@ export const musicPlaylistService: MusicPlaylistAdapter = {
         })
         .select('id')
         .single();
-      if (createPlaylistError) throw createPlaylistError;
-      playlistId = createdPlaylist.id;
+      if (createPlaylistError?.code === '23505') {
+        // Another manager may have created this category playlist after our lookup.
+        const { data: concurrentPlaylist, error: concurrentLookupError } = await client
+          .from('mandal_music_playlists')
+          .select('id,is_published')
+          .eq('mandal_id', context.mandalId)
+          .ilike('title', playlistTitle)
+          .limit(1)
+          .maybeSingle();
+        if (concurrentLookupError) throw concurrentLookupError;
+        if (!concurrentPlaylist) throw createPlaylistError;
+        playlistId = concurrentPlaylist.id;
+        if (concurrentPlaylist.is_published === false) {
+          const { error: republishError } = await client
+            .from('mandal_music_playlists')
+            .update({ is_published: true, updated_by: authData.user.id })
+            .eq('id', playlistId);
+          if (republishError) throw republishError;
+        }
+      } else if (createPlaylistError) {
+        throw createPlaylistError;
+      } else {
+        playlistId = createdPlaylist.id;
+      }
     } else if (existing?.is_published === false && playlistId) {
       const { error: publishError } = await client
         .from('mandal_music_playlists')

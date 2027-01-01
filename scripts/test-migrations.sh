@@ -167,6 +167,7 @@ assert_migration_inventory() {
     20261229130000_path_booking_review_wording.sql
     20261229131535_path_booking_participant_count.sql
     20261229132427_music_playlists_cloud_persistence.sql
+    20270101130000_music_category_playlist_uniqueness.sql
     20261229134316_bhajan_library_private_storage.sql
   )
 
@@ -247,9 +248,12 @@ LANGUAGE sql STABLE
 AS $function$ SELECT COALESCE(current_setting('test.is_reader', true), 'false') = 'true' $function$;
 SQL
 run_migration "$music_db" "20261229132427_music_playlists_cloud_persistence.sql"
+run_migration "$music_db" "20270101130000_music_category_playlist_uniqueness.sql"
 psql --set=ON_ERROR_STOP=1 --dbname="$music_db" <<'SQL'
 INSERT INTO public.mandals (id)
-VALUES ('22222222-2222-4222-8222-222222222222');
+VALUES
+  ('22222222-2222-4222-8222-222222222222'),
+  ('55555555-5555-4555-8555-555555555555');
 INSERT INTO auth.users (id,email)
 VALUES ('11111111-1111-4111-8111-111111111111','music-test@example.invalid');
 INSERT INTO public.mandal_music_playlists (id,mandal_id,title,is_published)
@@ -262,6 +266,7 @@ VALUES
   ('44444444-4444-4444-8444-444444444444','lmnopqrstuv','Private Track');
 SQL
 psql --set=ON_ERROR_STOP=1 --dbname="$music_db" --file="$repo_root/scripts/test-music-playlists-migration.sql"
+psql --set=ON_ERROR_STOP=1 --dbname="$music_db" --file="$repo_root/scripts/test-music-playlist-uniqueness.sql"
 
 # Isolated contract test for private Bhajan files, metadata and reader permissions.
 bhajan_db="shri_bhajan_library_${suffix}"
