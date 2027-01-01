@@ -310,7 +310,7 @@ SQL
 psql --set=ON_ERROR_STOP=1 --dbname="$bhajan_db" --file="$repo_root/scripts/test-bhajan-library-migration.sql"
 
 # Isolated RLS contract: only Admin may read or create backup manifest rows.
-backup_manifest_db="shri_backup_manifest_\${suffix}"
+backup_manifest_db="shri_backup_manifest_${suffix}"
 create_test_database "$backup_manifest_db"
 psql --set=ON_ERROR_STOP=1 --dbname="$backup_manifest_db" --file="$repo_root/scripts/test-backup-manifest-admin-only.sql"
 
