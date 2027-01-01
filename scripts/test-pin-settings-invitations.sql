@@ -67,6 +67,7 @@ BEGIN
 END;
 $settings_role_check_remains$;
 
+DELETE FROM public.test_pin_proofs;
 SELECT set_config('test.is_admin', 'true', false);
 
 DO $invite_requires_pin$
