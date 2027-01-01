@@ -21,6 +21,7 @@ export default defineConfig({
     timeout: 60_000,
     env: {
       VITE_SUPABASE_URL: 'https://e2e-placeholder.supabase.co',
+      VITE_SUPABASE_PUBLISHABLE_KEY: 'test',
     },
   },
 });
