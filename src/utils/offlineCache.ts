@@ -43,6 +43,21 @@ export interface CachedMandalContext {
   userId: string;
 }
 
+/**
+ * Fail-closed identity check used before cached data can survive an auth or membership transition.
+ * Missing legacy context is treated as unsafe because it cannot prove ownership.
+ */
+export function shouldInvalidateOfflineIdentity(
+  cached: CachedMandalContext | null,
+  next: { userId: string | null; mandalId?: string; role?: CachedMandalContext['role']; force?: boolean }
+): boolean {
+  if (next.force || !next.userId || !cached) return true;
+  if (cached.userId !== next.userId) return true;
+  if (next.mandalId !== undefined && cached.mandalId !== next.mandalId) return true;
+  if (next.role !== undefined && cached.role !== next.role) return true;
+  return false;
+}
+
 const ALL_KEYS: ReadonlyArray<OfflineCacheKey> = [
   'mandal_context',
   'transactions',
