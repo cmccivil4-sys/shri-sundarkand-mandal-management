@@ -71,6 +71,24 @@ test('Single-day, multi-day, and recurring events expand without duplicates', ()
   assert.equal(map.get('2027-09-30')?.length, 1); // deduplicated!
 });
 
+test('Multi-day program occurrences are not truncated at 32 days', () => {
+  const longProgram: Program = {
+    id: 'ev-long',
+    name: 'दीर्घ धार्मिक महोत्सव',
+    date: '2027-01-01',
+    endDate: '2027-03-15',
+    status: 'PLANNED',
+    category: 'SPECIAL_RELIGIOUS',
+    recurrenceRule: 'NONE',
+  };
+
+  const dates = expandProgramOccurrencesInRange(longProgram, '2027-01-01', '2027-03-15');
+  assert.equal(dates.length, 74);
+  assert.equal(dates[0], '2027-01-01');
+  assert.equal(dates.at(-1), '2027-03-15');
+  assert.ok(dates.includes('2027-02-15'));
+});
+
 test('Upcoming events hide expired & completed items while keeping history intact', () => {
   const all: Program[] = [
     { id: '1', name: 'Past', date: '2026-12-01', status: 'PLANNED' },
