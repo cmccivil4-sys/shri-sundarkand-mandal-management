@@ -163,6 +163,30 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Authenticated callers must not execute the private transaction implementations directly';
   END IF;
+
+  IF NOT has_function_privilege(
+    'authenticated',
+    'public.create_mandal_transaction(uuid,text,date,text,text,numeric,text,text,uuid,text,text,text,boolean,text,text,text)'::regprocedure,
+    'EXECUTE'
+  ) OR NOT has_function_privilege(
+    'authenticated',
+    'public.edit_mandal_transaction(uuid,date,text,text,numeric,text,text,uuid,text,text,text,text,text,text)'::regprocedure,
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'Authenticated callers must retain EXECUTE on the PIN-enforcing transaction wrappers';
+  END IF;
+
+  IF has_function_privilege(
+    'anon',
+    'public.create_mandal_transaction(uuid,text,date,text,text,numeric,text,text,uuid,text,text,text,boolean,text,text,text)'::regprocedure,
+    'EXECUTE'
+  ) OR has_function_privilege(
+    'anon',
+    'public.edit_mandal_transaction(uuid,date,text,text,numeric,text,text,uuid,text,text,text,text,text,text)'::regprocedure,
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'anon must not execute transaction mutation wrappers';
+  END IF;
 END;
 $pin_transaction_rpc_contract$;
 
