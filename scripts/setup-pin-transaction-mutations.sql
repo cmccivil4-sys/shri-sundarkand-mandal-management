@@ -1,5 +1,120 @@
 -- Isolated PostgreSQL contract test for server-side PIN enforcement on
 -- transaction create/edit RPCs. This fixture never connects to Supabase.
+CREATE EXTENSION IF NOT EXISTS citext;
+
+CREATE TABLE public.mandals (
+  id uuid PRIMARY KEY,
+  name text
+);
+
+CREATE TABLE public.mandal_settings (
+  mandal_id uuid PRIMARY KEY,
+  mandal_name text NOT NULL,
+  registration_number text,
+  address text,
+  currency_symbol text,
+  default_payment_mode text,
+  default_scope text,
+  show_cancelled_in_reports boolean,
+  include_payment_breakdown_in_export boolean,
+  updated_by uuid,
+  updated_at timestamptz
+);
+
+CREATE TABLE public.mandal_invitations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  mandal_id uuid NOT NULL,
+  email citext NOT NULL,
+  role text NOT NULL,
+  token_hash text NOT NULL,
+  expires_at timestamptz NOT NULL,
+  invited_by uuid,
+  used boolean NOT NULL DEFAULT false,
+  revoked_at timestamptz,
+  revoked_by uuid
+);
+
+CREATE OR REPLACE FUNCTION public.is_current_admin(p_mandal_id uuid)
+RETURNS boolean
+LANGUAGE sql STABLE
+AS $ SELECT COALESCE(current_setting('test.is_admin', true), 'false') = 'true' $;
+
+CREATE OR REPLACE FUNCTION public.upsert_mandal_settings(
+  p_mandal_id uuid,
+  p_mandal_name text,
+  p_registration_number text DEFAULT NULL,
+  p_address text DEFAULT NULL,
+  p_currency_symbol text DEFAULT '₹',
+  p_default_payment_mode text DEFAULT 'CASH',
+  p_default_scope text DEFAULT 'REGULAR',
+  p_show_cancelled_in_reports boolean DEFAULT true,
+  p_include_payment_breakdown_in_export boolean DEFAULT true
+)
+RETURNS public.mandal_settings
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE v_row public.mandal_settings;
+BEGIN
+  IF NOT public.is_current_admin(p_mandal_id) THEN
+    RAISE EXCEPTION 'only active administrators may update Mandal settings';
+  END IF;
+  INSERT INTO public.mandal_settings(
+    mandal_id,mandal_name,registration_number,address,currency_symbol,
+    default_payment_mode,default_scope,show_cancelled_in_reports,
+    include_payment_breakdown_in_export,updated_by,updated_at
+  ) VALUES (
+    p_mandal_id,p_mandal_name,p_registration_number,p_address,p_currency_symbol,
+    p_default_payment_mode,p_default_scope,p_show_cancelled_in_reports,
+    p_include_payment_breakdown_in_export,auth.uid(),now()
+  )
+  ON CONFLICT (mandal_id) DO UPDATE SET
+    mandal_name=EXCLUDED.mandal_name,updated_by=auth.uid(),updated_at=now()
+  RETURNING * INTO v_row;
+  RETURN v_row;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.invite_member_to_mandal(
+  p_mandal_id uuid,p_email citext,p_role text,p_token_hash text,p_expires_at timestamptz
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE v_id uuid;
+BEGIN
+  IF NOT public.is_current_admin(p_mandal_id) THEN
+    RAISE EXCEPTION 'only administrators may invite new members';
+  END IF;
+  INSERT INTO public.mandal_invitations(mandal_id,email,role,token_hash,expires_at,invited_by)
+  VALUES(p_mandal_id,p_email,p_role,p_token_hash,p_expires_at,auth.uid())
+  RETURNING id INTO v_id;
+  RETURN v_id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.revoke_invitation(p_invitation_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE v_inv public.mandal_invitations%ROWTYPE;
+BEGIN
+  SELECT * INTO v_inv FROM public.mandal_invitations WHERE id=p_invitation_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Invitation not found.'; END IF;
+  IF NOT public.is_current_admin(v_inv.mandal_id) THEN
+    RAISE EXCEPTION 'only administrators may revoke invitations';
+  END IF;
+  UPDATE public.mandal_invitations SET revoked_at=now(),revoked_by=auth.uid()
+  WHERE id=v_inv.id;
+  RETURN true;
+END;
+$function$;
+
 CREATE TABLE public.transactions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   mandal_id uuid NOT NULL
