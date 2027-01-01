@@ -105,15 +105,17 @@ function safeClose(db: IDBDatabase): void {
   }
 }
 
-function makeSnapshotKey(key: OfflineCacheKey, mandalId?: string): string {
-  return mandalId ? `${mandalId}::${key}` : key;
+function makeSnapshotKey(key: OfflineCacheKey, scope?: { userId?: string; mandalId?: string; role?: string }): string {
+  if (!scope?.userId || !scope?.mandalId || !scope?.role) return '';
+  return `${scope.userId}::${scope.mandalId}::${scope.role}::${key}`;
 }
 
 export async function idbPutSnapshot<T>(
   key: OfflineCacheKey,
   entry: OfflineCacheEntry<T>
 ): Promise<boolean> {
-  const storageKey = makeSnapshotKey(key, entry.mandalId);
+  const storageKey = makeSnapshotKey(key, entry);
+  if (!storageKey) return false;
   memorySnapshots.set(storageKey, entry as OfflineCacheEntry<unknown>);
 
   const opened = await openOfflineDb();
@@ -132,8 +134,6 @@ export async function idbPutSnapshot<T>(
       const tx = db.transaction(OFFLINE_SNAPSHOT_STORE, 'readwrite');
       const store = tx.objectStore(OFFLINE_SNAPSHOT_STORE);
       store.put(entry, storageKey);
-      // Also store latest unscoped pointer for quick lookup when offline before context finishes loading
-      store.put(entry, key);
       tx.oncomplete = () => {
         safeClose(db);
         finish(true);
@@ -155,21 +155,21 @@ export async function idbPutSnapshot<T>(
 
 export async function idbGetSnapshot<T>(
   key: OfflineCacheKey,
-  expect?: { userId?: string; mandalId?: string }
+  expect?: { userId?: string; mandalId?: string; role?: string }
 ): Promise<OfflineCacheEntry<T> | null> {
-  const scopedKey = makeSnapshotKey(key, expect?.mandalId);
+  const scopedKey = makeSnapshotKey(key, expect);
+  if (!scopedKey) return null;
   const validate = (entry: OfflineCacheEntry<unknown> | null | undefined): OfflineCacheEntry<T> | null => {
     if (!entry || typeof entry !== 'object' || typeof entry.savedAt !== 'string' || !('data' in entry)) {
       return null;
     }
-    if (expect?.userId && entry.userId && entry.userId !== expect.userId) return null;
-    if (expect?.mandalId && entry.mandalId && entry.mandalId !== expect.mandalId) return null;
+    if (entry.userId !== expect?.userId || entry.mandalId !== expect?.mandalId || entry.role !== expect?.role) return null;
     return entry as OfflineCacheEntry<T>;
   };
 
   const opened = await openOfflineDb();
   if (opened.ok === false) {
-    return validate(memorySnapshots.get(scopedKey) ?? memorySnapshots.get(key));
+    return validate(memorySnapshots.get(scopedKey));
   }
 
   const db = opened.db;
@@ -187,14 +187,7 @@ export async function idbGetSnapshot<T>(
       const store = tx.objectStore(OFFLINE_SNAPSHOT_STORE);
       const req = store.get(scopedKey);
       req.onsuccess = () => {
-        if (req.result) {
-          found = req.result as OfflineCacheEntry<unknown>;
-        } else if (scopedKey !== key) {
-          const fallbackReq = store.get(key);
-          fallbackReq.onsuccess = () => {
-            found = (fallbackReq.result ?? null) as OfflineCacheEntry<unknown> | null;
-          };
-        }
+        if (req.result) found = req.result as OfflineCacheEntry<unknown>;
       };
       tx.oncomplete = () => {
         safeClose(db);
@@ -202,11 +195,11 @@ export async function idbGetSnapshot<T>(
       };
       tx.onerror = () => {
         safeClose(db);
-        finish(validate(memorySnapshots.get(scopedKey) ?? memorySnapshots.get(key)));
+        finish(validate(memorySnapshots.get(scopedKey)));
       };
       tx.onabort = () => {
         safeClose(db);
-        finish(validate(memorySnapshots.get(scopedKey) ?? memorySnapshots.get(key)));
+        finish(validate(memorySnapshots.get(scopedKey)));
       };
     } catch {
       safeClose(db);
