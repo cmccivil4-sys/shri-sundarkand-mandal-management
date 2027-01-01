@@ -195,7 +195,7 @@ assert_migration_inventory() {
 assert_migration_inventory
 
 # Isolated contract test for member-only invitation acceptance and privileged-role protection.
-invitation_db="shri_invitation_role_\${suffix}"
+invitation_db="shri_invitation_role_${suffix}"
 create_test_database "$invitation_db"
 psql --set=ON_ERROR_STOP=1 --dbname="$invitation_db" <<'SQL'
 CREATE EXTENSION IF NOT EXISTS citext;
