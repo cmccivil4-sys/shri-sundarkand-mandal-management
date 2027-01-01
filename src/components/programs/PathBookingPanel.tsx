@@ -229,26 +229,6 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
     }
   };
 
-  const handleDeleteBooking = async (booking: PathBookingRequest) => {
-    if (!canManage) return;
-    const confirmed = window.confirm(
-      `"${booking.familyName}" यांची ${formatMarathiDisplayDate(booking.preferredDate)} ची पाठ बुकिंग रद्द करायची आहे का? नोंद audit साठी जतन राहील.`
-    );
-    if (!confirmed) return;
-    setNotice(null);
-    try {
-      await pathBookingService.deleteBooking(booking.id);
-      if (selectedBookedPath?.id === booking.id) setSelectedBookedPath(null);
-      setNotice({ type: 'ok', text: 'पाठ बुकिंग रद्द केली.' });
-      await loadAll();
-    } catch (err) {
-      setNotice({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'पाठ बुकिंग हटवता आली नाही.',
-      });
-    }
-  };
-
   const handleRequesterCancel = async (booking: PathBookingRequest) => {
     if (canManage || !['PENDING', 'APPROVED', 'RESCHEDULED'].includes(booking.status)) return;
     const confirmed = window.confirm(
