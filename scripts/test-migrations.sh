@@ -168,6 +168,7 @@ assert_migration_inventory() {
     20261229131535_path_booking_participant_count.sql
     20261229132427_music_playlists_cloud_persistence.sql
     20261229134316_bhajan_library_private_storage.sql
+    20270101120000_path_booking_review_slot_type_rules.sql
   )
 
   mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
@@ -307,6 +308,11 @@ INSERT INTO public.bhajan_library_items (
    '11111111-1111-4111-8111-111111111111');
 SQL
 psql --set=ON_ERROR_STOP=1 --dbname="$bhajan_db" --file="$repo_root/scripts/test-bhajan-library-migration.sql"
+
+# Isolated contract test for Path Booking approval/reschedule slot type and schedule rules.
+path_review_db="shri_path_booking_review_${suffix}"
+create_test_database "$path_review_db"
+psql --set=ON_ERROR_STOP=1 --dbname="$path_review_db" --file="$repo_root/scripts/test-path-booking-review-slot-type-rules.sql"
 
 create_test_database "$clean_db"
 for migration in \
