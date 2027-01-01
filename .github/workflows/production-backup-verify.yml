@@ -26,7 +26,7 @@ jobs:
           [[ "$BACKUP_RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::Enter a numeric GitHub Actions backup run ID."; exit 1; }
 
       - name: Download encrypted Production backup
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: production-public-schema-snapshot-${{ inputs.run_id }}
           run-id: ${{ inputs.run_id }}
