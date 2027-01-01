@@ -10,6 +10,7 @@ CREATE TABLE public.programs (
   mandal_id uuid NOT NULL,
   title text NOT NULL
 );
+GRANT INSERT, UPDATE ON public.programs TO authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION auth.role()
 RETURNS text
