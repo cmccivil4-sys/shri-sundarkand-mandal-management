@@ -73,17 +73,16 @@ BEGIN
 
   -- Valid weekday custom-time HOME and OTHER slots remain supported.
   INSERT INTO public.path_booking_slots (mandal_id, service_date, booking_type, start_time, end_time)
-  VALUES
-   ('22222222-2222-4222-8222-222222222222', v_weekday, 'HOME', TIME '10:00', TIME '12:00'),
-   ('22222222-2222-4222-8222-222222222222', v_weekday, 'OTHER', TIME '15:00', TIME '17:00')
+  VALUES ('22222222-2222-4222-8222-222222222222', v_weekday, 'HOME', TIME '10:00', TIME '12:00')
   RETURNING id INTO v_home;
+  INSERT INTO public.path_booking_slots (mandal_id, service_date, booking_type, start_time, end_time)
+  VALUES ('22222222-2222-4222-8222-222222222222', v_weekday, 'OTHER', TIME '15:00', TIME '17:00')
+  RETURNING id INTO v_other;
+
   INSERT INTO public.path_bookings (mandal_id, slot_id, booked_by)
   VALUES ('22222222-2222-4222-8222-222222222222', v_home, '11111111-1111-4111-8111-111111111111')
   RETURNING id INTO v_booking;
   PERFORM public.review_path_booking(v_booking, 'APPROVE', NULL, NULL);
-
-  SELECT id INTO v_other FROM public.path_booking_slots
-  WHERE mandal_id='22222222-2222-4222-8222-222222222222' AND booking_type='OTHER';
   INSERT INTO public.path_bookings (mandal_id, slot_id, booked_by)
   VALUES ('22222222-2222-4222-8222-222222222222', v_other, '11111111-1111-4111-8111-111111111111')
   RETURNING id INTO v_booking;
