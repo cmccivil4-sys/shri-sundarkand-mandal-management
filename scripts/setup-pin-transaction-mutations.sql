@@ -15,6 +15,12 @@ RETURNS boolean
 LANGUAGE sql STABLE
 AS $$ SELECT COALESCE(current_setting('test.is_manager', true), 'false') = 'true' $$;
 
+CREATE TABLE public.test_pin_proofs (
+  mandal_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  PRIMARY KEY (mandal_id, user_id)
+);
+
 CREATE OR REPLACE FUNCTION public.consume_recent_user_pin(p_mandal_id uuid, p_user_id uuid)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -26,14 +32,28 @@ BEGIN
      OR NOT public.is_current_user_account_manager(p_mandal_id) THEN
     RAISE EXCEPTION 'PIN proof actor or role mismatch';
   END IF;
-  IF COALESCE(current_setting('test.pin_fresh', true), 'false') <> 'true'
-     OR current_setting('test.pin_user', true) IS DISTINCT FROM p_user_id::text THEN
+  DELETE FROM public.test_pin_proofs
+  WHERE mandal_id = p_mandal_id AND user_id = p_user_id;
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'fresh one-time PIN proof required';
   END IF;
-  PERFORM set_config('test.pin_fresh', 'false', true);
   RETURN true;
 END;
 $function$;
+
+CREATE OR REPLACE FUNCTION public.test_seed_pin_proof(p_mandal_id uuid, p_user_id uuid)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  INSERT INTO public.test_pin_proofs(mandal_id,user_id)
+  VALUES (p_mandal_id,p_user_id)
+  ON CONFLICT (mandal_id,user_id) DO UPDATE SET user_id = EXCLUDED.user_id
+$function$;
+GRANT EXECUTE ON FUNCTION public.test_seed_pin_proof(uuid,uuid) TO authenticated;
+
+
 
 -- Minimal stand-ins for the live implementations. The migration renames these
 -- functions and wraps them; business validation remains delegated to them.
