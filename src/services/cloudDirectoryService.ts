@@ -40,8 +40,14 @@ function normalizeBirthDate(value?: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new Error('कृपया वैध जन्मतारीख निवडा.');
   }
-  const parsed = new Date(`${date}T00:00:00`);
-  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+  const [year, month, day] = date.split('-').map(Number);
+  const parsed = new Date(year, month - 1, day);
+  if (
+    Number.isNaN(parsed.getTime()) ||
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
     throw new Error('कृपया वैध जन्मतारीख निवडा.');
   }
   const today = new Date();
