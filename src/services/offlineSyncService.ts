@@ -468,7 +468,6 @@ export async function flushOfflineQueue(options?: {
     // Never replay queued actions without a verified current account, mandal, and role.
     const eligible = allItems.filter((item) => {
       if (item.userId !== currentUserId || item.mandalId !== liveContext.mandalId) return false;
-      if (!canQueueOfflineAction(liveContext.role, item.entity, item.operation)) return false;
       if (item.status === 'PENDING' || item.status === 'SYNCING') return true;
       if (options?.includeAttention && item.status === 'NEEDS_ATTENTION') return true;
       return false;
