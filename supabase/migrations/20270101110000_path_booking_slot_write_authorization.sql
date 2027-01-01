@@ -148,4 +148,22 @@ GRANT EXECUTE ON FUNCTION public.create_path_booking_slot(date, time, time, text
 REVOKE ALL ON FUNCTION public.deactivate_path_booking_slot(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.deactivate_path_booking_slot(uuid) TO authenticated;
 
+DO $guard$
+BEGIN
+  IF has_table_privilege('authenticated', 'public.path_booking_slots', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.path_booking_slots', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.path_booking_slots', 'DELETE') THEN
+    RAISE EXCEPTION 'Authenticated direct writes to path_booking_slots must remain revoked.';
+  END IF;
+  IF has_function_privilege('anon', 'public.create_path_booking_slot(date,time,time,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.deactivate_path_booking_slot(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Anonymous execution of slot-management RPCs must remain revoked.';
+  END IF;
+  IF NOT has_function_privilege('authenticated', 'public.create_path_booking_slot(date,time,time,text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.deactivate_path_booking_slot(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Authenticated execution of secure slot-management RPCs is required.';
+  END IF;
+END;
+$guard$;
+
 COMMIT;
