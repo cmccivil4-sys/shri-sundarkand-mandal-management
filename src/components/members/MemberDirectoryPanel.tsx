@@ -26,6 +26,7 @@ const EMPTY_FORM = {
   email: '',
   address: '',
   joinedDate: '',
+  birthDate: '',
   active: true,
   notes: '',
 };
@@ -79,6 +80,7 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
       email: member.email ?? '',
       address: member.address ?? '',
       joinedDate: member.joinedDate ?? '',
+      birthDate: member.birthDate ?? '',
       active: member.active,
       notes: member.notes ?? '',
     });
@@ -449,6 +451,17 @@ export const MemberDirectoryPanel: React.FC<MemberDirectoryPanelProps> = ({
                 onChange={(e) => setForm({ ...form, joinedDate: e.target.value })}
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
               />
+            </div>
+            <div>
+              <label htmlFor="member-dir-birth-date" className="mb-1 block text-xs sm:text-sm font-medium text-gray-700">जन्मतारीख (ऐच्छिक)</label>
+              <input
+                id="member-dir-birth-date"
+                type="date"
+                value={form.birthDate}
+                onChange={(e) => setForm({ ...form, birthDate: e.target.value })}
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+              />
+              <p className="mt-1 text-[11px] text-stone-500">ही माहिती फक्त Admin आणि Co-Admin यांना दिसेल.</p>
             </div>
           </div>
           <div>
