@@ -175,6 +175,18 @@ AS $function$
 $function$;
 GRANT EXECUTE ON FUNCTION public.test_seed_pin_proof(uuid,uuid) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.test_clear_pin_proofs()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  DELETE FROM public.test_pin_proofs;
+END;
+$function$;
+GRANT EXECUTE ON FUNCTION public.test_clear_pin_proofs() TO authenticated;
+
 
 
 -- Minimal stand-ins for the live implementations. The migration renames these
