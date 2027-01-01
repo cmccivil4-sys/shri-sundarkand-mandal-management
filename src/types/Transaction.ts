@@ -79,7 +79,7 @@ export interface Member {
   email?: string;
   address?: string;
   joinedDate?: string; // YYYY-MM-DD
-  birthDate?: string; // YYYY-MM-DD (optional; pending backend contract)
+  birthDate?: string; // YYYY-MM-DD; manager-only directory field
   active: boolean;
   notes?: string;
   createdAt: string;
