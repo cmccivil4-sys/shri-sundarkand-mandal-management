@@ -472,7 +472,7 @@ export async function flushOfflineQueue(options?: {
     });
 
     if (eligible.length === 0) {
-      const summary = computeQueueSummary(allItems);
+      const summary = computeQueueSummary(allItems.filter((item) => isOfflineQueueItemOwnedByContext(item, { userId: activeUserId, mandalId: activeContext.mandalId })));
       return {
         ok: true,
         skipped: true,
