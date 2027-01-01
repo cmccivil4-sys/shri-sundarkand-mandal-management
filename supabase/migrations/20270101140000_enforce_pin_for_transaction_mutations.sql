@@ -166,4 +166,6 @@ BEGIN
 END;
 $pin_transaction_rpc_contract$;
 
+NOTIFY pgrst, 'reload schema';
+
 COMMIT;
