@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS public.path_booking_history (
   requester_user_id uuid NOT NULL,
   actor_user_id uuid,
   event_type text NOT NULL CHECK (event_type IN (
-    'REQUEST_RECEIVED', 'APPROVED', 'REJECTED', 'RESCHEDULED', 'CANCELLED', 'RECORD_REMOVED'
+    'REQUEST_RECEIVED', 'APPROVED', 'REJECTED', 'RESCHEDULED', 'CANCELLED', 'DETAILS_UPDATED', 'RECORD_REMOVED'
   )),
   previous_status text,
   new_status text,
@@ -105,7 +105,12 @@ BEGIN
   ELSIF TG_OP = 'UPDATE' THEN
     IF OLD.status IS NOT DISTINCT FROM NEW.status
        AND OLD.slot_id IS NOT DISTINCT FROM NEW.slot_id
-       AND OLD.admin_notes IS NOT DISTINCT FROM NEW.admin_notes THEN
+       AND OLD.admin_notes IS NOT DISTINCT FROM NEW.admin_notes
+       AND OLD.participants_count IS NOT DISTINCT FROM NEW.participants_count
+       AND OLD.family_name IS NOT DISTINCT FROM NEW.family_name
+       AND OLD.mobile IS NOT DISTINCT FROM NEW.mobile
+       AND OLD.address IS NOT DISTINCT FROM NEW.address
+       AND OLD.special_instructions IS NOT DISTINCT FROM NEW.special_instructions THEN
       RETURN NEW;
     END IF;
 
@@ -127,7 +132,7 @@ BEGIN
     ELSIF NEW.status = 'RESCHEDULED' OR NEW.slot_id IS DISTINCT FROM OLD.slot_id THEN
       v_event_type := 'RESCHEDULED';
     ELSE
-      RETURN NEW;
+      v_event_type := 'DETAILS_UPDATED';
     END IF;
   ELSE
     v_event_type := 'RECORD_REMOVED';
@@ -147,7 +152,7 @@ BEGIN
     v_old_status, v_new_status, v_old_slot, v_new_slot, v_snapshot
   );
 
-  IF v_event_type <> 'RECORD_REMOVED' THEN
+  IF v_event_type NOT IN ('RECORD_REMOVED', 'DETAILS_UPDATED') THEN
     INSERT INTO public.path_booking_notification_events (
       booking_id, mandal_id, recipient_user_id, event_type, channel,
       delivery_status, payload
