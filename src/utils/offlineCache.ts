@@ -168,7 +168,7 @@ export function readOfflineCache<T>(
     if (!parsed || typeof parsed !== 'object' || typeof parsed.savedAt !== 'string' || !('data' in parsed)) {
       return null;
     }
-    if (key !== 'mandal_context' && (parsed.userId !== scope?.userId || parsed.mandalId !== scope?.mandalId)) return null;
+    if (key !== 'mandal_context' && (parsed.userId !== scope?.userId || parsed.mandalId !== scope?.mandalId || parsed.role !== scope?.role)) return null;
     if (key === 'mandal_context' && (!parsed.userId || !parsed.mandalId || !parsed.role || (expect?.userId && parsed.userId !== expect.userId))) return null;
     return parsed as OfflineCacheEntry<T>;
   } catch {
