@@ -234,44 +234,6 @@ psql --set=ON_ERROR_STOP=1 --dbname="$booking_db" --file="$repo_root/scripts/tes
 # Isolated contract test for Path Booking slot write authorization and secure slot RPCs.
 slot_db="shri_path_booking_slots_${suffix}"
 create_test_database "$slot_db"
-psql --set=ON_ERROR_STOP=1 --dbname="$slot_db" <<'SQL'
-CREATE TABLE public.mandals (id uuid PRIMARY KEY);
-CREATE TABLE public.mandal_members (
-  mandal_id uuid NOT NULL, user_id uuid NOT NULL, role text NOT NULL, is_active boolean NOT NULL
-);
-CREATE TABLE public.path_booking_settings (
-  mandal_id uuid PRIMARY KEY, travel_buffer_minutes integer NOT NULL DEFAULT 0
-);
-CREATE TABLE public.path_booking_slots (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), mandal_id uuid NOT NULL,
-  service_date date NOT NULL, booking_type text NOT NULL, start_time time NOT NULL,
-  end_time time NOT NULL, created_by uuid, is_active boolean NOT NULL DEFAULT true,
-  CONSTRAINT path_booking_slots_unique UNIQUE (mandal_id, service_date, start_time, end_time)
-);
-CREATE TABLE public.path_bookings (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), mandal_id uuid NOT NULL,
-  slot_id uuid NOT NULL, status text NOT NULL
-);
-CREATE TABLE public.admin_audit_log (
-  mandal_id uuid NOT NULL, actor_user_id uuid NOT NULL, action text NOT NULL, details jsonb NOT NULL
-);
-CREATE OR REPLACE FUNCTION public.is_current_user_account_manager(p_mandal_id uuid)
-RETURNS boolean LANGUAGE sql STABLE AS $function$
-  SELECT COALESCE(current_setting('test.is_manager', true), 'false') = 'true'
-$function$;
-GRANT USAGE ON SCHEMA public TO authenticated;
-GRANT SELECT ON public.path_booking_slots TO authenticated;
-INSERT INTO public.mandals VALUES ('22222222-2222-4222-8222-222222222222');
-INSERT INTO public.mandal_members VALUES (
-  '22222222-2222-4222-8222-222222222222',
-  '11111111-1111-4111-8111-111111111111', 'admin', true
-);
-INSERT INTO public.path_booking_settings VALUES ('22222222-2222-4222-8222-222222222222', 0);
-CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid
-LANGUAGE sql STABLE AS $function$
-  SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
-$function$;
-SQL
 psql --set=ON_ERROR_STOP=1 --dbname="$slot_db" --file="$repo_root/scripts/test-path-booking-slot-write-authorization.sql"
 
 # Isolated contract test for Music playlist persistence and role-based read/manage access.
