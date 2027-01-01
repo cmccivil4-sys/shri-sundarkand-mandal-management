@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   Menu,
   X,
@@ -7,6 +7,7 @@ import {
   Wallet,
   BarChart2,
   Calendar,
+  CalendarClock,
   BookOpen,
   Music,
   Users,
@@ -36,6 +37,13 @@ export const Sidebar: React.FC = () => {
   const { role, loading } = useMandalRole();
   const { language, strings } = useLanguage();
 
+  const location = useLocation();
+  const isPathBookingActive =
+    location.pathname === '/programs' &&
+    (location.hash === '#path-booking' ||
+      new URLSearchParams(location.search).get('tab') === 'booking');
+  const showPathBookingLink = !loading && canAccessV2Tab('programs', role);
+
   const visibleItems = loading
     ? V2_MAIN_TABS.filter((tab) => tab.key === 'dashboard' || tab.key === 'settings')
     : V2_MAIN_TABS.filter((tab) => canAccessV2Tab(tab.key, role));
@@ -59,11 +67,11 @@ export const Sidebar: React.FC = () => {
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 md:z-auto w-64 shrink-0 bg-white border-r border-[#EAE2D3] flex flex-col transform ${
-          open ? 'translate-x-0' : '-translate-x-full'
-        } transition-transform duration-200 ease-in-out md:translate-x-0 md:static md:inset-0`}
+        className={`fixed inset-y-3 left-3 z-40 w-64 shrink-0 rounded-3xl border border-[#E4D8C4] bg-[#FFFDF9]/95 shadow-[0_18px_44px_rgba(36,25,20,0.16),0_2px_10px_rgba(110,30,36,0.06)] backdrop-blur-xl flex flex-col transform ${
+          open ? 'translate-x-0' : '-translate-x-[calc(100%+1.5rem)]'
+        } transition-transform duration-200 ease-in-out md:sticky md:top-3 md:inset-auto md:z-20 md:my-3 md:ml-3 md:h-[calc(100vh-1.5rem)] md:translate-x-0 md:shadow-[0_14px_34px_rgba(36,25,20,0.10),0_2px_8px_rgba(110,30,36,0.05)]`}
       >
-        <div className="flex items-center justify-between gap-2 px-4 py-4 border-b border-[#EFE8DB]">
+        <div className="flex items-center justify-between gap-2 px-4 py-4 border-b border-[#EDE4D3]">
           <div className="flex items-center gap-3 min-w-0">
             <MandalLogo size="md" />
             <div className="min-w-0">
@@ -86,43 +94,77 @@ export const Sidebar: React.FC = () => {
           </button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto" aria-label={strings.mainNav} data-no-translate>
-          {visibleItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                `flex items-center px-3.5 py-2.5 rounded-xl text-[14.5px] leading-snug transition-colors duration-150 ${
-                  isActive
-                    ? 'bg-[#FAF3E6] text-maroon font-bold'
-                    : 'text-[#3D2E25] font-medium hover:bg-[#F8F4ED] hover:text-[#241914]'
-                }`
-              }
-              onClick={() => setOpen(false)}
-            >
-              {({ isActive }) => (
-                <>
-                  <span
-                    className={`mr-3.5 shrink-0 transition-colors ${
-                      isActive ? 'text-maroon' : 'text-[#7A6355]'
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto no-scrollbar" aria-label={strings.mainNav} data-no-translate>
+          {visibleItems.map((item) => {
+            const suppressActive = item.key === 'programs' && isPathBookingActive;
+            return (
+              <React.Fragment key={item.to}>
+                <NavLink
+                  to={item.to}
+                  aria-current={suppressActive ? false : 'page'}
+                  className={({ isActive }) => {
+                    const active = isActive && !suppressActive;
+                    return `flex items-center px-3.5 py-2.5 rounded-xl text-[14.5px] leading-snug transition-colors duration-150 ${
+                      active
+                        ? 'bg-[#F7EEDB] text-maroon font-bold ring-1 ring-[#E4CB8E]/60'
+                        : 'text-[#3D2E25] font-medium hover:bg-[#F4ECE0] hover:text-[#241914]'
+                    }`;
+                  }}
+                  onClick={() => setOpen(false)}
+                >
+                  {({ isActive }) => {
+                    const active = isActive && !suppressActive;
+                    return (
+                      <>
+                        <span
+                          className={`mr-3.5 shrink-0 transition-colors ${
+                            active ? 'text-maroon' : 'text-[#7A6355]'
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {TAB_ICONS[item.key]}
+                        </span>
+                        <span className="truncate">{TAB_LABELS[item.key][language]}</span>
+                      </>
+                    );
+                  }}
+                </NavLink>
+                {item.key === 'dashboard' && showPathBookingLink && (
+                  <Link
+                    to="/programs#path-booking"
+                    data-testid="sidebar-path-booking-link"
+                    aria-current={isPathBookingActive ? 'page' : undefined}
+                    className={`flex items-center px-3.5 py-2.5 rounded-xl text-[14.5px] leading-snug transition-colors duration-150 ${
+                      isPathBookingActive
+                        ? 'bg-[#F7EEDB] text-maroon font-bold ring-1 ring-[#E4CB8E]/60'
+                        : 'text-[#3D2E25] font-medium hover:bg-[#F4ECE0] hover:text-[#241914]'
                     }`}
-                    aria-hidden="true"
+                    onClick={() => setOpen(false)}
                   >
-                    {TAB_ICONS[item.key]}
-                  </span>
-                  <span className="truncate">{TAB_LABELS[item.key][language]}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
-          <div className="pt-2 mt-2 border-t border-[#EFE8DB]">
+                    <span
+                      className={`mr-3.5 shrink-0 transition-colors ${
+                        isPathBookingActive ? 'text-maroon' : 'text-[#7A6355]'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      <CalendarClock size={20} />
+                    </span>
+                    <span className="truncate">
+                      {language === 'en' ? 'Path Booking' : 'पाठ बुकिंग'}
+                    </span>
+                  </Link>
+                )}
+              </React.Fragment>
+            );
+          })}
+          <div className="pt-2 mt-2 border-t border-[#EDE4D3]">
             <NavLink
               to="/contact"
               className={({ isActive }) =>
                 `flex items-center px-3.5 py-2.5 rounded-xl text-[14.5px] leading-snug transition-colors duration-150 ${
                   isActive
-                    ? 'bg-[#FAF3E6] text-maroon font-bold'
-                    : 'text-[#3D2E25] font-medium hover:bg-[#F8F4ED] hover:text-[#241914]'
+                    ? 'bg-[#F7EEDB] text-maroon font-bold ring-1 ring-[#E4CB8E]/60'
+                    : 'text-[#3D2E25] font-medium hover:bg-[#F4ECE0] hover:text-[#241914]'
                 }`
               }
               onClick={() => setOpen(false)}
@@ -150,7 +192,7 @@ export const Sidebar: React.FC = () => {
           </div>
         </nav>
 
-        <div className="px-4 py-3.5 border-t border-[#EFE8DB] text-center">
+        <div className="px-4 py-3.5 border-t border-[#EDE4D3] text-center">
           <p className="text-xs font-semibold text-maroon leading-snug">
             {BRAND_TEXT.greeting}
           </p>

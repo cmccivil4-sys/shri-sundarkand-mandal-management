@@ -57,14 +57,14 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   }, [role]);
 
   return (
-    <div className="flex min-h-screen bg-[#FCFAF6]">
+    <div className="flex min-h-screen bg-[#FAF7F2]">
       <Sidebar />
       <div className="flex-1 min-w-0 flex flex-col">
         <Header />
         <PullToRefresh
           onRefresh={handleLiveRefresh}
-          className={`flex-1 px-3 py-3 sm:px-5 sm:py-5 lg:px-8 lg:py-6 overflow-x-hidden overflow-y-auto bg-[#FCFAF6] ${
-            activeTrack ? 'pb-40 sm:pb-40 lg:pb-24' : 'pb-24 sm:pb-24 lg:pb-8'
+          className={`flex-1 px-3 py-3 sm:px-5 sm:py-5 lg:px-8 lg:py-6 overflow-x-hidden overflow-y-auto bg-[#FAF7F2] ${
+            activeTrack ? 'pb-44 sm:pb-44 lg:pb-24' : 'pb-28 sm:pb-28 lg:pb-8'
           }`}
         >
           <React.Fragment key={refreshKey}>{children}</React.Fragment>

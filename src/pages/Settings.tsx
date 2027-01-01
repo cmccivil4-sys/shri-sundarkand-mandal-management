@@ -21,12 +21,16 @@ import {
   MapPin,
   Moon,
   Sun,
+  LockKeyhole,
+  LogOut,
 } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AccountingScope, MandalSettings, PaymentMode } from '../types/Transaction';
 import { getCloudSettings, saveCloudSettings, CLOUD_DEFAULT_SETTINGS } from '../services/cloudSettingsService';
 import { getActiveMandalContext } from '../services/supabaseLedgerService';
 import { clearAllAppData } from '../services/clearDataService';
+import { supabase } from '../lib/supabase';
+import { clearOfflineCache } from '../utils/offlineCache';
 import { ProfileSettingsSection, type ProfileSubtabKey } from '../components/settings/ProfileSettingsSection';
 import { AppUpdateNoticeSection } from '../components/settings/AppUpdateNoticeSection';
 import { OfflineModeSettingsSection } from '../components/settings/OfflineModeSettingsSection';
@@ -119,8 +123,12 @@ const Settings: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [errors, setErrors] = useState<string[]>([]);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
-  const { requirePin } = usePinVerification();
+  const { requirePin, openManagePinModal } = usePinVerification();
   const { language, strings: langStrings } = useLanguage();
+  const signOut = async () => {
+    clearOfflineCache();
+    if (supabase) await supabase.auth.signOut();
+  };
   const { isDark, toggleTheme } = useTheme();
   const themeCopy = getThemeCopy(language);
   const isOnline = useOnlineStatus();
@@ -482,6 +490,33 @@ const Settings: React.FC = () => {
               </div>
             </div>
           )}
+          {/* Group 4: खाते व सुरक्षा (All Users) */}
+          <div className="mt-3 border-t border-stone-200/70 pt-4">
+            <h3 className="px-4 pb-2 text-base font-bold text-[#241914] sm:px-6 sm:text-lg">
+              {language === 'en' ? 'Account & Security' : language === 'hi' ? 'खाता और सुरक्षा' : 'खाते व सुरक्षा'}
+            </h3>
+            <div className="space-y-0.5">
+              <SettingsRowButton
+                id="settings-manage-pin"
+                icon={<LockKeyhole className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />}
+                label={langStrings.pinButton}
+                onClick={openManagePinModal}
+              />
+              <button
+                id="settings-sign-out"
+                type="button"
+                onClick={signOut}
+                className="flex w-full items-center gap-5 px-4 py-3.5 text-left transition-colors hover:bg-red-50/70 active:bg-red-100/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-maroon sm:px-6"
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center text-maroon">
+                  <LogOut className="h-6 w-6 stroke-[1.6]" aria-hidden="true" />
+                </span>
+                <span className="flex-1 text-[15px] font-semibold leading-snug text-maroon sm:text-base">
+                  {langStrings.signOut}
+                </span>
+              </button>
+            </div>
+          </div>
         </nav>
       ) : resolvedSection === 'language' ? (
         <section id="language-settings-page" className="space-y-4 p-4 sm:p-6">

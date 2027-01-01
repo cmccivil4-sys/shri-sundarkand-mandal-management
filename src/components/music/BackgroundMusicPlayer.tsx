@@ -64,7 +64,7 @@ export const BackgroundMusicPlayer: React.FC = () => {
     <div
       data-testid="background-music-player"
       data-no-translate
-      className="fixed inset-x-2 bottom-[66px] z-30 md:inset-x-auto md:bottom-4 md:right-5 md:w-[390px]"
+      className="fixed inset-x-3 bottom-[calc(82px+env(safe-area-inset-bottom))] z-30 md:inset-x-auto md:bottom-4 md:right-5 md:w-[390px]"
     >
       {/* Floating video container (stays mounted even when collapsed so audio keeps playing seamlessly) */}
       <div

@@ -11,8 +11,8 @@
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background-color: #fcfaf6;
-    color: #241914;
+    background-color: #faf7f2;
+    color: #231a15;
     overflow-x: clip;
   }
 
@@ -33,8 +33,8 @@
   body {
     font-family: inherit;
     line-height: inherit;
-    background-color: #fcfaf6;
-    color: #241914;
+    background-color: #faf7f2;
+    color: #231a15;
   }
 
   h1,
@@ -96,43 +96,43 @@
 
 .devotional-hero-bg {
   background:
-    radial-gradient(circle at 18% 20%, rgba(232, 204, 132, 0.3) 0%, rgba(251, 246, 233, 0) 52%),
-    radial-gradient(circle at 85% 80%, rgba(198, 93, 0, 0.09) 0%, rgba(251, 246, 233, 0) 48%),
-    linear-gradient(180deg, #fdf9ef 0%, #f7ecd5 100%);
+    radial-gradient(circle at 18% 20%, rgba(228, 203, 142, 0.28) 0%, rgba(250, 245, 234, 0) 52%),
+    radial-gradient(circle at 85% 80%, rgba(184, 88, 24, 0.08) 0%, rgba(250, 245, 234, 0) 48%),
+    linear-gradient(180deg, #fcf9f3 0%, #f5ebd7 100%);
 }
 
 .devotional-sanctuary-bg {
-  background-color: #4b1113;
+  background-color: #4d1217;
   background-image:
-    radial-gradient(circle at 50% 38%, rgba(232, 204, 132, 0.24) 0%, rgba(217, 119, 6, 0.1) 34%, rgba(75, 17, 19, 0) 68%),
-    radial-gradient(circle at 15% 92%, rgba(200, 155, 60, 0.16) 0%, rgba(75, 17, 19, 0) 46%),
-    radial-gradient(circle at 88% 12%, rgba(232, 204, 132, 0.12) 0%, rgba(75, 17, 19, 0) 40%),
-    linear-gradient(160deg, #64191b 0%, #4b1113 55%, #370a0d 100%);
+    radial-gradient(circle at 50% 38%, rgba(228, 203, 142, 0.22) 0%, rgba(196, 107, 30, 0.09) 34%, rgba(77, 18, 23, 0) 68%),
+    radial-gradient(circle at 15% 92%, rgba(186, 143, 56, 0.14) 0%, rgba(77, 18, 23, 0) 46%),
+    radial-gradient(circle at 88% 12%, rgba(228, 203, 142, 0.1) 0%, rgba(77, 18, 23, 0) 40%),
+    linear-gradient(160deg, #681b21 0%, #4d1217 55%, #370c10 100%);
 }
 
 .devotional-parchment-bg {
-  background-color: #fbf6e9;
+  background-color: #faf5ea;
   background-image:
-    radial-gradient(circle at 82% 16%, rgba(232, 204, 132, 0.26) 0%, rgba(251, 246, 233, 0) 48%),
-    radial-gradient(circle at 16% 88%, rgba(217, 119, 6, 0.08) 0%, rgba(251, 246, 233, 0) 44%),
-    linear-gradient(180deg, #fefaf1 0%, #f6ead2 100%);
+    radial-gradient(circle at 82% 16%, rgba(228, 203, 142, 0.22) 0%, rgba(250, 245, 234, 0) 48%),
+    radial-gradient(circle at 16% 88%, rgba(184, 88, 24, 0.07) 0%, rgba(250, 245, 234, 0) 44%),
+    linear-gradient(180deg, #fdfaf4 0%, #f3e9d4 100%);
 }
 
 .auth-card-shadow {
   box-shadow:
-    0 1px 2px rgba(78, 18, 18, 0.05),
-    0 12px 32px -12px rgba(78, 18, 18, 0.14),
-    0 24px 48px -20px rgba(180, 77, 0, 0.09);
+    0 1px 2px rgba(77, 18, 23, 0.05),
+    0 12px 32px -12px rgba(77, 18, 23, 0.12),
+    0 24px 48px -20px rgba(147, 66, 16, 0.08);
 }
 
 .devotional-cta-btn {
-  background-image: linear-gradient(135deg, #c25200 0%, #b04100 55%, #8f3000 100%);
+  background-image: linear-gradient(135deg, #b85818 0%, #9f4613 55%, #843610 100%);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease, box-shadow 180ms ease;
 }
 
 .devotional-cta-btn:hover:not(:disabled) {
   filter: brightness(1.06);
-  box-shadow: 0 8px 20px -6px rgba(143, 48, 0, 0.45);
+  box-shadow: 0 8px 20px -6px rgba(132, 54, 16, 0.38);
 }
 
 .devotional-cta-btn:active:not(:disabled) {
@@ -493,11 +493,11 @@
 }
 
 .ig-story-ring {
-  background: linear-gradient(135deg, #c25200 0%, #9a2a1d 48%, #d4a63a 100%);
+  background: linear-gradient(135deg, #b85818 0%, #82262d 48%, #c99d3e 100%);
 }
 
 .ig-story-ring-muted {
-  background: linear-gradient(135deg, #d7c7ad 0%, #e9decb 100%);
+  background: linear-gradient(135deg, #d5c5ab 0%, #e9decb 100%);
 }
 
 @keyframes ig-heart-pop {
@@ -551,83 +551,197 @@
 }
 
 /* ============================================================================
-   High-Contrast Devotional Dark Theme (Night-Time Reading Mode)
+   High-Contrast Devotional Dark Theme (Candlelit Sanctuary Mode)
    Activated via html[data-theme="dark"] (toggled in Settings).
-   Deep warm obsidian canvas + crisp ivory Devanagari ink (>14:1 contrast).
+   Warm obsidian canvas + crisp ivory Devanagari ink + jewel-toned semantics.
+   Every color family stays refined and legible in its own hue.
    ============================================================================ */
 html[data-theme="dark"] {
   color-scheme: dark;
-  background-color: #0f0b09;
-  color: #faf3e6;
+  background-color: #100c0a;
+  color: #f6efe2;
 }
 
 html[data-theme="dark"] body {
-  background-color: #0f0b09 !important;
+  background-color: #100c0a !important;
   background-image: none !important;
-  color: #faf3e6 !important;
+  color: #f6efe2 !important;
 }
 
-html[data-theme="dark"] header,
+/* Full-bleed devotional backdrops in dark mode (prevents cream void around dark cards) */
+html[data-theme="dark"] .devotional-parchment-bg,
+html[data-theme="dark"] .devotional-hero-bg {
+  background-color: #100c0a !important;
+  background-image:
+    radial-gradient(circle at 50% 18%, rgba(233, 200, 120, 0.1) 0%, rgba(16, 12, 10, 0) 56%),
+    radial-gradient(circle at 14% 88%, rgba(184, 88, 24, 0.08) 0%, rgba(16, 12, 10, 0) 48%),
+    linear-gradient(180deg, #130e0b 0%, #0d0a08 100%) !important;
+  color: #f6efe2 !important;
+}
+
+html[data-theme="dark"] .devotional-sanctuary-bg {
+  background-color: #210b0e !important;
+  background-image:
+    radial-gradient(circle at 50% 38%, rgba(233, 200, 120, 0.14) 0%, rgba(158, 50, 57, 0.09) 38%, rgba(33, 11, 14, 0) 70%),
+    linear-gradient(160deg, #2d1014 0%, #1c0a0c 60%, #120708 100%) !important;
+}
+
+html[data-theme="dark"] .auth-card-shadow {
+  box-shadow:
+    0 1px 0 rgba(233, 200, 120, 0.08) inset,
+    0 20px 50px -20px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(233, 200, 120, 0.12) !important;
+}
+
+html[data-theme="dark"] .devotional-cta-btn {
+  background-image: linear-gradient(135deg, #c66828 0%, #a84e18 55%, #8a3c12 100%) !important;
+  color: #fff9ec !important;
+  box-shadow: 0 6px 22px -8px rgba(198, 104, 40, 0.5) !important;
+}
+
+html[data-theme="dark"] header {
+  background-color: #16110e !important;
+  border-color: #352a23 !important;
+  color: #f6efe2 !important;
+}
+
 html[data-theme="dark"] aside,
 html[data-theme="dark"] nav.mandal-bottom-nav {
-  background-color: #16110e !important;
-  border-color: #3a2f27 !important;
-  color: #faf3e6 !important;
+  background-color: rgba(24, 19, 15, 0.94) !important;
+  border-color: rgba(212, 169, 78, 0.24) !important;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.54), 0 2px 10px rgba(0, 0, 0, 0.34) !important;
+  color: #f6efe2 !important;
+}
+
+html[data-theme="dark"] aside nav a,
+html[data-theme="dark"] nav.mandal-bottom-nav a {
+  color: #e8dcc8 !important;
+}
+
+html[data-theme="dark"] aside nav a:not([aria-current="page"]):hover,
+html[data-theme="dark"] nav.mandal-bottom-nav a:not([aria-current="page"]):hover {
+  background-color: rgba(212, 169, 78, 0.1) !important;
+  color: #fff8ec !important;
+}
+
+html[data-theme="dark"] aside nav a:not([aria-current="page"]) span {
+  color: #b8a389 !important;
+}
+
+html[data-theme="dark"] aside nav a[aria-current="page"] {
+  background-image: linear-gradient(90deg, rgba(198, 104, 40, 0.22) 0%, rgba(212, 169, 78, 0.14) 100%) !important;
+  background-color: transparent !important;
+  box-shadow: inset 0 0 0 1px rgba(212, 169, 78, 0.34) !important;
+  color: #f7d788 !important;
+}
+
+html[data-theme="dark"] aside nav a[aria-current="page"] span {
+  color: #f7d788 !important;
+}
+
+html[data-theme="dark"] nav.mandal-bottom-nav a[aria-current="page"] {
+  background-color: rgba(212, 169, 78, 0.16) !important;
+  color: #f7d788 !important;
+}
+
+html[data-theme="dark"] aside .border-b,
+html[data-theme="dark"] aside .border-t {
+  border-color: rgba(212, 169, 78, 0.14) !important;
 }
 
 html[data-theme="dark"] main {
-  color: #faf3e6;
+  color: #f6efe2;
 }
 
-/* Neutralize light card & reader surfaces while preserving explicitly isolated preview swatches */
+/* Neutralize light card, tab, & reader surfaces while preserving isolated preview swatches */
 html[data-theme="dark"] :is(
   .bg-white,
+  .bg-\[\#FFFFFF\],
   .bg-\[\#FFFCF5\],
   .bg-\[\#FFFDF8\],
   .bg-\[\#FFFDF9\],
   .bg-\[\#FFFCF4\],
   .bg-\[\#FFFCF7\],
   .bg-\[\#FFFBF2\],
+  .bg-\[\#FFFBF0\],
+  .bg-\[\#FFFDF5\],
+  .bg-\[\#FFFDF7\],
+  .bg-\[\#FFFDF2\],
   .bg-\[\#FCFAF6\],
+  .bg-\[\#FAF8F4\],
   .bg-\[\#FAF6EE\],
+  .bg-\[\#FAF6EC\],
+  .bg-\[\#FAF3E6\],
+  .bg-\[\#FAF3E0\],
   .bg-\[\#FBF8F1\],
+  .bg-\[\#FBF6E9\],
+  .bg-\[\#F8F4ED\],
+  .bg-\[\#F8F3EB\],
+  .bg-\[\#F8F3E8\],
+  .bg-\[\#F7F1E5\],
+  .bg-\[\#F7EED6\],
   .bg-\[\#FFF8E6\],
+  .bg-\[\#FFF8E8\],
+  .bg-\[\#FFF7E6\],
   .bg-\[\#FFF7E7\],
   .bg-\[\#FFF4D8\],
-  .bg-\[\#F5EBD6\],
-  .bg-\[\#FBF6E9\],
-  .bg-\[\#F5EFE3\],
-  .bg-\[\#EFE8DB\],
+  .bg-\[\#FFF4EB\],
+  .bg-\[\#FFF5E4\],
   .bg-\[\#FFF5EC\],
+  .bg-\[\#F5EBD6\],
+  .bg-\[\#F5EFE3\],
+  .bg-\[\#F5EFE4\],
+  .bg-\[\#F5F2EC\],
+  .bg-\[\#F5F2ED\],
+  .bg-\[\#F4F0E8\],
+  .bg-\[\#F4EDE0\],
+  .bg-\[\#F3EBDC\],
+  .bg-\[\#F3EFE5\],
+  .bg-\[\#F2EAE0\],
+  .bg-\[\#F2E8D4\],
+  .bg-\[\#f2e8d4\],
   .bg-cream,
   .bg-cream\/60,
   .bg-cream\/70,
   .bg-cream\/80,
-  .bg-cream-deep,
   .bg-stone-50,
-  .bg-stone-100,
-  .bg-gray-50,
-  .bg-gray-100
+  .bg-gray-50
 ):not([data-no-theme-override="true"]):not([data-no-theme-override="true"] *) {
-  background-color: #1b1512 !important;
-  border-color: #3f332a !important;
+  background-color: #191411 !important;
+  border-color: #352a23 !important;
 }
 
+/* Raised secondary surfaces (segmented tab bars, nested wells, subtle toolbars) */
 html[data-theme="dark"] :is(
   .bg-white\/95,
+  .bg-\[\#FFFDF9\]\/95,
   .bg-white\/90,
   .bg-white\/80,
   .bg-white\/70,
   .bg-\[\#FFF8E6\]\/75,
   .bg-\[\#FFF5EC\]\/80,
-  .bg-\[\#EFE8DB\]\/70
+  .bg-\[\#F4EAD2\],
+  .bg-\[\#F4ECE0\],
+  .bg-\[\#F4ECE0\]\/90,
+  .bg-\[\#EFE8DB\],
+  .bg-\[\#EFE8DB\]\/70,
+  .bg-\[\#EFE6D4\],
+  .bg-\[\#E8DFCE\],
+  .bg-\[\#E6DFD2\],
+  .bg-\[\#F6EBD0\],
+  .bg-\[\#F2DFB4\],
+  .bg-\[\#EAD197\],
+  .bg-cream-deep,
+  .bg-stone-100,
+  .bg-gray-100
 ):not([data-no-theme-override="true"]):not([data-no-theme-override="true"] *) {
-  background-color: #231c17 !important;
-  border-color: #46382d !important;
+  background-color: #241c17 !important;
+  border-color: #42352b !important;
 }
 
-/* Borders */
+/* Soft hairline borders */
 html[data-theme="dark"] :is(
+  .border-stone-100,
   .border-stone-200,
   .border-stone-200\/70,
   .border-stone-200\/80,
@@ -640,32 +754,65 @@ html[data-theme="dark"] :is(
   .border-gold-light\/80,
   .border-gold-light\/90,
   .border-\[\#EAE2D3\],
+  .border-\[\#EDE4D3\],
   .border-\[\#EFE8DB\],
+  .border-\[\#EFE4CE\],
+  .border-\[\#E8E0D2\],
+  .border-\[\#E8DEC9\],
   .border-\[\#E6DCCB\],
+  .border-\[\#E4D8C4\],
   .border-\[\#E5D3A8\],
   .border-\[\#E5D6BA\],
+  .border-\[\#E5D8BF\],
+  .border-\[\#E5CE95\],
+  .border-\[\#E5CE95\]\/70,
+  .border-\[\#E8CC84\],
+  .border-\[\#E8CC84\]\/80,
+  .border-\[\#E4CB8E\],
+  .border-\[\#E4B8A8\],
   .border-\[\#EAE0CC\],
+  .border-\[\#E2D2AF\],
+  .border-\[\#E2D5BE\],
   .border-\[\#D8C39A\],
+  .border-\[\#D8C59B\],
+  .border-\[\#D8C7A6\],
+  .border-\[\#D8CEBB\],
+  .border-\[\#DFC78B\],
+  .border-\[\#DFCFAF\],
   .border-\[\#DFD0B2\],
   .border-\[\#D7AD52\],
   .border-\[\#D7AD52\]\/70,
   .border-\[\#E8D5A8\],
+  .border-\[\#E8D5B0\],
   .border-\[\#F0D3B8\],
+  .border-\[\#F0DFB6\],
+  .border-\[\#F0E6D2\],
   .border-\[\#F0E7D8\],
   .border-\[\#DFCCA0\]
 ):not([data-no-theme-override="true"]):not([data-no-theme-override="true"] *) {
-  border-color: #3f332a !important;
+  border-color: #392e26 !important;
 }
 
-/* High-contrast readable text (ivory primary, warm sand secondary, soft gold headings) */
+/* Primary ivory ink (labels, titles, body copy >13:1 contrast) */
 html[data-theme="dark"] :is(
   .text-\[\#241914\],
+  .text-\[\#231A15\],
   .text-\[\#2C1810\],
   .text-\[\#2E1D12\],
   .text-\[\#2E2620\],
   .text-\[\#2B1F12\],
+  .text-\[\#3B2111\],
+  .text-\[\#3D2518\],
   .text-\[\#3D2E25\],
+  .text-\[\#3F3527\],
+  .text-\[\#4A2616\],
+  .text-\[\#4A321F\],
+  .text-\[\#4A3B32\],
+  .text-\[\#4F3B27\],
+  .text-\[\#4F4237\],
   .text-\[\#512D16\],
+  .text-\[\#5C2B22\],
+  .text-\[\#5C2307\],
   .text-stone-900,
   .text-stone-800,
   .text-stone-700,
@@ -673,108 +820,162 @@ html[data-theme="dark"] :is(
   .text-gray-800,
   .text-gray-700
 ):not([data-no-theme-override="true"]):not([data-no-theme-override="true"] *) {
-  color: #faf3e6 !important;
+  color: #f6efe2 !important;
 }
 
+/* Secondary warm sand ink (subtitles, metadata, icons) */
 html[data-theme="dark"] :is(
   .text-\[\#6B4E3B\],
   .text-\[\#6B4F39\],
   .text-\[\#6B5446\],
+  .text-\[\#6E5A4C\],
   .text-\[\#5E4431\],
+  .text-\[\#5C4030\],
   .text-\[\#5C442C\],
-  .text-\[\#4F3B27\],
   .text-\[\#7A6355\],
   .text-\[\#7A6352\],
   .text-\[\#7A5B47\],
+  .text-\[\#7A5638\],
   .text-\[\#8A6D57\],
   .text-\[\#8B6239\],
+  .text-\[\#9B7242\],
   .text-stone-600,
   .text-stone-500,
   .text-gray-600,
-  .text-gray-500
+  .text-gray-500,
+  .text-gray-400
 ):not([data-no-theme-override="true"]):not([data-no-theme-override="true"] *) {
-  color: #d6c5ad !important;
+  color: #c8b69e !important;
 }
 
+/* Brand Royal Gold headings & links (replaces maroon dark-on-dark) */
 html[data-theme="dark"] :is(
   .text-maroon,
   .text-\[\#6B1D1D\],
+  .text-\[\#6E1E24\],
   .text-\[\#6D1F1B\],
   .text-\[\#7A231D\],
-  .text-\[\#9B2C2C\]
+  .text-\[\#5C1618\],
+  .text-\[\#9B2C2C\],
+  .text-gold
 ):not([data-no-theme-override="true"]):not([data-no-theme-override="true"] *) {
-  color: #f4cc6a !important;
+  color: #ebc874 !important;
 }
 
-html[data-theme="dark"] .text-forest:not([data-no-theme-override="true"]) {
-  color: #7ee2b8 !important;
+/* Burnished Saffron brand token (forest IS saffron in tailwind.config.cjs — keep it warm saffron, NEVER green!) */
+html[data-theme="dark"] :is(.text-forest, .text-saffron):not([data-no-theme-override="true"]):not([data-no-theme-override="true"] *) {
+  color: #f0b870 !important;
 }
 
-/* Status tint surfaces tuned for dark mode legibility */
-html[data-theme="dark"] :is(.bg-emerald-50, .bg-emerald-50\/90, .bg-green-50) {
-  background-color: #102a20 !important;
-  border-color: #24634b !important;
+/* Temple Jade (emerald & green — calm, luminous jade in its own color) */
+html[data-theme="dark"] :is(.bg-emerald-50, .bg-emerald-50\/90, .bg-emerald-100, .bg-green-50, .bg-green-100, .bg-\[\#EAF7EE\], .bg-\[\#ECFDF3\], .bg-\[\#ECFDF5\], .bg-\[\#DAF0E1\], .bg-\[\#F4F7F2\], .bg-\[\#F8FCF9\]) {
+  background-color: #10241d !important;
+  border-color: #265341 !important;
 }
-html[data-theme="dark"] :is(.text-emerald-950, .text-emerald-900, .text-emerald-800, .text-emerald-700, .text-green-900, .text-green-800) {
-  color: #86efac !important;
-}
-
-html[data-theme="dark"] :is(.bg-amber-50, .bg-amber-50\/70, .bg-amber-50\/80, .bg-amber-100) {
-  background-color: #2b200e !important;
-  border-color: #6b4e1e !important;
-}
-html[data-theme="dark"] :is(.text-amber-950, .text-amber-900, .text-amber-800, .text-amber-700) {
-  color: #fcd34d !important;
+html[data-theme="dark"] :is(.text-emerald-950, .text-emerald-900, .text-emerald-800, .text-emerald-700, .text-emerald-600, .text-green-900, .text-green-800, .text-green-700, .text-green-600, .text-\[\#144729\], .text-\[\#14532D\], .text-\[\#145932\], .text-\[\#166534\], .text-\[\#16A34A\], .text-\[\#1D4729\], .text-\[\#1F4533\], .text-\[\#285943\]) {
+  color: #84d6b5 !important;
 }
 
-html[data-theme="dark"] :is(.bg-red-50, .bg-red-100, .bg-rose-50, .bg-rose-50\/70, .bg-\[\#FFF4F7\], .bg-\[\#FBF0EE\]) {
-  background-color: #2d1418 !important;
-  border-color: #7f2d38 !important;
+/* Burnished Ochre (amber & yellow — warm champagne honey in its own color) */
+html[data-theme="dark"] :is(.bg-amber-50, .bg-amber-50\/70, .bg-amber-50\/80, .bg-amber-100, .bg-amber-200, .bg-yellow-50, .bg-yellow-100, .bg-\[\#FCEBBF\], .bg-\[\#FDEBA8\], .bg-\[\#FDECC8\], .bg-\[\#FFE59A\], .bg-\[\#FFE699\], .bg-\[\#FFF1C2\], .bg-\[\#FFF2D6\], .bg-\[\#FFF5D1\]) {
+  background-color: #261d10 !important;
+  border-color: #5c471e !important;
 }
-html[data-theme="dark"] :is(.text-red-900, .text-red-800, .text-red-700, .text-rose-800, .text-rose-700, .text-\[\#87245F\], .text-\[\#7D2620\]) {
-  color: #fda4af !important;
+html[data-theme="dark"] :is(.text-amber-950, .text-amber-900, .text-amber-800, .text-amber-700, .text-amber-600, .text-yellow-900, .text-yellow-800, .text-yellow-700) {
+  color: #f0cd78 !important;
 }
 
-html[data-theme="dark"] :is(.bg-blue-50, .bg-blue-50\/70) {
-  background-color: #122238 !important;
-  border-color: #285182 !important;
+/* Terracotta Clay (orange — warm apricot terracotta in its own color) */
+html[data-theme="dark"] :is(.bg-orange-50, .bg-orange-100, .bg-\[\#FDE6D4\], .bg-\[\#FFE3C7\], .bg-\[\#FFF0D4\], .bg-\[\#FFF0E0\]) {
+  background-color: #291811 !important;
+  border-color: #633824 !important;
 }
-html[data-theme="dark"] :is(.text-blue-900, .text-blue-800, .text-\[\#133C75\]) {
-  color: #93c5fd !important;
+html[data-theme="dark"] :is(.text-orange-950, .text-orange-900, .text-orange-800, .text-orange-700, .text-orange-600) {
+  color: #f0aa82 !important;
+}
+
+/* Sindoor Crimson & Dusty Rosewood (red & rose — velvety soft rose in its own color) */
+html[data-theme="dark"] :is(.bg-red-50, .bg-red-100, .bg-rose-50, .bg-rose-50\/70, .bg-rose-100, .bg-\[\#FFF4F7\], .bg-\[\#FBF0EE\], .bg-\[\#FDF0ED\], .bg-\[\#FEE2E2\], .bg-\[\#FEF2F2\], .bg-\[\#FDE8F0\]) {
+  background-color: #2a1418 !important;
+  border-color: #692b33 !important;
+}
+html[data-theme="dark"] :is(.text-red-900, .text-red-800, .text-red-700, .text-red-600, .text-rose-900, .text-rose-800, .text-rose-700, .text-rose-600, .text-\[\#87245F\], .text-\[\#7D2620\], .text-\[\#450A0A\]) {
+  color: #f0a2aa !important;
+}
+
+/* Royal Slate Sapphire & Peacock Indigo (blue & indigo — serene sky slate in its own color) */
+html[data-theme="dark"] :is(.bg-blue-50, .bg-blue-50\/70, .bg-blue-100, .bg-indigo-50, .bg-indigo-100, .bg-\[\#D9E5F5\], .bg-\[\#E9EFF8\], .bg-\[\#EEF4FC\]) {
+  background-color: #132033 !important;
+  border-color: #2a4870 !important;
+}
+html[data-theme="dark"] :is(.text-blue-900, .text-blue-800, .text-blue-700, .text-blue-600, .text-indigo-950, .text-indigo-900, .text-indigo-800, .text-indigo-700, .text-\[\#133C75\], .text-\[\#0D2E5E\], .text-\[\#0E2F60\], .text-\[\#10366B\], .text-\[\#122D54\]) {
+  color: #9cc2ee !important;
+}
+
+/* Royal Plum & Lotus Rose (purple & pink — muted wisteria in its own color) */
+html[data-theme="dark"] :is(.bg-purple-50, .bg-purple-100, .bg-pink-50, .bg-pink-100) {
+  background-color: #221629 !important;
+  border-color: #533660 !important;
+}
+html[data-theme="dark"] :is(.text-purple-900, .text-purple-800, .text-purple-700, .text-purple-600, .text-pink-900, .text-pink-800, .text-pink-700) {
+  color: #d6b2e0 !important;
 }
 
 /* Inputs, selects, and textareas */
 html[data-theme="dark"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) {
-  background-color: #130f0c !important;
-  color: #faf3e6 !important;
-  border-color: #564538 !important;
+  background-color: #120e0b !important;
+  color: #f6efe2 !important;
+  border-color: #4d3e32 !important;
 }
 
 html[data-theme="dark"] :is(input, select, textarea)::placeholder {
-  color: #a8957c !important;
+  color: #9e8a72 !important;
 }
 
 html[data-theme="dark"] :is(input, select, textarea):focus {
-  border-color: #f4cc6a !important;
+  border-color: #ebc874 !important;
 }
 
 /* Hover rows & subtle interactive surfaces */
-html[data-theme="dark"] :is(.hover\:bg-\[\#F7F1E5\], .hover\:bg-\[\#F4EDE0\], .hover\:bg-\[\#F5EFE4\], .hover\:bg-cream, .hover\:bg-cream-deep):hover {
-  background-color: #2b221b !important;
+html[data-theme="dark"] :is(.hover\:bg-\[\#F7F1E5\], .hover\:bg-\[\#F4EDE0\], .hover\:bg-\[\#F5EFE4\], .hover\:bg-\[\#F8F4ED\], .hover\:bg-\[\#F2EAE0\], .hover\:bg-\[\#FAF3E6\], .hover\:bg-cream, .hover\:bg-cream-deep):hover {
+  background-color: #281f19 !important;
 }
 
-/* Keep solid action buttons crisp and unmistakable */
+/* Velvety solid action buttons in dark mode (each refined in its own hue) */
 html[data-theme="dark"] .bg-maroon {
-  background-color: #8f2629 !important;
+  background-color: #8f2c33 !important;
   color: #fff9ec !important;
 }
 html[data-theme="dark"] .bg-maroon:hover {
-  background-color: #a62f33 !important;
+  background-color: #a6353d !important;
+}
+html[data-theme="dark"] .bg-forest {
+  background-color: #a94f18 !important;
+  color: #fff9ec !important;
+}
+html[data-theme="dark"] .bg-forest:hover {
+  background-color: #c25e1e !important;
+}
+html[data-theme="dark"] :is(.bg-emerald-700, .bg-emerald-600, .bg-green-700, .bg-green-600) {
+  background-color: #1f5c43 !important;
+  color: #f4fcf8 !important;
+}
+html[data-theme="dark"] :is(.bg-red-700, .bg-red-600, .bg-rose-700, .bg-rose-600) {
+  background-color: #862932 !important;
+  color: #fff5f6 !important;
+}
+html[data-theme="dark"] :is(.bg-blue-700, .bg-blue-600, .bg-indigo-700, .bg-indigo-600) {
+  background-color: #2c4f82 !important;
+  color: #f3f7fd !important;
+}
+html[data-theme="dark"] :is(.bg-amber-700, .bg-amber-600, .bg-amber-500, .bg-orange-600, .bg-orange-500) {
+  background-color: #9e521b !important;
+  color: #fffaf0 !important;
 }
 
 /* Extra-high contrast for Sundarkand & Bhajan night-time reading */
 html[data-theme="dark"] :is([id*="sundarkand"], [class*="sundarkand"]) {
-  color: #fff9ee !important;
+  color: #fbf4e6 !important;
 }
 
 /* Preserve full vibrancy of logos, deity avatars, photos, and story rings */
@@ -786,30 +987,30 @@ html[data-theme="dark"] .ig-story-ring {
 
 /* Table headers & dividers */
 html[data-theme="dark"] thead {
-  background-color: #241c16 !important;
-  color: #f4cc6a !important;
+  background-color: #211a15 !important;
+  color: #ebc874 !important;
 }
 html[data-theme="dark"] tr {
-  border-color: #362b23 !important;
+  border-color: #342921 !important;
 }
 
 /* Persistent background mini music player */
 html[data-theme="dark"] [data-testid="background-music-player"] {
-  background-color: #181310 !important;
-  border-color: #4a3c30 !important;
-  color: #faf3e6 !important;
+  background-color: #17120f !important;
+  border-color: #46382c !important;
+  color: #f6efe2 !important;
 }
 
-/* Make focus rings stand out cleanly on dark backgrounds */
+/* Subtle gold focus rings on dark backgrounds */
 html[data-theme="dark"] button:focus-visible,
 html[data-theme="dark"] a:focus-visible {
-  outline-color: #f4cc6a;
+  outline-color: #ebc874;
 }
 
-/* Soft dark drop shadows instead of bright halos */
+/* Soft dark elevation shadows */
 html[data-theme="dark"] .shadow-sm,
 html[data-theme="dark"] .shadow,
 html[data-theme="dark"] .shadow-md,
 html[data-theme="dark"] .shadow-lg {
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.45) !important;
 }

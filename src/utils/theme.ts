@@ -3,8 +3,8 @@ import type { AppLanguage } from './i18n';
 export type AppTheme = 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'mandal_theme_preference_v1';
-export const LIGHT_THEME_COLOR = '#6B1D1D';
-export const DARK_THEME_COLOR = '#120E0C';
+export const LIGHT_THEME_COLOR = '#6E1E24';
+export const DARK_THEME_COLOR = '#110D0B';
 
 export interface ThemeCopy {
   rowLabel: string;

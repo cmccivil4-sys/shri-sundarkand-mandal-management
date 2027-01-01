@@ -179,7 +179,7 @@ test('PWA manifest, icons, service worker registration, and offline UI component
   assert.ok(layout.includes('<OfflineIndicator'));
   assert.ok(layout.includes('useAutoOfflineSync()'));
   const header = fs.readFileSync(path.join(root, 'src/components/layout/Header.tsx'), 'utf8');
-  assert.ok(header.includes('<HeaderOfflineSyncBadge'));
+  assert.ok(!header.includes('<HeaderOfflineSyncBadge'));
   const headerSyncBadge = fs.readFileSync(
     path.join(root, 'src/components/layout/HeaderOfflineSyncBadge.tsx'),
     'utf8'

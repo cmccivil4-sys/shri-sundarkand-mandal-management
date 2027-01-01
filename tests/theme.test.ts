@@ -84,5 +84,8 @@ describe('High-contrast dark theme preference utilities and wiring', () => {
     assert.match(mainSrc, /ThemeProvider/);
     assert.match(mainSrc, /applyThemeToDocument/);
     assert.match(cssSrc, /html\[data-theme="dark"\]/);
+    assert.match(cssSrc, /html\[data-theme="dark"\] \.devotional-parchment-bg/);
+    assert.doesNotMatch(cssSrc, /\.text-forest[^{]*\{[^}]*#7ee2b8/i);
+    assert.match(cssSrc, /\.text-forest[^{]*\{[^}]*#f0b870/i);
   });
 });

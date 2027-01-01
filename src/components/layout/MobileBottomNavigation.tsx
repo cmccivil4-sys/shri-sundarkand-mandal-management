@@ -64,8 +64,11 @@ export const MobileBottomNavigation: React.FC = () => {
     <nav
       aria-label={strings.mainNav}
       data-no-translate
-      className="mandal-bottom-nav fixed inset-x-0 bottom-0 z-40 grid border-t border-[#EAE2D3] bg-white/95 px-1 pt-1.5 backdrop-blur-lg md:hidden"
-      style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))`, paddingBottom: 'max(0.45rem, env(safe-area-inset-bottom))' }}
+      className="mandal-bottom-nav fixed inset-x-3 z-40 grid rounded-3xl border border-[#E6DCCB]/90 bg-white/90 px-2 py-1.5 shadow-[0_14px_34px_rgba(36,25,20,0.16),0_2px_8px_rgba(110,30,36,0.08)] backdrop-blur-xl md:hidden"
+      style={{
+        gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))`,
+        bottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+      }}
     >
       {tabs.map((tab) => (
         <NavLink
@@ -73,10 +76,10 @@ export const MobileBottomNavigation: React.FC = () => {
           to={tab.to}
           aria-label={tab.ariaLabel}
           className={({ isActive }) =>
-            `group relative flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-1 text-[10px] transition-colors duration-150 active:scale-95 ${
+            `group relative flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 text-[10px] transition-all duration-150 active:scale-95 ${
               isActive
-                ? 'font-bold text-maroon'
-                : 'font-medium text-[#7A6355] hover:text-[#241914]'
+                ? 'bg-[#FAF3E6] font-bold text-maroon'
+                : 'font-medium text-[#7A6355] hover:bg-[#FAF6EE]/70 hover:text-[#241914]'
             }`
           }
         >

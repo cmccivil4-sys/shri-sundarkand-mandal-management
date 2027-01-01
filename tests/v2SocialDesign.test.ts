@@ -53,9 +53,17 @@ describe('Version 2.0 Instagram/Threads design adoption', () => {
     const cssSrc = fs.readFileSync(path.resolve('src/index.css'), 'utf8');
 
     assert.match(headerSrc, /sticky top-0/);
-    assert.match(headerSrc, /HeaderOfflineSyncBadge/);
+    assert.ok(!headerSrc.includes('HeaderOfflineSyncBadge'));
+    assert.ok(!headerSrc.includes('openManagePinModal'));
+    assert.ok(!headerSrc.includes('signOut'));
     assert.match(headerSrc, /LanguageSelector/);
     assert.match(sidebarSrc, /canAccessV2Tab/);
+    assert.match(sidebarSrc, /item\.key === 'dashboard' && showPathBookingLink/);
+    assert.match(sidebarSrc, /to="\/programs#path-booking"/);
+    assert.match(sidebarSrc, /sidebar-path-booking-link/);
+    assert.match(sidebarSrc, /Path Booking/);
+    assert.match(sidebarSrc, /पाठ बुकिंग/);
+    assert.match(sidebarSrc, /item\.key === 'programs' && isPathBookingActive/);
     assert.match(bottomNavSrc, /canAccessV2Tab/);
     assert.match(bottomNavSrc, /to:\s*'\/contact'/);
     assert.match(cssSrc, /\.ig-story-ring/);

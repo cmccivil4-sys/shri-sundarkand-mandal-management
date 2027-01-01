@@ -77,12 +77,13 @@ test('translateUiText translates Marathi phrases accurately and preserves whites
   assert.equal(translateUiText('जमादार', 'en'), 'जमादार'); // short word must not corrupt longer Marathi word
 });
 
-test('Header places LanguageSelector beside PIN button and Settings includes Language section', () => {
+test('Header keeps LanguageSelector and Settings includes Language and PIN management controls', () => {
   const header = fs.readFileSync(path.resolve('src/components/layout/Header.tsx'), 'utf8');
   assert.ok(header.includes('<LanguageSelector variant="header" />'));
-  assert.ok(header.indexOf('LanguageSelector') < header.indexOf('openManagePinModal'));
+  assert.ok(!header.includes('openManagePinModal'));
 
   const settings = fs.readFileSync(path.resolve('src/pages/Settings.tsx'), 'utf8');
   assert.ok(settings.includes('<LanguageSelector variant="settings" />'));
   assert.ok(settings.includes("id=\"language-settings\""));
+  assert.ok(settings.includes('openManagePinModal'));
 });

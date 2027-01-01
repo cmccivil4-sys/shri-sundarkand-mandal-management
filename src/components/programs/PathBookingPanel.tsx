@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  FileDown,
   Home,
   Info,
   MapPin,
@@ -24,6 +25,10 @@ import {
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { BookingReceiptBanner } from './PathBookingFormModals';
+import { PathBookingPdfExportModal } from './PathBookingPdfExportModal';
+import { useLanguage } from '../../contexts/LanguageContext';
+import { useMandalRole } from '../../hooks/useMandalRole';
+import { canExportPathBookings, getPathBookingPdfCopy } from '../../utils/pathBookingPdf';
 import { pathBookingService } from '../../services/pathBookingService';
 import { listCloudPrograms } from '../../services/cloudProgramService';
 import type { Program } from '../../types/Transaction';
@@ -57,6 +62,10 @@ interface PathBookingPanelProps {
 
 export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage }) => {
   const todayKey = useMemo(() => getLocalTodayDateKey(), []);
+  const { language } = useLanguage();
+  const { role } = useMandalRole();
+  const canExportPdf = canManage && canExportPathBookings(role);
+  const pdfCopy = getPathBookingPdfCopy(language);
   const [, setSearchParams] = useSearchParams();
 
   // Shared booking & synchronized public.programs data (single source of truth)
@@ -73,6 +82,7 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
   const [otherSearch, setOtherSearch] = useState('');
   const [selectedBookedPath, setSelectedBookedPath] = useState<PathBookingRequest | null>(null);
   const [approvedReceiptBooking, setApprovedReceiptBooking] = useState<PathBookingRequest | null>(null);
+  const [pdfExportOpen, setPdfExportOpen] = useState(false);
 
   // Admin/Co-Admin reschedule state
   const [reschedulingId, setReschedulingId] = useState<string | null>(null);
@@ -491,17 +501,31 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
       aria-labelledby="path-booking-heading"
       className="space-y-5 rounded-xl border border-[#D8C39A] bg-[#FBF8F1] p-4 sm:p-6"
     >
-      <div className="border-b border-[#E5D6BA] pb-3.5">
-        <h3
-          id="path-booking-heading"
-          className="font-serif flex items-center gap-2 text-lg font-semibold text-[#2E1D12] sm:text-xl"
-        >
-          <CalendarClock className="h-5 w-5 shrink-0 text-[#B85014]" aria-hidden="true" />
-          <span>पाठ बुकिंग</span>
-        </h3>
-        <p className="mt-1 text-xs leading-relaxed text-[#5E4431] sm:text-[13px]">
-          खालीलपैकी योग्य बुकिंग पर्याय निवडा. तारीख निवडल्यानंतर शनिवारची निश्चित वेळ किंवा इतर दिवसांसाठी स्वतःची वेळ भरून विनंती पाठवा.
-        </p>
+      <div className="flex flex-col gap-3 border-b border-[#E5D6BA] pb-3.5 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h3
+            id="path-booking-heading"
+            className="font-serif flex items-center gap-2 text-lg font-semibold text-[#2E1D12] sm:text-xl"
+          >
+            <CalendarClock className="h-5 w-5 shrink-0 text-[#B85014]" aria-hidden="true" />
+            <span>पाठ बुकिंग</span>
+          </h3>
+          <p className="mt-1 text-xs leading-relaxed text-[#5E4431] sm:text-[13px]">
+            खालीलपैकी योग्य बुकिंग पर्याय निवडा. तारीख निवडल्यानंतर शनिवारची निश्चित वेळ किंवा इतर दिवसांसाठी स्वतःची वेळ भरून विनंती पाठवा.
+          </p>
+        </div>
+
+        {canExportPdf && (
+          <button
+            type="button"
+            data-testid="path-booking-export-pdf-btn"
+            onClick={() => setPdfExportOpen(true)}
+            className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 self-start whitespace-nowrap rounded-xl border border-[#DFD0B2] bg-white px-3.5 py-2 text-xs font-bold text-maroon shadow-sm transition hover:border-maroon/50 hover:bg-[#FAF5EA] sm:text-sm"
+          >
+            <FileDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{pdfCopy.buttonLabel}</span>
+          </button>
+        )}
       </div>
 
       {noticesBlock}
@@ -927,6 +951,16 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
             )}
           </div>
         </Modal>
+      )}
+
+      {canExportPdf && (
+        <PathBookingPdfExportModal
+          isOpen={pdfExportOpen}
+          onClose={() => setPdfExportOpen(false)}
+          bookings={bookings}
+          todayKey={todayKey}
+          onExported={(msg) => setNotice({ type: 'ok', text: msg })}
+        />
       )}
     </section>
   );
