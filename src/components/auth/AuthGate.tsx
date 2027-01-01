@@ -295,6 +295,8 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
           await loadMembership(data.session.user.id);
         }
       } else {
+        clearOfflineCache();
+        clearInMemoryMandalContextCache();
         clearRecoveryState();
         setMembership(null);
         setMandalInitialized(null);
