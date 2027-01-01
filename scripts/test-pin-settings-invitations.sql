@@ -1,4 +1,4 @@
-DELETE FROM public.test_pin_proofs;
+SELECT public.test_clear_pin_proofs();
 SELECT set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
 SELECT set_config('request.jwt.claim.role', 'authenticated', false);
 SELECT set_config('test.is_manager', 'true', false);
@@ -67,7 +67,7 @@ BEGIN
 END;
 $settings_role_check_remains$;
 
-DELETE FROM public.test_pin_proofs;
+SELECT public.test_clear_pin_proofs();
 SELECT set_config('test.is_admin', 'true', false);
 
 DO $invite_requires_pin$
