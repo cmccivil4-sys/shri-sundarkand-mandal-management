@@ -49,13 +49,13 @@ export interface OfflineQueueFlushResult {
 }
 
 let inFlightSync: Promise<OfflineSyncResult> | null = null;
-let inFlightFlush: Promise<OfflineQueueFlushResult> | null = null;
+const inFlightFlushes = new Map<string, Promise<OfflineQueueFlushResult>>();
 let lastAttemptAt: number | null = null;
 
 export function resetOfflineSyncThrottleForTests(): void {
   lastAttemptAt = null;
   inFlightSync = null;
-  inFlightFlush = null;
+  inFlightFlushes.clear();
 }
 
 export function emitOfflineQueueChanged(): void {
@@ -226,11 +226,12 @@ export async function dismissOfflineQueueItem(id: string): Promise<void> {
  */
 async function executeQueuedItem(
   item: OfflineQueueItem,
-  tempIdMap: Map<string, string>
+  tempIdMap: Map<string, string>,
+  activeRole: AppRole
 ): Promise<string | undefined> {
   const resolveId = (id?: string) => (id && tempIdMap.has(id) ? tempIdMap.get(id)! : id);
 
-  if (!canQueueOfflineAction(item.role, item.entity, item.operation)) {
+  if (!canQueueOfflineAction(activeRole, item.entity, item.operation)) {
     throw new Error(offlinePermissionDeniedMessage(item.entity));
   }
 
@@ -443,18 +444,29 @@ export async function flushOfflineQueue(options?: {
     };
   }
 
-  if (inFlightFlush) {
-    return inFlightFlush;
+  const { supabase } = await import('../lib/supabase');
+  if (!supabase) {
+    return { ok: false, skipped: true, syncedCount: 0, attentionCount: 0, remainingPendingCount: 0, error: 'Supabase is not configured.' };
   }
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  const activeUserId = authData.user?.id;
+  if (authError || !activeUserId) {
+    const all = await idbGetAllQueueItems();
+    const summary = computeQueueSummary(all);
+    return { ok: false, skipped: true, syncedCount: 0, attentionCount: summary.needsAttentionCount, remainingPendingCount: summary.pendingCount, error: 'Sign in is required before queued changes can sync.' };
+  }
+  const { getActiveMandalContext } = await import('./supabaseLedgerService');
+  const activeContext = await getActiveMandalContext();
+  const identityKey = `${activeUserId}:${activeContext.mandalId}`;
+  const existingFlush = inFlightFlushes.get(identityKey);
+  if (existingFlush) return existingFlush;
 
-  inFlightFlush = (async () => {
-    const cachedCtx = readOfflineCache<CachedMandalContext>('mandal_context');
+  const flushPromise = (async () => {
     const allItems = await idbGetAllQueueItems();
 
-    // Only flush items belonging to the currently active user/mandal (when known)
+    // Fail closed: only items owned by the verified live user and active Mandal are eligible.
     const eligible = allItems.filter((item) => {
-      if (cachedCtx?.data?.mandalId && item.mandalId !== cachedCtx.data.mandalId) return false;
-      if (cachedCtx?.data?.userId && item.userId !== cachedCtx.data.userId) return false;
+      if (item.userId !== activeUserId || item.mandalId !== activeContext.mandalId) return false;
       if (item.status === 'PENDING' || item.status === 'SYNCING') return true;
       if (options?.includeAttention && item.status === 'NEEDS_ATTENTION') return true;
       return false;
@@ -480,8 +492,24 @@ export async function flushOfflineQueue(options?: {
     const tempIdMap = new Map<string, string>();
 
     for (const item of eligible) {
-      if (networkStopped || isBrowserOffline()) {
+      if (networkStopped || isBrowserOffline()) break;
+
+      // Revalidate auth and membership before every replay; a tab may have switched accounts mid-batch.
+      const { data: currentAuth } = await supabase.auth.getUser();
+      if (!currentAuth.user || currentAuth.user.id !== activeUserId) {
+        lastError = 'The signed-in account changed. Remaining queued changes were not synced.';
         break;
+      }
+      const currentContext = await getActiveMandalContext();
+      if (currentContext.mandalId !== activeContext.mandalId || currentContext.role !== activeContext.role) {
+        lastError = 'Mandal access or role changed. Remaining queued changes were not synced.';
+        break;
+      }
+      if (!canQueueOfflineAction(currentContext.role, item.entity, item.operation)) {
+        await idbPutQueueItem({ ...item, status: 'NEEDS_ATTENTION', lastError: 'Current role no longer permits this queued action.', updatedAt: new Date().toISOString() });
+        attentionCount += 1;
+        emitOfflineQueueChanged();
+        continue;
       }
 
       await idbPutQueueItem({
@@ -493,7 +521,7 @@ export async function flushOfflineQueue(options?: {
       emitOfflineQueueChanged();
 
       try {
-        const createdId = await executeQueuedItem(item, tempIdMap);
+        const createdId = await executeQueuedItem(item, tempIdMap, activeContext.role);
         if (item.tempId && createdId) {
           tempIdMap.set(item.tempId, createdId);
         }
@@ -534,12 +562,12 @@ export async function flushOfflineQueue(options?: {
     // Refresh local snapshots after successful sync so server-assigned receipt numbers,
     // balances, and booking approvals appear immediately.
     if (syncedCount > 0 && options?.refreshSnapshotAfter !== false) {
-      const effectiveRole = options?.role ?? cachedCtx?.data?.role ?? 'user';
+      const effectiveRole = activeContext.role;
       void syncOfflineSnapshot({ role: effectiveRole, force: true }).catch(() => undefined);
     }
 
     const afterItems = await idbGetAllQueueItems();
-    const afterSummary = computeQueueSummary(afterItems);
+    const afterSummary = computeQueueSummary(afterItems.filter((item) => item.userId === activeUserId && item.mandalId === activeContext.mandalId));
     return {
       ok: !networkStopped && attentionCount === 0,
       syncedCount,
@@ -548,11 +576,11 @@ export async function flushOfflineQueue(options?: {
       ...(lastError ? { error: lastError } : {}),
     };
   })();
-
+  inFlightFlushes.set(identityKey, flushPromise);
   try {
-    return await inFlightFlush;
+    return await flushPromise;
   } finally {
-    inFlightFlush = null;
+    if (inFlightFlushes.get(identityKey) === flushPromise) inFlightFlushes.delete(identityKey);
   }
 }
 
