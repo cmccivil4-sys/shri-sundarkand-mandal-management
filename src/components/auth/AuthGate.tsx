@@ -23,6 +23,7 @@ import {
   isBrowserOffline,
   isLikelyNetworkError,
   readOfflineCache,
+  shouldInvalidateOfflineIdentity,
   writeOfflineCache,
   type CachedMandalContext,
 } from '../../utils/offlineCache';
@@ -153,11 +154,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     force?: boolean;
   }) => {
     const cached = readOfflineCache<CachedMandalContext>('mandal_context');
-    const changed = next.force || !next.userId || !cached ||
-      cached.data.userId !== next.userId ||
-      (next.mandalId !== undefined && cached.data.mandalId !== next.mandalId) ||
-      (next.role !== undefined && cached.data.role !== next.role);
-    if (changed) {
+    if (shouldInvalidateOfflineIdentity(cached?.data ?? null, next)) {
       clearOfflineCache();
       clearInMemoryMandalContextCache();
     }
