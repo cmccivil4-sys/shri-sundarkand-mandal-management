@@ -249,6 +249,25 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
     }
   };
 
+  const handleRequesterCancel = async (booking: PathBookingRequest) => {
+    if (canManage || !['PENDING', 'APPROVED', 'RESCHEDULED'].includes(booking.status)) return;
+    const confirmed = window.confirm(
+      `तुमची ${formatMarathiDisplayDate(booking.preferredDate)} ची पाठ बुकिंग रद्द करायची आहे का?`
+    );
+    if (!confirmed) return;
+    setNotice(null);
+    try {
+      await pathBookingService.cancelOwnBooking(booking.id);
+      setNotice({ type: 'ok', text: 'तुमची पाठ बुकिंग रद्द झाली. इतिहासात नोंद जतन केली आहे.' });
+      await loadAll();
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'तुमची पाठ बुकिंग रद्द करता आली नाही.',
+      });
+    }
+  };
+
   const openReschedule = (booking: PathBookingRequest) => {
     setReschedulingId(booking.id);
     setRescheduleDate(booking.preferredDate);
@@ -364,14 +383,19 @@ export const PathBookingPanel: React.FC<PathBookingPanelProps> = ({ canManage })
               रद्द करा
             </button>
           )}
+        </div>
+      )}
+
+      {!canManage && ['PENDING', 'APPROVED', 'RESCHEDULED'].includes(b.status) && (
+        <div className="border-t border-amber-200/70 pt-2">
           <button
             type="button"
-            onClick={() => void handleDeleteBooking(b)}
+            onClick={() => void handleRequesterCancel(b)}
             className="inline-flex items-center gap-1 rounded-lg border border-red-300 bg-white px-2.5 py-1 font-semibold text-red-800 hover:bg-red-50"
-            aria-label={`${b.familyName} यांची बुकिंग रद्द करा`}
           >
-            <XCircle className="h-3.5 w-3.5" /> रद्द करा
+            <XCircle className="h-3.5 w-3.5" /> माझी बुकिंग रद्द करा
           </button>
+          <p className="mt-1 text-[10px] text-stone-500">नियोजित पाठ सुरू होण्यापूर्वीच रद्द करता येईल.</p>
         </div>
       )}
 
