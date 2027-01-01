@@ -150,7 +150,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
   const invalidateOfflineIdentityIfChanged = useCallback((next: {
     userId: string | null;
     mandalId?: string;
-    role?: string;
+    role?: CachedMandalContext['role'];
     force?: boolean;
   }) => {
     const cached = readOfflineCache<CachedMandalContext>('mandal_context');
