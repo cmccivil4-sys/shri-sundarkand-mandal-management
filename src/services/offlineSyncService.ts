@@ -3,9 +3,7 @@ import {
   getOfflineAutoSaveEnabled,
   isBrowserOffline,
   isLikelyNetworkError,
-  readOfflineCache,
   shouldRunAutoOfflineSync,
-  type CachedMandalContext,
 } from '../utils/offlineCache';
 import {
   idbDeleteQueueItem,
@@ -23,6 +21,7 @@ import {
   computeQueueSummary,
   createOfflineQueueId,
   filterQueueForContext,
+  isOfflineQueueItemOwnedByContext,
   isTempOfflineId,
   offlinePermissionDeniedMessage,
   type OfflineQueueSummary,
@@ -466,7 +465,7 @@ export async function flushOfflineQueue(options?: {
 
     // Fail closed: only items owned by the verified live user and active Mandal are eligible.
     const eligible = allItems.filter((item) => {
-      if (item.userId !== activeUserId || item.mandalId !== activeContext.mandalId) return false;
+      if (!isOfflineQueueItemOwnedByContext(item, { userId: activeUserId, mandalId: activeContext.mandalId })) return false;
       if (item.status === 'PENDING' || item.status === 'SYNCING') return true;
       if (options?.includeAttention && item.status === 'NEEDS_ATTENTION') return true;
       return false;
@@ -567,7 +566,7 @@ export async function flushOfflineQueue(options?: {
     }
 
     const afterItems = await idbGetAllQueueItems();
-    const afterSummary = computeQueueSummary(afterItems.filter((item) => item.userId === activeUserId && item.mandalId === activeContext.mandalId));
+    const afterSummary = computeQueueSummary(afterItems.filter((item) => isOfflineQueueItemOwnedByContext(item, { userId: activeUserId, mandalId: activeContext.mandalId })));
     return {
       ok: !networkStopped && attentionCount === 0,
       syncedCount,
