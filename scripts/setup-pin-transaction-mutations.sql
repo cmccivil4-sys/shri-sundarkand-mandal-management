@@ -117,7 +117,8 @@ $function$;
 
 CREATE TABLE public.transactions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  mandal_id uuid NOT NULL
+  mandal_id uuid NOT NULL,
+  tx_type text NOT NULL
 );
 
 CREATE TABLE public.programs (
@@ -216,8 +217,8 @@ SET search_path = ''
 AS $function$
 DECLARE v_tx public.transactions;
 BEGIN
-  INSERT INTO public.transactions(mandal_id)
-  VALUES (p_mandal_id)
+  INSERT INTO public.transactions(mandal_id,tx_type)
+  VALUES (p_mandal_id,p_tx_type)
   RETURNING * INTO v_tx;
   RETURN v_tx;
 END;
