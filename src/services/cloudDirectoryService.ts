@@ -25,14 +25,31 @@ interface OfflineCallOptions {
 type DirectoryRow = {
   id: string; name: string; designation: string; phone: string | null;
   email: string | null; address: string | null; joined_date: string | null;
-  active: boolean; notes: string | null; created_at: string; updated_at: string;
+  date_of_birth: string | null; active: boolean; notes: string | null; created_at: string; updated_at: string;
 };
 const mapMember = (r: DirectoryRow): Member => ({
   id:r.id, name:r.name, role:r.designation, phone:r.phone ?? undefined,
   email:r.email ?? undefined, address:r.address ?? undefined,
-  joinedDate:r.joined_date ?? undefined, active:r.active, notes:r.notes ?? undefined,
+  joinedDate:r.joined_date ?? undefined, birthDate:r.date_of_birth ?? undefined,
+  active:r.active, notes:r.notes ?? undefined,
   createdAt:r.created_at, updatedAt:r.updated_at
 });
+function normalizeBirthDate(value?: string): string | null {
+  const date = value?.trim() ?? '';
+  if (!date) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw new Error('कृपया वैध जन्मतारीख निवडा.');
+  }
+  const parsed = new Date(`${date}T00:00:00`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+    throw new Error('कृपया वैध जन्मतारीख निवडा.');
+  }
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (parsed > today) throw new Error('जन्मतारीख भविष्यातील असू शकत नाही.');
+  return date;
+}
+
 function formatDirectoryError(error: unknown, fallback: string): Error {
   if (error instanceof Error) return error;
   const raw =
@@ -133,6 +150,7 @@ export async function createCloudMember(
   options?: OfflineCallOptions
 ):Promise<Member> {
   const trimmedName = input.name.trim();
+  const birthDate = normalizeBirthDate(input.birthDate);
   if (!trimmedName) throw new Error('कृपया सभासदाचे पूर्ण नाव प्रविष्ट करा.');
 
   const queueOffline = async (): Promise<Member> => {
@@ -172,7 +190,7 @@ export async function createCloudMember(
     const {data,error}=await db.from('mandal_directory_members').insert({
       mandal_id:mandalId,name:trimmedName,designation:input.role?.trim()||'सदस्य',
       phone:input.phone?.trim()||null,email:input.email?.trim()||null,address:input.address?.trim()||null,
-      joined_date:input.joinedDate||null,active:input.active,notes:input.notes?.trim()||null,created_by:userId
+      joined_date:input.joinedDate||null,date_of_birth:birthDate,active:input.active,notes:input.notes?.trim()||null,created_by:userId
     }).select('*').single();
     if(error) throw formatDirectoryError(error, 'सभासद नोंद जतन करता आली नाही.');
     return mapMember(data as DirectoryRow);
@@ -234,6 +252,7 @@ export async function updateCloudMember(
     if(updates.email!==undefined) patch.email=updates.email.trim()||null;
     if(updates.address!==undefined) patch.address=updates.address.trim()||null;
     if(updates.joinedDate!==undefined) patch.joined_date=updates.joinedDate||null;
+    if(updates.birthDate!==undefined) patch.date_of_birth=normalizeBirthDate(updates.birthDate);
     if(updates.active!==undefined) patch.active=updates.active;
     if(updates.notes!==undefined) patch.notes=updates.notes.trim()||null;
     const {data,error}=await db
