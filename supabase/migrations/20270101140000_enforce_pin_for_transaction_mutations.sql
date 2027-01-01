@@ -14,7 +14,7 @@ ALTER FUNCTION public.edit_mandal_transaction(
   text, text
 ) RENAME TO edit_mandal_transaction_without_pin;
 
--- Only the SECURITY DEFINER wrappers may call the retained implementations.
+-- Only the public wrappers may call the retained private implementations.
 REVOKE ALL ON FUNCTION public.create_mandal_transaction_without_pin(
   uuid, text, date, text, text, numeric, text, text, uuid, text, text, text,
   boolean, text, text, text
