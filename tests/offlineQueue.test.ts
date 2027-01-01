@@ -9,6 +9,7 @@ import {
   mergePendingMembersIntoList,
   mergePendingProgramsIntoList,
   mergePendingTransactionsIntoList,
+  isOfflineQueueItemOwnedByContext,
   type MergeableLedgerRow,
 } from '../src/utils/offlineQueue.ts';
 import {
@@ -317,4 +318,15 @@ test('IndexedDB wrapper fallback persists snapshots and queue items safely and c
   assert.equal((await idbGetAllQueueItems()).length, 1);
   await idbClearQueue();
   assert.equal((await idbGetAllQueueItems()).length, 0);
+});
+
+
+test('offline queue replay ownership requires an exact live user and Mandal match', () => {
+  const item = makeQueueItem({ userId: 'user-a', mandalId: 'mandal-a' });
+  assert.equal(isOfflineQueueItemOwnedByContext(item, { userId: 'user-a', mandalId: 'mandal-a' }), true);
+  assert.equal(isOfflineQueueItemOwnedByContext(item, { userId: 'user-b', mandalId: 'mandal-a' }), false);
+  assert.equal(isOfflineQueueItemOwnedByContext(item, { userId: 'user-a', mandalId: 'mandal-b' }), false);
+  assert.equal(isOfflineQueueItemOwnedByContext(item, { userId: 'user-a' }), false);
+  assert.equal(isOfflineQueueItemOwnedByContext(item, { mandalId: 'mandal-a' }), false);
+  assert.equal(isOfflineQueueItemOwnedByContext(item, {}), false);
 });
