@@ -1,7 +1,6 @@
 SELECT set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
 SELECT set_config('request.jwt.claim.role', 'authenticated', false);
 SELECT set_config('test.is_manager', 'true', false);
-SELECT set_config('test.pin_user', '11111111-1111-4111-8111-111111111111', false);
 SET ROLE authenticated;
 
 DO $test_create_requires_pin$
@@ -20,7 +19,7 @@ BEGIN
 END;
 $test_create_requires_pin$;
 
-SELECT set_config('test.pin_fresh', 'true', false);
+SELECT public.test_seed_pin_proof('22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111');
 DO $test_create_consumes_pin$
 DECLARE v_tx public.transactions;
 BEGIN
@@ -65,7 +64,7 @@ BEGIN
 END;
 $test_edit_requires_pin$;
 
-SELECT set_config('test.pin_fresh', 'true', false);
+SELECT public.test_seed_pin_proof('22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111');
 DO $test_edit_consumes_pin$
 DECLARE v_tx public.transactions; v_id uuid;
 BEGIN
@@ -93,9 +92,8 @@ BEGIN
 END;
 $test_edit_replay_fails$;
 
--- A fresh proof belonging to another user must not authorize this caller.
-SELECT set_config('test.pin_fresh', 'true', false);
-SELECT set_config('test.pin_user', '33333333-3333-4333-8333-333333333333', false);
+-- A proof belonging to another user must not authorize the current caller.
+SELECT public.test_seed_pin_proof('22222222-2222-4222-8222-222222222222','33333333-3333-4333-8333-333333333333');
 DO $test_cross_user_proof_fails$
 DECLARE v_message text;
 BEGIN
@@ -107,13 +105,13 @@ BEGIN
     RAISE EXCEPTION 'Expected cross-user PIN proof to fail';
   EXCEPTION WHEN OTHERS THEN
     GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
-    IF v_message NOT LIKE 'PIN proof actor or role mismatch%' THEN RAISE; END IF;
+    IF v_message NOT LIKE 'fresh one-time PIN proof required%' THEN RAISE; END IF;
   END;
 END;
 $test_cross_user_proof_fails$;
 
 -- PIN proof never replaces the independent Admin/Co-Admin role check.
-SELECT set_config('test.pin_user', '11111111-1111-4111-8111-111111111111', false);
+SELECT public.test_seed_pin_proof('22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111');
 SELECT set_config('test.is_manager', 'false', false);
 DO $test_insufficient_role_fails$
 DECLARE v_message text;
