@@ -11,6 +11,8 @@ CREATE TABLE public.mandal_backup_runs (
 );
 ALTER TABLE public.mandal_backup_runs ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT ON public.mandal_backup_runs TO authenticated;
+GRANT USAGE ON SCHEMA auth TO authenticated;
+GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.is_current_admin(p_mandal_id uuid)
 RETURNS boolean
