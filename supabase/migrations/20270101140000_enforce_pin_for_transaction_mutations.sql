@@ -45,7 +45,7 @@ CREATE OR REPLACE FUNCTION public.create_mandal_transaction(
 RETURNS public.transactions
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO ''
+SET search_path = ''
 AS $function$
 BEGIN
   IF auth.uid() IS NULL THEN
@@ -84,7 +84,7 @@ CREATE OR REPLACE FUNCTION public.edit_mandal_transaction(
 RETURNS public.transactions
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO ''
+SET search_path = ''
 AS $function$
 DECLARE
   v_mandal_id uuid;
