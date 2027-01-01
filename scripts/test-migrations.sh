@@ -312,7 +312,6 @@ psql --set=ON_ERROR_STOP=1 --dbname="$bhajan_db" --file="$repo_root/scripts/test
 # Isolated contract test for Path Booking approval/reschedule slot type and schedule rules.
 path_review_db="shri_path_booking_review_${suffix}"
 create_test_database "$path_review_db"
-run_migration "$path_review_db" "20270101120000_path_booking_review_slot_type_rules.sql"
 psql --set=ON_ERROR_STOP=1 --dbname="$path_review_db" --file="$repo_root/scripts/test-path-booking-review-slot-type-rules.sql"
 
 create_test_database "$clean_db"
