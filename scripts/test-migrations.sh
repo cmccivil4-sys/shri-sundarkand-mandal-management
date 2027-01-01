@@ -237,7 +237,7 @@ CREATE TABLE public.admin_audit_log (
   details jsonb
 );
 CREATE OR REPLACE FUNCTION public.is_current_admin(p_mandal_id uuid)
-RETURNS boolean LANGUAGE sql STABLE AS $ SELECT true $;
+RETURNS boolean LANGUAGE sql STABLE AS $func$ SELECT true $func$;
 SQL
 run_migration "$invitation_db" "20270101090000_prevent_privileged_invitation_reactivation.sql"
 psql --set=ON_ERROR_STOP=1 --dbname="$invitation_db" --file="$repo_root/scripts/test-invitation-role-migration.sql"
