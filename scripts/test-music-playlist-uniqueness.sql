@@ -1,4 +1,5 @@
 -- Contract tests for one normalized playlist title per Mandal.
+SELECT set_config('test.is_manager','true',false);
 SET ROLE authenticated;
 
 DO $block$
@@ -23,7 +24,6 @@ BEGIN
     NULL;
   END;
 
-  INSERT INTO public.mandals (id) VALUES (v_other_mandal_id);
   INSERT INTO public.mandal_music_playlists (mandal_id,title,is_published)
   VALUES (v_other_mandal_id,'Bhajan',true);
 
