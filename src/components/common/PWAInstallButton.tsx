@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Download, Share, X, CheckCircle2 } from 'lucide-react';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 
 interface PWAInstallButtonProps {
   variant?: 'default' | 'sidebar' | 'settings';
@@ -11,6 +12,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'd
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const { language } = useLanguage();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const { shouldRender: shouldRenderIOSGuide, dataState: iosGuideState } =
+    useAnimatedPresence(showIOSGuide, 200);
 
   const t = {
     installBtn:
@@ -106,17 +109,19 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'd
           <span>{t.iosBtn}</span>
         </button>
 
-        {showIOSGuide && (
+        {shouldRenderIOSGuide && (
           <div
             role="dialog"
             aria-modal="true"
             aria-label={t.iosTitle}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+            data-state={iosGuideState}
+            className="mandal-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4"
             onClick={() => setShowIOSGuide(false)}
           >
             <div
               data-no-translate
-              className="w-full max-w-sm rounded-2xl border border-gold-light bg-[#FFFDF8] p-6 shadow-xl"
+              data-state={iosGuideState}
+              className="mandal-dialog-panel w-full max-w-sm rounded-2xl border border-gold-light bg-[#FFFDF8] p-6 shadow-[0_24px_64px_rgba(36,25,20,0.22)]"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-start justify-between gap-2">

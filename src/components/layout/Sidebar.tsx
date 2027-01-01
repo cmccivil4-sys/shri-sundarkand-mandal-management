@@ -20,6 +20,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { TAB_LABELS } from '../../utils/i18n';
 import { BRAND_TEXT, MandalLogo } from '../common/BrandAssets';
 import { PWAInstallButton } from '../common/PWAInstallButton';
+import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 
 const TAB_ICONS: Record<V2TabKey, React.ReactNode> = {
   dashboard: <Home size={20} />,
@@ -34,6 +35,8 @@ const TAB_ICONS: Record<V2TabKey, React.ReactNode> = {
 
 export const Sidebar: React.FC = () => {
   const [open, setOpen] = useState(false);
+  const { shouldRender: shouldRenderBackdrop, dataState: backdropState } =
+    useAnimatedPresence(open, 200);
   const { role, loading } = useMandalRole();
   const { language, strings } = useLanguage();
 
@@ -59,9 +62,10 @@ export const Sidebar: React.FC = () => {
       >
         <Menu size={22} />
       </button>
-      {open && (
+      {shouldRenderBackdrop && (
         <div
-          className="fixed inset-0 bg-black/35 backdrop-blur-[1px] z-30 md:hidden"
+          data-state={backdropState}
+          className="mandal-dialog-backdrop fixed inset-0 bg-black/35 backdrop-blur-[1px] z-30 md:hidden"
           onClick={() => setOpen(false)}
           aria-hidden="true"
         />

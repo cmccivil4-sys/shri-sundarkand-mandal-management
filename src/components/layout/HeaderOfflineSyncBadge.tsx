@@ -14,6 +14,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { flushOfflineQueue } from '../../services/offlineSyncService';
 import { toDevanagariDigits } from '../../utils/marathiCalendar';
 import { getRolePermissions } from '../../utils/rolePermissions';
+import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 
 export const HeaderOfflineSyncBadge: React.FC = () => {
   const isOnline = useOnlineStatus();
@@ -21,6 +22,8 @@ export const HeaderOfflineSyncBadge: React.FC = () => {
   const { role } = useMandalRole();
   const { language } = useLanguage();
   const [open, setOpen] = useState(false);
+  const { shouldRender: shouldRenderPopover, dataState: popoverState } =
+    useAnimatedPresence(open, 170);
   const [syncing, setSyncing] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -169,12 +172,13 @@ export const HeaderOfflineSyncBadge: React.FC = () => {
         )}
       </button>
 
-      {open && (
+      {shouldRenderPopover && (
         <div
           role="dialog"
           aria-label={t.statusTitle}
           data-testid="header-offline-sync-popover"
-          className="fixed right-3 top-14 z-50 w-[min(92vw,300px)] sm:absolute sm:right-0 sm:top-full sm:mt-2 rounded-2xl border border-[#EAE2D3] bg-white p-3.5 text-[#241914] shadow-xl space-y-3"
+          data-state={popoverState}
+          className="mandal-popover-panel fixed right-3 top-14 z-50 w-[min(92vw,300px)] sm:absolute sm:right-0 sm:top-full sm:mt-2 rounded-2xl border border-[#EAE2D3] bg-white p-3.5 text-[#241914] shadow-xl space-y-3"
         >
           <div className="flex items-center justify-between gap-2 border-b border-[#EFE4CE] pb-2">
             <span className="text-sm font-bold text-maroon">{t.statusTitle}</span>
