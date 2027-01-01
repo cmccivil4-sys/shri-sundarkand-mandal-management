@@ -19,6 +19,7 @@ import {
   getNextTrackIndex,
   groupTracksByDeity,
   inferTrackDeity,
+  isTrustedYouTubePlayerMessage,
   parseFavoriteTrackIds,
   parsePlaybackPrefs,
   toggleFavoriteTrackId,
@@ -216,6 +217,42 @@ describe('Music category filtering and God Profiles', () => {
         origin: 'https://example.com',
       }),
       'https://www.youtube-nocookie.com/embed/abcdefghijk?rel=0&autoplay=1&enablejsapi=1&origin=https%3A%2F%2Fexample.com'
+    );
+  });
+});
+
+
+describe('YouTube player message source validation', () => {
+  it('accepts messages only from the active iframe and exact allowed origins', () => {
+    const iframeWindow = {} as MessageEventSource;
+    assert.equal(
+      isTrustedYouTubePlayerMessage('https://www.youtube-nocookie.com', iframeWindow, iframeWindow),
+      true
+    );
+    assert.equal(
+      isTrustedYouTubePlayerMessage('https://www.youtube.com', iframeWindow, iframeWindow),
+      true
+    );
+  });
+
+  it('rejects messages from other frames, lookalike origins and missing iframe references', () => {
+    const iframeWindow = {} as MessageEventSource;
+    const otherWindow = {} as MessageEventSource;
+    assert.equal(
+      isTrustedYouTubePlayerMessage('https://www.youtube.com', otherWindow, iframeWindow),
+      false
+    );
+    assert.equal(
+      isTrustedYouTubePlayerMessage('https://youtube.com.attacker.example', iframeWindow, iframeWindow),
+      false
+    );
+    assert.equal(
+      isTrustedYouTubePlayerMessage('https://www.youtube-nocookie.com.attacker.example', iframeWindow, iframeWindow),
+      false
+    );
+    assert.equal(
+      isTrustedYouTubePlayerMessage('https://www.youtube.com', iframeWindow, null),
+      false
     );
   });
 });

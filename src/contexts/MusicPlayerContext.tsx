@@ -14,6 +14,7 @@ import {
   buildYouTubeEmbedUrl,
   buildYouTubePlaylistEmbedUrl,
   buildYouTubeThumbnailUrl,
+  isTrustedYouTubePlayerMessage,
   cycleRepeatMode,
   getNextTrackIndex,
   parseFavoriteTrackIds,
@@ -263,10 +264,11 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
   // Listen to YouTube IFrame API state changes across ALL pages so background auto-next keeps working
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (
-        !event.origin.includes('youtube-nocookie.com') &&
-        !event.origin.includes('youtube.com')
-      ) {
+      if (!isTrustedYouTubePlayerMessage(
+        event.origin,
+        event.source,
+        iframeRef.current?.contentWindow ?? null
+      )) {
         return;
       }
       if (!activeTrack || activeTrack.isPlaylist) return;

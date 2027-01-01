@@ -572,3 +572,20 @@ export function getNextTrackIndex(
   }
   return candidate;
 }
+
+/**
+ * Accept player state messages only from the exact YouTube iframe currently mounted.
+ * Origin checks use exact host matches; substring checks can trust attacker-controlled
+ * lookalike domains such as youtube.com.attacker.example.
+ */
+export function isTrustedYouTubePlayerMessage(
+  origin: string,
+  source: MessageEventSource | null,
+  expectedSource: MessageEventSource | null
+): boolean {
+  return (
+    expectedSource !== null &&
+    source === expectedSource &&
+    (origin === 'https://www.youtube-nocookie.com' || origin === 'https://www.youtube.com')
+  );
+}
