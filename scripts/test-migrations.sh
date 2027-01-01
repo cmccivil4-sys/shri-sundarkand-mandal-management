@@ -310,7 +310,7 @@ SQL
 psql --set=ON_ERROR_STOP=1 --dbname="$bhajan_db" --file="$repo_root/scripts/test-bhajan-library-migration.sql"
 
 # Isolated contract test for server-side PIN proof on transaction create/edit.
-pin_transaction_db="shri_pin_transaction_\${suffix}"
+pin_transaction_db="shri_pin_transaction_${suffix}"
 create_test_database "$pin_transaction_db"
 psql --set=ON_ERROR_STOP=1 --dbname="$pin_transaction_db" --file="$repo_root/scripts/setup-pin-transaction-mutations.sql"
 run_migration "$pin_transaction_db" "20270101140000_enforce_pin_for_transaction_mutations.sql"
