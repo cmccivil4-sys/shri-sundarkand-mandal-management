@@ -226,7 +226,7 @@ export const pathBookingService = {
         mobile: payload.mobile,
         address,
         specialInstructions: payload.notes,
-        participantsCount: payload.participantsCount,
+        participantsCount: payload.participantsCount ?? 1,
       });
 
       let conflictWarning: string | undefined;
@@ -254,6 +254,15 @@ export const pathBookingService = {
       }
       throw err;
     }
+  },
+
+  async cancelOwnBooking(id: string): Promise<PathBookingRequest> {
+    if (isTempOfflineId(id) || isBrowserOffline()) {
+      throw new Error('बुकिंग रद्द करण्यासाठी इंटरनेट कनेक्शन आवश्यक आहे. ऑनलाइन आल्यानंतर पुन्हा प्रयत्न करा.');
+    }
+    await v2PathBookingService.cancelOwnRequest(id);
+    emitMandalEventsChanged();
+    return getRequest(id);
   },
 
   async deleteBooking(id: string, options?: OfflineCallOptions): Promise<void> {

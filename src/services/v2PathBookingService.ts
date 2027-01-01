@@ -250,6 +250,19 @@ export const v2PathBookingService = {
     return data;
   },
 
+  async cancelOwnRequest(bookingId: string): Promise<string> {
+    const client = db();
+    await getActiveMandalContext();
+    const { data, error } = await client.rpc('cancel_own_path_booking', {
+      p_booking_id: bookingId,
+    });
+    if (error) throw error;
+    if (typeof data !== 'string' || !data) {
+      throw new Error('बुकिंग रद्द झाल्याची सर्व्हरकडून पुष्टी मिळाली नाही.');
+    }
+    return data;
+  },
+
   async reviewRequest(input: {
     bookingId: string;
     action: 'APPROVE' | 'REJECT' | 'RESCHEDULE' | 'CANCEL';
