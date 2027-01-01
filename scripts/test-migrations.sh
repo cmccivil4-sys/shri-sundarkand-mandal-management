@@ -313,6 +313,7 @@ psql --set=ON_ERROR_STOP=1 --dbname="$bhajan_db" --file="$repo_root/scripts/test
 
 # Isolated PIN-gated mutation fixtures use separate psql sessions; each suite resets its test proof rows.
 # Fixture cleanup runs through a SECURITY DEFINER helper while the test role is authenticated.
+# The transaction fixture includes tx_type because the Admin-only income guard inspects it.
 # Isolated contract test for server-side PIN proof on transaction create/edit.
 pin_transaction_db="shri_pin_transaction_${suffix}"
 create_test_database "$pin_transaction_db"
