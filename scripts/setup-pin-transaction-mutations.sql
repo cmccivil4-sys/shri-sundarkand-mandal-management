@@ -37,7 +37,7 @@ CREATE TABLE public.mandal_invitations (
 CREATE OR REPLACE FUNCTION public.is_current_admin(p_mandal_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE
-AS $ SELECT COALESCE(current_setting('test.is_admin', true), 'false') = 'true' $;
+AS $function$ SELECT COALESCE(current_setting('test.is_admin', true), 'false') = 'true' $function$;
 
 CREATE OR REPLACE FUNCTION public.upsert_mandal_settings(
   p_mandal_id uuid,
