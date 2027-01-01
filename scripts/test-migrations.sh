@@ -308,6 +308,41 @@ INSERT INTO public.bhajan_library_items (
 SQL
 psql --set=ON_ERROR_STOP=1 --dbname="$bhajan_db" --file="$repo_root/scripts/test-bhajan-library-migration.sql"
 
+# Isolated contract test for Path Booking approval/reschedule slot type and schedule rules.
+path_review_db="shri_path_booking_review_${suffix}"
+create_test_database "$path_review_db"
+psql --set=ON_ERROR_STOP=1 --dbname="$path_review_db" <<'SQL'
+CREATE TABLE public.mandals (id uuid PRIMARY KEY);
+CREATE TABLE public.path_booking_slots (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  mandal_id uuid NOT NULL REFERENCES public.mandals(id),
+  service_date date NOT NULL, booking_type text NOT NULL,
+  start_time time NOT NULL, end_time time NOT NULL,
+  is_active boolean NOT NULL DEFAULT true
+);
+CREATE TABLE public.path_bookings (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  mandal_id uuid NOT NULL REFERENCES public.mandals(id),
+  slot_id uuid NOT NULL REFERENCES public.path_booking_slots(id),
+  booked_by uuid NOT NULL, status text NOT NULL DEFAULT 'PENDING',
+  reviewed_by uuid, reviewed_at timestamptz, admin_notes text,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE public.path_booking_settings (
+  mandal_id uuid PRIMARY KEY REFERENCES public.mandals(id),
+  travel_buffer_minutes integer NOT NULL DEFAULT 0
+);
+CREATE TABLE public.admin_audit_log (
+  mandal_id uuid NOT NULL, actor_user_id uuid NOT NULL,
+  action text NOT NULL, details jsonb NOT NULL
+);
+CREATE OR REPLACE FUNCTION public.is_current_user_account_manager(p_mandal_id uuid)
+RETURNS boolean LANGUAGE sql STABLE
+AS $function$ SELECT COALESCE(current_setting('test.is_manager', true), 'false') = 'true' $function$;
+SQL
+run_migration "$path_review_db" "20270101120000_path_booking_review_slot_type_rules.sql"
+psql --set=ON_ERROR_STOP=1 --dbname="$path_review_db" --file="$repo_root/scripts/test-path-booking-review-slot-type-rules.sql"
+
 create_test_database "$clean_db"
 for migration in \
   01_initial_schema.sql \
