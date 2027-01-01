@@ -255,6 +255,15 @@ export function computeQueueSummary(items: ReadonlyArray<OfflineQueueItem>): Off
   };
 }
 
+/** A queue item is eligible only when both live identity dimensions are known and match. */
+export function isOfflineQueueItemOwnedByContext(
+  item: Pick<OfflineQueueItem, 'userId' | 'mandalId'>,
+  context: { userId?: string | null; mandalId?: string | null }
+): boolean {
+  if (!context.userId || !context.mandalId) return false;
+  return item.userId === context.userId && item.mandalId === context.mandalId;
+}
+
 export function filterQueueForContext(
   items: ReadonlyArray<OfflineQueueItem>,
   context?: { mandalId?: string; userId?: string }
