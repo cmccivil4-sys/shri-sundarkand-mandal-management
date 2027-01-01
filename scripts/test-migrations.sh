@@ -168,6 +168,7 @@ assert_migration_inventory() {
     20261229131535_path_booking_participant_count.sql
     20261229132427_music_playlists_cloud_persistence.sql
     20261229134316_bhajan_library_private_storage.sql
+    20270101170000_preserve_path_booking_history_on_auth_delete.sql
   )
 
   mapfile -t actual_files < <(find "$migration_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
@@ -307,6 +308,13 @@ INSERT INTO public.bhajan_library_items (
    '11111111-1111-4111-8111-111111111111');
 SQL
 psql --set=ON_ERROR_STOP=1 --dbname="$bhajan_db" --file="$repo_root/scripts/test-bhajan-library-migration.sql"
+
+# Isolated Auth-user deletion contract: preserve Path Booking snapshots while anonymizing actor FKs.
+auth_delete_db="shri_auth_delete_retention_${suffix}"
+create_test_database "$auth_delete_db"
+psql --set=ON_ERROR_STOP=1 --dbname="$auth_delete_db" --file="$repo_root/scripts/setup-auth-deletion-booking-retention.sql"
+run_migration "$auth_delete_db" "20270101170000_preserve_path_booking_history_on_auth_delete.sql"
+psql --set=ON_ERROR_STOP=1 --dbname="$auth_delete_db" --file="$repo_root/scripts/test-auth-deletion-booking-retention.sql"
 
 create_test_database "$clean_db"
 for migration in \
