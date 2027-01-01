@@ -166,6 +166,7 @@ assert_migration_inventory() {
     20261229120000_path_booking_direct_time_requests.sql
     20261229130000_path_booking_review_wording.sql
     20261229131535_path_booking_participant_count.sql
+    20270101110000_path_booking_slot_write_authorization.sql
     20261229132427_music_playlists_cloud_persistence.sql
     20261229134316_bhajan_library_private_storage.sql
   )
@@ -229,6 +230,11 @@ $function$;
 SQL
 run_migration "$booking_db" "20261229131535_path_booking_participant_count.sql"
 psql --set=ON_ERROR_STOP=1 --dbname="$booking_db" --file="$repo_root/scripts/test-path-booking-participant-count.sql"
+
+# Isolated contract test for Path Booking slot write authorization and secure slot RPCs.
+slot_db="shri_path_booking_slots_${suffix}"
+create_test_database "$slot_db"
+psql --set=ON_ERROR_STOP=1 --dbname="$slot_db" --file="$repo_root/scripts/test-path-booking-slot-write-authorization.sql"
 
 # Isolated contract test for Music playlist persistence and role-based read/manage access.
 music_db="shri_music_playlist_${suffix}"

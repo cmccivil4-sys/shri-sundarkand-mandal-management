@@ -189,7 +189,7 @@ export const v2PathBookingService = {
 
   async createSlot(input: { serviceDate: string; startTime: string; endTime: string; bookingType: V2BookingType }): Promise<string> {
     const client = db();
-    const { mandalId, role } = await getActiveMandalContext();
+    const { role } = await getActiveMandalContext();
     if (!isManager(role)) throw new Error('Only Admin or Co-Admin can create slots.');
     const isSaturday = new Date(input.serviceDate + 'T12:00:00').getDay() === 6;
     if ((input.bookingType === 'TEMPLE' && !isSaturday) || (input.bookingType !== 'TEMPLE' && isSaturday)) {
@@ -198,26 +198,26 @@ export const v2PathBookingService = {
     if (!input.startTime || !input.endTime || input.endTime <= input.startTime) {
       throw new Error('योग्य सुरुवातीची आणि समाप्तीची वेळ निवडा.');
     }
-    const { data: userData, error: userError } = await client.auth.getUser();
-    if (userError || !userData.user) throw new Error('Please sign in.');
-    const { data: existing, error: existingError } = await client.from('path_booking_slots')
-      .select('id').eq('mandal_id', mandalId).eq('service_date', input.serviceDate)
-      .eq('start_time', input.startTime).eq('end_time', input.endTime).eq('is_active', true).maybeSingle();
-    if (existingError) throw existingError;
-    if (existing?.id) return existing.id;
-    const { data: created, error } = await client.from('path_booking_slots').insert({
-      mandal_id: mandalId, service_date: input.serviceDate, booking_type: input.bookingType,
-      start_time: input.startTime, end_time: input.endTime, created_by: userData.user.id, is_active: true,
-    }).select('id').single();
+    const { data: createdId, error } = await client.rpc('create_path_booking_slot', {
+      p_service_date: input.serviceDate,
+      p_start_time: input.startTime,
+      p_end_time: input.endTime,
+      p_booking_type: input.bookingType,
+    });
     if (error) throw error;
-    return created.id;
+    if (typeof createdId !== 'string' || !createdId) {
+      throw new Error('The Path Booking slot was not confirmed by the server.');
+    }
+    return createdId;
   },
 
   async deleteSlot(slotId: string): Promise<void> {
     const client = db();
-    const { mandalId, role } = await getActiveMandalContext();
+    const { role } = await getActiveMandalContext();
     if (!isManager(role)) throw new Error('Only Admin or Co-Admin can remove slots.');
-    const { error } = await client.from('path_booking_slots').delete().eq('mandal_id', mandalId).eq('id', slotId);
+    const { error } = await client.rpc('deactivate_path_booking_slot', {
+      p_slot_id: slotId,
+    });
     if (error) throw error;
   },
 
